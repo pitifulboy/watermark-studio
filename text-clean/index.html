@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<!--
+  字数统计与文本清洗工具 Text Clean（工单 G-038）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    纯前端文本统计（汉字/英文单词/行/段落/UTF-8 字节）与清洗
+           （去空行/去重/去首尾空白/全半角/多余空格/排序/去行号），
+           清洗操作命令模式可叠加可撤销；简繁转换 opencc-js 可选自托管
+  架构:    单文件应用，零依赖；opencc-js 位于 vendor/（加载失败降级「暂不可用」）
+  结构:    CORE 区间内为纯函数（node 单测直接提取此区间执行）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>字数统计工具 - 文本清洗·简繁转换 · 本地处理 | AI打工人工具箱</title>
+<meta name="description" content="免费在线字数统计与文本清洗工具，汉字、英文单词、行数、段落数与 UTF-8 字节分开统计，支持去空行、去重复行、去首尾空白、全角半角转换、去多余空格、行排序、去行号与简繁转换，操作可叠加可撤销。全部在浏览器本地处理，文本不上传服务器。">
+<meta name="keywords" content="字数统计,文本清洗,简繁转换,去重复行,全角半角转换,word counter,text cleaner">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/text-clean/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="字数统计工具 - 文本清洗·简繁转换 · 本地处理 | AI打工人工具箱">
+<meta property="og:description" content="免费在线字数统计与文本清洗工具，汉字、英文单词、行数、段落数与 UTF-8 字节分开统计，支持去空行、去重复行、去首尾空白、全角半角转换、去多余空格、行排序、去行号与简繁转换，操作可叠加可撤销。全部在浏览器本地处理，文本不上传服务器。">
+<meta property="og:url" content="https://aidagongren.com/text-clean/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --ok:#16a34a;
+    --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  main{max-width:960px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px;margin-bottom:18px}
+  .card h2{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:12px;
+    display:flex;align-items:center;gap:6px}
+  .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+
+  #input{width:100%;min-height:220px;border:1px solid var(--line);border-radius:8px;padding:12px;
+    font-size:14px;line-height:1.7;resize:vertical;background:#fff;color:var(--ink);outline:none;transition:.15s}
+  #input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:18px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc;margin-bottom:12px}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:14px;font-weight:600;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted);margin-top:2px}
+
+  .ops{display:flex;flex-wrap:wrap;gap:8px}
+  .ops button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 14px;font-size:13px;
+    font-weight:600;color:var(--ink);cursor:pointer;transition:.15s}
+  .ops button:hover{border-color:var(--primary);color:var(--primary)}
+  .ops button:focus-visible,.btn:focus-visible,button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .stat{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .stat .num{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--primary)}
+  .stat .lbl{font-size:12px;color:var(--muted);margin-top:2px}
+  .stat.sub .num{color:var(--ink)}
+
+  .tip{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
+  .tip.warn{color:#b45309}
+  #s2tTip{font-size:12.5px;padding:8px 0}
+  .badge{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;
+    padding:2px 10px;color:var(--muted);background:#f8fafc}
+  footer{max-width:960px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:960px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">✎</div>
+  <h1>字数统计与文本清洗</h1>
+  <span class="tagline">字数统计 · 文本清洗 · 简繁转换 · 可撤销</span>
+  <div class="privacy"><span class="dot"></span>本地处理，文本不会上传服务器</div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>输入文本</h2>
+    <div id="drop">
+      <div class="big">点击选择 或 拖入 .txt / .md 文件</div>
+      <div class="small">输入上限 5MB，纯本地读取</div>
+      <input type="file" id="fileInput" accept=".txt,.md,.markdown,.csv,.log,.json,text/*" hidden>
+    </div>
+    <textarea id="input" placeholder="在此粘贴或输入文本，右侧统计实时刷新；下方清洗操作可叠加、可撤销"></textarea>
+    <div class="btn-row">
+      <button class="btn ghost" id="clearBtn" type="button">清空文本</button>
+      <span class="tip" style="margin:0" id="sizeTip"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>统计（中英分开计数）</h2>
+    <div class="stats">
+      <div class="stat"><div class="num" id="stChars">0</div><div class="lbl">总字符（码点）</div></div>
+      <div class="stat"><div class="num" id="stHan">0</div><div class="lbl">汉字数</div></div>
+      <div class="stat"><div class="num" id="stWords">0</div><div class="lbl">英文单词</div></div>
+      <div class="stat"><div class="num" id="stLines">0</div><div class="lbl">行数</div></div>
+      <div class="stat"><div class="num" id="stParas">0</div><div class="lbl">段落数</div></div>
+      <div class="stat"><div class="num" id="stBytes">0</div><div class="lbl">UTF-8 字节</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>清洗操作（可叠加，逐步撤销）</h2>
+    <div class="ops">
+      <button type="button" data-op="blank">去空行</button>
+      <button type="button" data-op="dup">去重复行</button>
+      <button type="button" data-op="trim">去首尾空白</button>
+      <button type="button" data-op="f2h">全角 → 半角</button>
+      <button type="button" data-op="h2f">半角 → 全角</button>
+      <button type="button" data-op="space">去多余空格</button>
+      <button type="button" data-op="sortAsc">行排序 正序</button>
+      <button type="button" data-op="sortDesc">行排序 倒序</button>
+      <button type="button" data-op="lnum">去行号</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn ghost" id="undoBtn" type="button" disabled>↩ 撤销上一步</button>
+      <span class="badge" id="opBadge">已执行 0 步</span>
+    </div>
+    <div class="tip">每一步操作都会保留前一份文本快照，点「撤销」逐步回退；重复行按整行内容完全一致判定，保留首次出现。</div>
+  </section>
+
+  <section class="card">
+    <h2>简繁转换</h2>
+    <div id="s2tTip" class="tip">正在检查简繁转换库…</div>
+    <div class="ops">
+      <button type="button" id="s2tBtn" disabled>简 → 繁</button>
+      <button type="button" id="t2sBtn" disabled>繁 → 简</button>
+    </div>
+    <div class="tip">转换库 opencc-js 已自托管在本页 vendor 目录，仅在本地运行；若加载失败会提示「暂不可用」，不影响其余功能。</div>
+  </section>
+
+  <section class="card">
+    <h2>导出</h2>
+    <div class="btn-row">
+      <button class="btn" id="copyBtn" type="button">复制结果</button>
+      <button class="btn" id="dlBtn" type="button" disabled>⬇ 下载 _已清洗.txt</button>
+    </div>
+  </section>
+</main>
+
+<footer>© 字数统计与文本清洗工具 · 所有处理均在浏览器本地完成，适合处理报告、合同、敏感笔记等文本。</footer>
+
+<script src="vendor/opencc-js.full.js"></script>
+<script>
+/* ============ CORE-BEGIN（纯函数区，node 单测提取此区间）============ */
+function statsOf(text){
+  const chars = Array.from(text).length;                       // 总字符（按 Unicode 码点）
+  const han = (text.match(/[\u3400-\u4dbf\u4e00-\u9fff]/g) || []).length;  // 汉字（含扩展A）
+  const words = (text.match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g) || []).length; // 英文单词
+  const lines = text === '' ? 0 : text.split('\n').length;
+  const paras = text.split(/\n+/).map(s => s.trim()).filter(Boolean).length;
+  const bytes = new TextEncoder().encode(text).length;         // UTF-8 字节数
+  return { chars, han, words, lines, paras, bytes };
+}
+function removeBlankLines(t){
+  return t.split('\n').filter(l => l.trim() !== '').join('\n');
+}
+function removeDupLines(t){
+  const seen = Object.create(null);
+  return t.split('\n').filter(l => {
+    if (l in seen) return false;
+    seen[l] = 1; return true;
+  }).join('\n');
+}
+function trimLines(t){
+  return t.split('\n').map(l => l.replace(/^[\s\u3000]+/, '').replace(/[\s\u3000]+$/, '')).join('\n');
+}
+function full2half(t){
+  // 全角 ASCII 区 U+FF01~U+FF5E → 半角；全角空格 U+3000 → 半角空格
+  return t.replace(/[\u3000\uFF01-\uFF5E]/g, ch => {
+    if (ch === '\u3000') return ' ';
+    return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+  });
+}
+function half2full(t){
+  // 半角 ASCII 可见区与空格 → 全角
+  return t.replace(/[!-~ ]/g, ch => {
+    if (ch === ' ') return '\u3000';
+    return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0);
+  });
+}
+function collapseSpaces(t){
+  // 行内连续空格/制表符/全角空格压缩为单个半角空格（不改行首尾结构）
+  return t.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ')).join('\n');
+}
+function sortLines(t, dir){
+  const lines = t.split('\n');
+  lines.sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+  if (dir === 'desc') lines.reverse();
+  return lines.join('\n');
+}
+function removeLineNumbers(t){
+  return t.split('\n').map(l => l
+    .replace(/^\s*\[\d+\]\s*/, '')           // [12] 前缀
+    .replace(/^\s*\d+\s*[.、:：)）]\s*/, '')  // 12. / 12、 / 12: / 12) 前缀
+    .replace(/^\s*\d+\s+(?=\S)/, '')          // 纯数字 + 空格前缀
+  ).join('\n');
+}
+/* ============ CORE-END ============ */
+
+const $ = id => document.getElementById(id);
+const input = $('input');
+const MAX = 5 * 1024 * 1024; // 5MB
+
+/* ---------- 统计（实时） ---------- */
+function paintStats(){
+  const s = statsOf(input.value);
+  $('stChars').textContent = s.chars;
+  $('stHan').textContent = s.han;
+  $('stWords').textContent = s.words;
+  $('stLines').textContent = s.lines;
+  $('stParas').textContent = s.paras;
+  $('stBytes').textContent = s.bytes;
+  const over = s.bytes > MAX;
+  $('sizeTip').textContent = over ? '⚠ 文本超过 5MB，部分处理可能变慢' : 'UTF-8 体积 ' + (s.bytes / 1024).toFixed(1) + ' KB';
+  $('sizeTip').classList.toggle('warn', over);
+  $('dlBtn').disabled = input.value === '';
+}
+input.addEventListener('input', paintStats);
+
+/* ---------- 文件导入 ---------- */
+const drop = $('drop');
+drop.onclick = () => $('fileInput').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); readFile(e.dataTransfer.files[0]); };
+$('fileInput').onchange = e => { readFile(e.target.files[0]); e.target.value = ''; };
+function readFile(f){
+  if (!f) return;
+  if (f.size > MAX){ $('sizeTip').textContent = '⚠ 文件超过 5MB 上限，未导入'; $('sizeTip').classList.add('warn'); return; }
+  const r = new FileReader();
+  r.onload = () => { input.value = String(r.result); paintStats(); };
+  r.readAsText(f, 'utf-8');
+}
+$('clearBtn').onclick = () => { input.value = ''; paintStats(); };
+
+/* ---------- 清洗命令栈（命令模式：每步保存前一份文本快照） ---------- */
+const history = []; // {label, prev}
+function applyOp(label, fn){
+  if (input.value === '') return;
+  const prev = input.value;
+  const next = fn(prev);
+  if (next === prev){
+    flashBadge('「' + label + '」没有产生变化');
+    return;
+  }
+  history.push({ label, prev });
+  input.value = next;
+  paintStats(); paintHistory();
+}
+function paintHistory(){
+  $('undoBtn').disabled = history.length === 0;
+  $('opBadge').textContent = '已执行 ' + history.length + ' 步' + (history.length ? '：' + history.map(h => h.label).join(' → ') : '');
+}
+function flashBadge(msg){
+  const old = $('opBadge').textContent;
+  $('opBadge').textContent = msg;
+  setTimeout(() => { $('opBadge').textContent = $('opBadge').textContent === msg ? old : $('opBadge').textContent; }, 1500);
+}
+const OPS = {
+  blank:   ['去空行',   removeBlankLines],
+  dup:     ['去重复行', removeDupLines],
+  trim:    ['去首尾空白', trimLines],
+  f2h:     ['全角→半角', full2half],
+  h2f:     ['半角→全角', half2full],
+  space:   ['去多余空格', collapseSpaces],
+  sortAsc: ['行排序 正序', t => sortLines(t, 'asc')],
+  sortDesc:['行排序 倒序', t => sortLines(t, 'desc')],
+  lnum:    ['去行号',   removeLineNumbers],
+};
+document.querySelectorAll('.ops [data-op]').forEach(b => {
+  b.onclick = () => { const [label, fn] = OPS[b.dataset.op]; applyOp(label, fn); };
+});
+$('undoBtn').onclick = () => {
+  const last = history.pop();
+  if (!last) return;
+  input.value = last.prev;
+  paintStats(); paintHistory();
+};
+
+/* ---------- 简繁转换（opencc-js 可选，失败降级） ---------- */
+function openccReady(){ return typeof window.OpenCC !== 'undefined' && window.OpenCC.Converter; }
+function initS2T(){
+  if (openccReady()){
+    $('s2tTip').textContent = '简繁转换库已就绪（opencc-js，本地运行）。';
+    $('s2tBtn').disabled = false; $('t2sBtn').disabled = false;
+  } else {
+    $('s2tTip').textContent = '简繁转换：暂不可用（opencc-js 库未加载），其余功能不受影响。';
+    $('s2tTip').classList.add('warn');
+  }
+}
+window.addEventListener('load', initS2T);
+initS2T(); // 脚本同步在前，此处即可判定；load 后再兜底刷新一次
+function conv(mode){
+  if (!openccReady()){ $('s2tTip').textContent = '简繁转换：暂不可用（opencc-js 库未加载）。'; return; }
+  const from = mode === 's2t' ? 'cn' : 't';
+  const to   = mode === 's2t' ? 't'  : 'cn';
+  const convert = window.OpenCC.Converter({ from, to });
+  applyOp(mode === 's2t' ? '简→繁' : '繁→简', convert);
+}
+$('s2tBtn').onclick = () => conv('s2t');
+$('t2sBtn').onclick = () => conv('t2s');
+
+/* ---------- 导出 ---------- */
+$('copyBtn').onclick = () => {
+  if (input.value === '') return;
+  const old = $('copyBtn').textContent;
+  const done = () => { $('copyBtn').textContent = '已复制'; setTimeout(() => { $('copyBtn').textContent = old; }, 1200); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(input.value).then(done).catch(() => fbCopy(input.value, done));
+  } else fbCopy(input.value, done);
+};
+function fbCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch(e){}
+  ta.remove();
+}
+$('dlBtn').onclick = () => {
+  if (input.value === '') return;
+  const blob = new Blob([input.value], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '已清洗.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"字数统计与文本清洗工具","url":"https://aidagongren.com/text-clean/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线字数统计与文本清洗工具，汉字、英文单词、行数、段落数与 UTF-8 字节分开统计，支持去空行、去重复行、去首尾空白、全角半角转换、去多余空格、行排序、去行号与简繁转换，操作可叠加可撤销。全部在浏览器本地处理，文本不上传服务器。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["汉字/英文单词/行/段落/UTF-8 字节分开统计","九种清洗操作可叠加可撤销","简繁双向转换（opencc-js 本地运行）","结果一键复制与下载","浏览器本地处理，文本不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文本上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部统计与清洗在浏览器本地完成，文本不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"支持哪些清洗操作？能撤销吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持去空行、去重复行、去首尾空白、全角半角转换、去多余空格、行排序（正序/倒序）、去行号与简繁双向转换，全部操作可叠加，并通过命令栈逐步撤销。"}},
+ {"@type":"Question","name":"字数统计要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>字数统计 · 文本清洗 · 简繁转换</h2>
+  <p>这是一款免费在线字数统计与文本清洗工具：汉字数、英文单词数、行数、段落数与 UTF-8 字节数中英分开实时统计；清洗支持去空行、去重复行、去首尾空白、全角半角转换、去多余空格、行排序与去行号，操作可叠加可逐步撤销，并提供简繁双向转换。全部处理在浏览器本地完成，文本不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<!--
+  图片变换台 Transform Studio（工单 G-003，并入 G-008）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    批量裁剪 / 旋转 / 翻转，附带边框、圆角、纯色背景板，一次导出
+  架构:    单文件零依赖；规格见 docs/08-p1-plan.md §G-003（T-01~T-07）
+  处理:    全部在浏览器本地完成，图片不上传任何服务器
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="免费在线图片裁剪旋转工具，支持批量拖框裁剪、旋转翻转、添加边框圆角与纯色背景板，参数一次设置统一应用到全部图片。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<title>图片裁剪旋转工具 - 批量裁剪旋转翻转加边框 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="keywords" content="图片裁剪,批量裁剪,图片旋转,图片翻转,图片加边框,image crop">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/transform/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="图片裁剪旋转工具 - 批量裁剪旋转翻转加边框 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线图片裁剪旋转工具，支持批量拖框裁剪、旋转翻转、添加边框圆角与纯色背景板，参数一次设置统一应用到全部图片。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/transform/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%97%86%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* ── 上传区 ── */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .thumb{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;
+    overflow:hidden;background:#f1f5f9;cursor:pointer;transition:.12s}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .rm{position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(15,23,42,.65);
+    color:#fff;font-size:11px;border:none;cursor:pointer;line-height:18px;text-align:center;border-radius:0 0 0 6px}
+  .thumb.active{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+  .inline-tip{font-size:12px;margin-top:10px;display:none}
+  .inline-tip.red{display:block;color:#dc2626}
+  .inline-tip.yellow{display:block;color:#b45309}
+  .inline-tip.ok{display:block;color:#16a34a}
+
+  /* ── 预览区 ── */
+  .stage-label{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.6px;margin:16px 0 8px}
+  .stage-label:first-of-type{margin-top:14px}
+  .preview-wrap{position:relative;text-align:center;min-height:200px;display:flex;align-items:center;justify-content:center;
+    background:#f1f5f9;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .preview-wrap canvas{max-width:100%;max-height:480px;box-shadow:0 2px 12px rgba(15,23,42,.18);border-radius:4px;background:#fff;
+    touch-action:none}
+  #outCanvas{max-height:240px}
+  .empty-hint{font-size:14px;color:var(--muted);padding:40px}
+  #cropInfo{font-size:12px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+
+  /* ── 控件 ── */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row select{flex:1;border:1px solid var(--line);border-radius:6px;
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+  .row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  input[type=color]{width:40px;height:30px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#fff;padding:2px}
+  .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
+
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn.sm{font-size:12px;padding:6px 12px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+  /* 无障碍：焦点可见 + 动效降级 */
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>图片变换台</h1>
+  <span class="tagline">批量裁剪 / 旋转 / 翻转 · 边框圆角背景板</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传 + 预览 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽图片到此处</div>
+      <div class="small">支持 PNG / JPG / WebP，可一次选多张；首张作为预览样张，参数全局统一应用</div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+    <div class="inline-tip red" id="limitTip"></div>
+    <div class="inline-tip yellow" id="bigTip">检测到长边超过 4000px 的大图，处理可能稍慢，请耐心等待。</div>
+    <div class="thumbs" id="thumbs"></div>
+
+    <div class="stage-label">裁剪编辑（在样张上拖拽选框，四角 / 四边手柄可调整）</div>
+    <div class="preview-wrap" id="editWrap">
+      <div class="empty-hint" id="emptyHint">先添加图片，再在这里拖拽出裁剪选框</div>
+      <canvas id="editCanvas" style="display:none" aria-label="裁剪编辑预览"></canvas>
+    </div>
+    <div id="cropInfo">未设置裁剪（输出整图）</div>
+
+    <div class="stage-label">效果预览（含边框 / 圆角 / 背景板的最终效果）</div>
+    <div class="preview-wrap" id="outWrap">
+      <canvas id="outCanvas" style="display:none" aria-label="最终效果预览"></canvas>
+    </div>
+
+    <div class="inline-tip ok" id="doneTip"></div>
+    <div class="btn-row">
+      <button class="btn" id="downloadBtn" disabled>⬇ 下载当前样张</button>
+      <button class="btn" id="downloadAllBtn" disabled>⬇ 批量下载全部</button>
+      <button class="btn ghost" id="clearBtn">清空列表</button>
+    </div>
+  </section>
+
+  <!-- 右：参数（全局统一应用） -->
+  <aside class="card">
+    <div class="group">
+      <h3>旋转</h3>
+      <div class="seg" id="rotSeg">
+        <button data-v="0" class="on">0°</button>
+        <button data-v="1">90°</button>
+        <button data-v="2">180°</button>
+        <button data-v="3">270°</button>
+      </div>
+      <div style="height:12px"></div>
+      <div class="row"><label>微调角度</label><input type="range" id="fineRot" min="-45" max="45" value="0"><span class="val" id="fineRotV">0°</span></div>
+      <div class="hint">-45° ~ 45° 微调，超出画布的部分会被裁掉</div>
+    </div>
+
+    <div class="group">
+      <h3>翻转</h3>
+      <div class="seg" id="flipSeg">
+        <button data-v="h" id="flipHBtn">⇋ 水平翻转</button>
+        <button data-v="v" id="flipVBtn">⇵ 垂直翻转</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>裁剪比例</h3>
+      <div class="seg" id="ratioSeg">
+        <button data-v="free" class="on">自由</button>
+        <button data-v="1:1">1:1</button>
+        <button data-v="4:3">4:3</button>
+        <button data-v="3:4">3:4</button>
+        <button data-v="16:9">16:9</button>
+        <button data-v="9:16">9:16</button>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn ghost sm" id="applyAllBtn">应用到全部图片</button>
+        <button class="btn ghost sm" id="resetCropBtn">重置选框</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>边框</h3>
+      <div class="row"><label>宽度</label><input type="range" id="borderW" min="0" max="100" value="0"><span class="val" id="borderWV">0</span></div>
+      <div class="row"><label>颜色</label><input type="color" id="borderColor" value="#ffffff"><span class="hint" style="margin:0">默认白色边框</span></div>
+    </div>
+
+    <div class="group">
+      <h3>圆角与背景板</h3>
+      <div class="row"><label>圆角</label><input type="range" id="radius" min="0" max="200" value="0"><span class="val" id="radiusV">0px</span></div>
+      <div class="row"><label>圆角处</label>
+        <select id="cornerMode">
+          <option value="bg">背景色填充</option>
+          <option value="transparent">透明角（PNG/WebP 生效）</option>
+        </select>
+      </div>
+      <div class="row"><label>背景板色</label><input type="color" id="bgColor" value="#f1f5f9"></div>
+      <div class="hint">旋转微调露出的空隙、透明角都会显示背景板颜色</div>
+    </div>
+
+    <div class="group">
+      <h3>导出设置</h3>
+      <div class="row"><label>格式</label>
+        <select id="fmt">
+          <option value="image/jpeg">JPEG（体积小）</option>
+          <option value="image/png">PNG（无损 / 支持透明角）</option>
+          <option value="image/webp">WebP</option>
+        </select>
+      </div>
+      <div class="row" id="qRow"><label>画质</label><input type="range" id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
+    </div>
+  </aside>
+</main>
+
+<footer>© 图片变换台 · 所有几何变换均在浏览器本地完成，适合批量统一处理社交配图、商品图、证件照等。</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ── 全局状态：参数对所有图片统一生效 ── */
+const S = {
+  images: [],                 // {name, file, img, thumbURL}
+  current: 0,                 // 预览样张下标（默认首张）
+  quarter: 0,                 // 90° 档位：0/1/2/3（顺时针）
+  fine: 0,                    // -45~45 微调角度
+  flipH: false, flipV: false, // 水平 / 垂直翻转
+  crop: null,                 // 归一化裁剪选框 {x,y,w,h}，null = 不裁剪
+  ratio: 'free',
+  fmt: 'image/jpeg',
+};
+
+/* ── 上传区 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+function addFiles(files){
+  const list = Array.from(files);
+  const limitTip = $('limitTip');
+  // A4 限制：单文件 ≤100MB、批量 ≤50 张，超限行内提示，不阻断其余文件
+  let skipped = [];
+  let valid = list.filter(f => {
+    if (!f.type.startsWith('image/')) return false;
+    if (f.size > 100 * 1024 * 1024){ skipped.push(f.name + '（超 100MB）'); return false; }
+    return true;
+  });
+  if (S.images.length + valid.length > 50){
+    const overflow = S.images.length + valid.length - 50;
+    valid = valid.slice(0, Math.max(0, 50 - S.images.length));
+    skipped.push(`${overflow} 张（超过 50 张上限）`);
+  }
+  limitTip.className = 'inline-tip red';
+  limitTip.textContent = skipped.length ? `已跳过：${skipped.join('、')}` : '';
+  valid.forEach(f => {
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      S.images.push({ name: f.name, file: f, img, thumbURL: url });
+      if (img.naturalWidth > 4000 || img.naturalHeight > 4000) $('bigTip').style.display = 'block';
+      S.current = 0;            // 首张作为预览样张
+      S.crop = null;            // 换图后重置选框（按新样张重新框选）
+      renderThumbs(); render();
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  });
+}
+
+function renderThumbs(){
+  const box = $('thumbs'); box.innerHTML = '';
+  S.images.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb' + (i === S.current ? ' active' : '');
+    d.title = it.name;
+    d.innerHTML = `<img src="${it.thumbURL}" alt="${it.name}"><button class="rm" title="移除" aria-label="移除 ${it.name}">×</button>`;
+    d.onclick = () => { S.current = i; S.crop = null; renderThumbs(); render(); };
+    d.querySelector('.rm').onclick = e => {
+      e.stopPropagation();
+      URL.revokeObjectURL(it.thumbURL); // 释放 ObjectURL，避免泄漏
+      S.images.splice(i, 1);
+      if (S.current >= S.images.length) S.current = Math.max(0, S.images.length - 1);
+      S.crop = null;
+      renderThumbs(); render();
+    };
+    box.appendChild(d);
+  });
+  const has = S.images.length > 0;
+  $('downloadBtn').disabled = !has;
+  $('downloadAllBtn').disabled = !has;
+  if (!has){ $('bigTip').style.display = 'none'; $('doneTip').className = 'inline-tip'; }
+}
+
+$('clearBtn').onclick = () => {
+  S.images.forEach(it => URL.revokeObjectURL(it.thumbURL));
+  S.images = []; S.current = 0; S.crop = null;
+  renderThumbs(); render();
+};
+
+/* ── 控件绑定 ── */
+function segBind(id, cb){
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    $(id).querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); cb(b.dataset.v);
+  });
+}
+segBind('rotSeg', v => { S.quarter = +v; render(); });
+segBind('ratioSeg', v => { S.ratio = v; if (S.crop) applyRatioToCrop(); render(); });
+
+// 翻转：开关联动按钮高亮
+function flipBtn(id, key){
+  $(id).onclick = () => {
+    S[key] = !S[key];
+    $(id).classList.toggle('on', S[key]);
+    render();
+  };
+}
+flipBtn('flipHBtn', 'flipH');
+flipBtn('flipVBtn', 'flipV');
+
+function bindRange(id, valId, suffix, fmt, cb){
+  $(id).oninput = () => {
+    $(valId).textContent = fmt ? fmt(+$(id).value) : $(id).value + (suffix || '');
+    cb && cb();
+  };
+}
+bindRange('fineRot', 'fineRotV', '', v => v + '°', () => { S.fine = +$('fineRot').value; render(); });
+bindRange('borderW', 'borderWV', '', null, () => { render(); });
+bindRange('radius', 'radiusV', 'px', null, () => { render(); });
+bindRange('quality', 'qualityV', '%', null, null);
+$('borderColor').oninput = render;
+$('bgColor').oninput = render;
+$('cornerMode').onchange = render;
+$('fmt').onchange = () => {
+  S.fmt = $('fmt').value;
+  $('qRow').style.display = S.fmt === 'image/png' ? 'none' : '';
+  render();
+};
+
+$('applyAllBtn').onclick = () => {
+  // 裁剪与其他参数本就全局统一应用，此处为确认操作并给出行内反馈
+  $('doneTip').className = 'inline-tip ok';
+  $('doneTip').textContent = `已应用到全部 ${S.images.length} 张图片`;
+  setTimeout(() => { $('doneTip').className = 'inline-tip'; }, 2500);
+};
+$('resetCropBtn').onclick = () => { S.crop = null; render(); };
+
+/* ── 几何变换：构建「旋转 + 翻转 + 微调」后的中间画布 ── */
+function orientedDims(img){
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const swap = S.quarter % 2 === 1;
+  return { w: swap ? h : w, h: swap ? w : h };
+}
+function buildStage(img, maxSide){
+  const d = orientedDims(img);
+  const sc = Math.min(1, maxSide / d.w, maxSide / d.h);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(d.w * sc));
+  c.height = Math.max(1, Math.round(d.h * sc));
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.scale(S.flipH ? -1 : 1, S.flipV ? -1 : 1);
+  ctx.rotate((S.quarter * 90 + S.fine) * Math.PI / 180); // 微调超出画布的部分自动被裁掉
+  const iw = img.naturalWidth * sc, ih = img.naturalHeight * sc;
+  ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+  return c;
+}
+
+/* ── 裁剪选框交互：mousedown/move/up + touch ── */
+const editCanvas = $('editCanvas');
+const HANDLES = ['nw','n','ne','e','se','s','sw','w'];
+let drag = null;
+
+function pointerCSS(e){
+  const r = editCanvas.getBoundingClientRect();
+  const p = (e.touches && e.touches[0]) || e;
+  return { x: p.clientX - r.left, y: p.clientY - r.top, w: r.width, h: r.height };
+}
+function norm(p){ return { x: p.x / p.w, y: p.y / p.h }; }
+function clampRect(rc){
+  rc.x = Math.min(1 - rc.w, Math.max(0, rc.x));
+  rc.y = Math.min(1 - rc.h, Math.max(0, rc.y));
+  return rc;
+}
+// 按比例约束：以当前宽为准重算高，保持中心
+function fitRatioCenter(rc, ratio){
+  const cx = rc.x + rc.w / 2, cy = rc.y + rc.h / 2;
+  let w = Math.min(rc.w, rc.h * ratio, 1);
+  let h = w / ratio;
+  if (h > 1){ h = 1; w = h * ratio; }
+  return clampRect({ x: cx - w / 2, y: cy - h / 2, w, h });
+}
+function applyRatioToCrop(){
+  if (!S.crop || S.ratio === 'free') return;
+  S.crop = fitRatioCenter(S.crop, ratioValue());
+}
+function ratioValue(){
+  if (S.ratio === 'free') return 0;
+  const [a, b] = S.ratio.split(':').map(Number);
+  return a / b;
+}
+
+function handleAt(nc){
+  const r = editCanvas.getBoundingClientRect();
+  const c = S.crop;
+  const pts = {
+    nw: [c.x, c.y], n: [c.x + c.w / 2, c.y], ne: [c.x + c.w, c.y],
+    e:  [c.x + c.w, c.y + c.h / 2], se: [c.x + c.w, c.y + c.h],
+    s:  [c.x + c.w / 2, c.y + c.h], sw: [c.x, c.y + c.h], w: [c.x, c.y + c.h / 2],
+  };
+  for (const k of HANDLES){
+    const [hx, hy] = pts[k];
+    if (Math.abs(nc.x - hx) * r.width < 14 && Math.abs(nc.y - hy) * r.height < 14) return k;
+  }
+  if (nc.x > c.x && nc.x < c.x + c.w && nc.y > c.y && nc.y < c.y + c.h) return 'move';
+  return 'new'; // 空白处拖拽 = 新建选框
+}
+
+function onDown(e){
+  if (!S.images.length) return;
+  e.preventDefault();
+  const p = pointerCSS(e), nc = norm(p);
+  const mode = S.crop ? handleAt(nc) : 'new';
+  if (mode === 'new'){
+    S.crop = { x: nc.x, y: nc.y, w: 0.001, h: 0.001 };
+    drag = { mode: 'se', anchor: { x: nc.x, y: nc.y }, start: { x: nc.x, y: nc.y } };
+  } else {
+    drag = { mode, anchor: { ...S.crop }, start: { x: nc.x, y: nc.y } };
+  }
+  drawEditor();
+}
+function onMove(e){
+  if (!drag) return;
+  e.preventDefault();
+  const nc = norm(pointerCSS(e));
+  const a = drag.anchor, d0 = drag.start;
+  if (drag.mode === 'move'){
+    S.crop.x = a.x + (nc.x - d0.x);
+    S.crop.y = a.y + (nc.y - d0.y);
+    clampRect(S.crop);
+  } else if (drag.mode === 'new'){
+    const rc = {
+      x: Math.min(d0.x, nc.x), y: Math.min(d0.y, nc.y),
+      w: Math.abs(nc.x - d0.x), h: Math.abs(nc.y - d0.y),
+    };
+    S.crop = rc;
+    if (S.ratio !== 'free') S.crop = fitRatioFromAnchor(S.crop, d0);
+    clampRect(S.crop);
+  } else {
+    resizeWith(nc);
+  }
+  drawEditor();
+}
+// 角/边手柄缩放；有比例约束时同步另一维
+function resizeWith(nc){
+  const a = { ...drag.anchor };
+  let { x, y, w, h } = a;
+  const m = drag.mode;
+  const dx = nc.x - drag.start.x, dy = nc.y - drag.start.y;
+  if (m.includes('w')){ x = a.x + dx; w = a.w - dx; }
+  if (m.includes('e')){ w = a.w + dx; }
+  if (m.includes('n')){ y = a.y + dy; h = a.h - dy; }
+  if (m.includes('s')){ h = a.h + dy; }
+  const MIN = 0.04;
+  if (w < MIN){ if (m.includes('w')) x = a.x + a.w - MIN; w = MIN; }
+  if (h < MIN){ if (m.includes('n')) y = a.y + a.h - MIN; h = MIN; }
+  if (S.ratio !== 'free'){
+    const r = ratioValue();
+    // 以宽为准重算高，锚点保持对角不动
+    h = w / r;
+    if (m.includes('n')) y = a.y + a.h - h;
+    if (m.includes('w')){ /* 宽变化时按新比例回推锚点一侧 */ }
+    if (h > 1){ h = 1; w = h * r; if (m.includes('n')) y = a.y + a.h - h; }
+  }
+  S.crop = clampRect({ x, y, w, h });
+}
+// 新建选框时的比例约束（保持起点角不动，超界回推）
+function fitRatioFromAnchor(rc, anchor){
+  const r = ratioValue();
+  let w = rc.w, h = w / r;
+  let x = anchor.x < 0.5 ? anchor.x : anchor.x - w;
+  let y = anchor.y < 0.5 ? anchor.y : anchor.y - h;
+  if (x + w > 1) { w = 1 - x; h = w / r; }
+  if (y + h > 1) { h = 1 - y; w = h * r; }
+  return { x, y, w: Math.max(0.001, w), h: Math.max(0.001, h) };
+}
+function onUp(){
+  if (!drag) return;
+  drag = null;
+  if (S.crop && (S.crop.w < 0.03 || S.crop.h < 0.03)) S.crop = null; // 过小视为误触
+  render();
+}
+
+editCanvas.addEventListener('mousedown', onDown);
+window.addEventListener('mousemove', onMove);
+window.addEventListener('mouseup', onUp);
+editCanvas.addEventListener('touchstart', onDown, { passive: false });
+editCanvas.addEventListener('touchmove', onMove, { passive: false });
+editCanvas.addEventListener('touchend', onUp);
+
+/* ── 预览渲染 ── */
+function render(){
+  const it = S.images[S.current];
+  const has = !!it;
+  $('emptyHint').style.display = has ? 'none' : '';
+  editCanvas.style.display = has ? '' : 'none';
+  $('outCanvas').style.display = has ? '' : 'none';
+  if (!has){ $('cropInfo').textContent = '未设置裁剪（输出整图）'; return; }
+  drawEditor();
+  drawOutput();
+  updateCropInfo();
+}
+
+function drawEditor(){
+  const img = S.images[S.current].img;
+  const stage = buildStage(img, 640);
+  editCanvas.width = stage.width; editCanvas.height = stage.height;
+  const ctx = editCanvas.getContext('2d');
+  ctx.drawImage(stage, 0, 0);
+  if (!S.crop) return;
+  const W = stage.width, H = stage.height;
+  const px = S.crop.x * W, py = S.crop.y * H, pw = S.crop.w * W, ph = S.crop.h * H;
+  // 选框外压暗，选框内还原亮度
+  ctx.fillStyle = 'rgba(15,23,42,.55)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(stage, px, py, pw, ph, px, py, pw, ph);
+  // 选框与 8 个手柄
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+  ctx.strokeRect(px, py, pw, ph);
+  ctx.setLineDash([]);
+  const hs = 7;
+  const pts = [
+    [px, py], [px + pw / 2, py], [px + pw, py],
+    [px + pw, py + ph / 2], [px + pw, py + ph],
+    [px + pw / 2, py + ph], [px, py + ph], [px, py + ph / 2],
+  ];
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = 'rgba(37,99,235,.9)';
+  pts.forEach(([x, y]) => {
+    ctx.fillRect(x - hs / 2, y - hs / 2, hs, hs);
+    ctx.strokeRect(x - hs / 2, y - hs / 2, hs, hs);
+  });
+}
+
+function updateCropInfo(){
+  const it = S.images[S.current];
+  const d = orientedDims(it.img);
+  if (S.crop){
+    const cw = Math.round(S.crop.w * d.w), ch = Math.round(S.crop.h * d.h);
+    $('cropInfo').textContent = `裁剪选框：${cw} × ${ch}px（样张基准，归一化坐标应用到全部图片）`;
+  } else {
+    $('cropInfo').textContent = '未设置裁剪（输出整图）';
+  }
+}
+
+/* ── 最终合成：裁剪 → 圆角 → 背景板 → 边框 ── */
+function roundRectPath(ctx, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function composeFinal(stage, forPreview){
+  const bw = +$('borderW').value;
+  const radius = +$('radius').value;
+  const corner = $('cornerMode').value;
+  const bg = $('bgColor').value;
+  const borderColor = $('borderColor').value;
+
+  const sx = Math.round(S.crop ? S.crop.x * stage.width : 0);
+  const sy = Math.round(S.crop ? S.crop.y * stage.height : 0);
+  const cw = Math.round(S.crop ? S.crop.w * stage.width : stage.width);
+  const ch = Math.round(S.crop ? S.crop.h * stage.height : stage.height);
+
+  const out = document.createElement('canvas');
+  out.width = cw + bw * 2;
+  out.height = ch + bw * 2;
+  const ctx = out.getContext('2d');
+
+  // 1) 背景板铺底（微调旋转露出的空隙 / 透明角都会露出它）
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, out.width, out.height);
+  // 2) 边框色整铺，图像内缩后自然留出边框环
+  if (bw > 0){ ctx.fillStyle = borderColor; ctx.fillRect(0, 0, out.width, out.height); }
+  // 3) 圆角裁剪绘制图像
+  const r = Math.min(radius, cw / 2, ch / 2);
+  if (r > 0){
+    ctx.save();
+    roundRectPath(ctx, bw, bw, cw, ch, r);
+    ctx.clip();
+    ctx.drawImage(stage, sx, sy, cw, ch, bw, bw, cw, ch);
+    ctx.restore();
+  } else {
+    ctx.drawImage(stage, sx, sy, cw, ch, bw, bw, cw, ch);
+  }
+  // 4) 透明角：把图像区域圆角外的部分抠掉（PNG/WebP 保留透明）
+  if (r > 0 && corner === 'transparent'){
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.rect(bw, bw, cw, ch);
+    roundRectPath(ctx, bw, bw, cw, ch, r);
+    ctx.fill('evenodd');
+    ctx.restore();
+  }
+  return out;
+}
+
+function drawOutput(){
+  const img = S.images[S.current].img;
+  const stage = buildStage(img, 640);
+  const out = composeFinal(stage, true);
+  const oc = $('outCanvas');
+  oc.width = out.width; oc.height = out.height;
+  oc.getContext('2d').drawImage(out, 0, 0);
+}
+
+/* ── 导出下载 ── */
+function extOf(mime){ return { 'image/png':'png', 'image/jpeg':'jpg', 'image/webp':'webp' }[mime] || 'png'; }
+function addSuffix(name){
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  return base + '_已变换.' + extOf(S.fmt);
+}
+function triggerDownload(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url); // 用完立即释放
+}
+function renderFull(it){
+  // 导出用全分辨率中间画布
+  return buildStage(it.img, 20000);
+}
+function setBusy(busy, tipEl){
+  $('downloadBtn').disabled = busy || !S.images.length;
+  $('downloadAllBtn').disabled = busy || !S.images.length;
+  if (tipEl){
+    tipEl.className = busy ? 'inline-tip yellow' : 'inline-tip ok';
+    tipEl.textContent = tipEl.dataset.msg || '';
+    tipEl.style.display = busy || tipEl.dataset.msg ? 'block' : 'none';
+  }
+}
+$('downloadBtn').onclick = () => {
+  const it = S.images[S.current]; if (!it) return;
+  const tip = $('doneTip');
+  tip.dataset.msg = '处理中…'; setBusy(true, tip);
+  setTimeout(() => {
+    const canvas = composeFinal(renderFull(it), false);
+    canvas.toBlob(blob => {
+      triggerDownload(blob, addSuffix(it.name));
+      tip.dataset.msg = '已下载当前样张'; setBusy(false, tip);
+      setTimeout(() => { tip.dataset.msg = ''; tip.className = 'inline-tip'; }, 2000);
+    }, S.fmt, +$('quality').value / 100);
+  }, 30);
+};
+$('downloadAllBtn').onclick = async () => {
+  const tip = $('doneTip');
+  tip.dataset.msg = '处理中…'; setBusy(true, tip);
+  const fmt = S.fmt, q = +$('quality').value / 100;
+  for (let i = 0; i < S.images.length; i++){
+    tip.dataset.msg = `处理中…（${i + 1}/${S.images.length}）`; setBusy(true, tip);
+    const canvas = composeFinal(renderFull(S.images[i]), false);
+    const blob = await new Promise(res => canvas.toBlob(res, fmt, q));
+    triggerDownload(blob, addSuffix(S.images[i].name));
+    await new Promise(r => setTimeout(r, 300)); // 间隔触发，避免浏览器拦截连续下载
+  }
+  tip.dataset.msg = `已导出 ${S.images.length} 张`; setBusy(false, tip);
+  setTimeout(() => { tip.dataset.msg = ''; tip.className = 'inline-tip'; }, 2500);
+};
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"图片裁剪旋转工具","url":"https://aidagongren.com/transform/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线图片裁剪旋转工具，支持批量拖框裁剪、旋转翻转、添加边框圆角与纯色背景板，参数一次设置统一应用到全部图片。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["拖框裁剪，参数批量应用","旋转与水平 / 垂直翻转","边框 / 圆角 / 纯色背景板","浏览器本地处理，图片不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的图片上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，图片不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"支持哪些裁剪旋转操作，能批量处理吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持拖框自由裁剪、90° 旋转与水平 / 垂直翻转，还可添加边框、圆角与纯色背景板。裁剪框与全部参数一次设置后统一应用到所有图片，一键批量导出，适合统一处理社交配图、商品图、证件照。"}},
+ {"@type":"Question","name":"裁剪旋转图片要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>图片裁剪旋转 · 批量处理工具</h2>
+  <p>图片裁剪旋转工具是一款免费在线批量裁剪与旋转翻转工具，支持拖框裁剪、90° 旋转、水平 / 垂直翻转，并可添加边框、圆角与纯色背景板，参数一次设置统一应用到全部图片批量导出，适合统一处理社交配图、商品图、证件照。全部变换在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

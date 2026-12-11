@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<!--
+  编码转换工具箱 Encode Toolbox
+  ─────────────────────────────────────────────────────────
+  工单:    G-036 · 批次3 (b3-dev-c)
+  版本:    v1.0.0 (2026-12-11)
+  职责:    纯前端六合一编码转换：Base64(UTF-8 中文)/URL/Unicode \uXXXX/
+           HTML 实体/进制 2·8·10·16(含小数)/JWT 只读解码（不验签）
+  架构:    单文件应用，零依赖；Base64 走 TextEncoder+btoa 保证中文往返无损；
+           进制小数用 BigInt 分数逐位换算（精度 12 位截断）
+  限制:    Base64 文件模式 ≤1MB 转 data-URI
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>编码转换工具箱 - Base64/URL/Unicode/进制/JWT | AI打工人工具箱</title>
+<meta name="description" content="免费在线编码转换工具箱：Base64 编码解码（UTF-8 中文无损）、URL 编码、Unicode \uXXXX 转义、HTML 实体、2/8/10/16 进制转换（支持小数）、JWT 只读解码。双向即输即转一键复制，浏览器本地处理不上传，打开即用。">
+<meta name="keywords" content="Base64编码转换,URL编码,进制转换,Unicode转义,HTML实体,JWT解码,base64 decode,url encode">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/encode-tool/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="编码转换工具箱 - Base64/URL/Unicode/进制/JWT | AI打工人工具箱">
+<meta property="og:description" content="免费在线编码转换工具箱：Base64 编码解码（UTF-8 中文无损）、URL 编码、Unicode \uXXXX 转义、HTML 实体、2/8/10/16 进制转换（支持小数）、JWT 只读解码。双向即输即转一键复制，浏览器本地处理不上传，打开即用。">
+<meta property="og:url" content="https://aidagongren.com/encode-tool/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff;
+    --ok:#16a34a; --danger:#dc2626; --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  main{max-width:1080px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:9px 18px;
+    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .tabs button:hover{border-color:var(--primary);color:var(--primary)}
+  .tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .dir{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .dir .seg{display:flex;gap:8px}
+  .dir .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;
+    font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .dir .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .dir .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .dir .note{font-size:12px;color:var(--muted)}
+
+  .io{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:820px){.io{grid-template-columns:1fr}}
+  .io label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .io textarea{width:100%;height:190px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
+    font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);
+    outline:none;resize:vertical;transition:.15s;white-space:pre;overflow:auto}
+  .io textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
+  .io textarea[readonly]{background:#fff;white-space:pre-wrap;word-break:break-all}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .err{margin-top:10px;border-radius:7px;padding:8px 12px;font-size:13px;display:none;
+    background:#fef2f2;border:1px solid #fecaca;color:var(--danger)}
+  .err.show{display:block}
+
+  .filemode{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+  .filemode .flabel{font-size:13px;color:var(--muted);margin-bottom:8px}
+  input[type=file]{font-size:13px;color:var(--muted)}
+
+  .base-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
+  .brow{display:flex;align-items:center;gap:10px;background:#f8fafc;border:1px solid var(--line);
+    border-radius:7px;padding:9px 12px}
+  .brow .bname{font-family:var(--mono);font-size:13px;font-weight:700;width:72px;flex-shrink:0;color:var(--primary)}
+  .brow .bval{flex:1;font-family:var(--mono);font-size:13px;word-break:break-all;color:var(--ink);min-height:18px}
+  .brow .copy{border:1px solid var(--line);background:#fff;border-radius:5px;font-size:12px;
+    padding:4px 10px;cursor:pointer;color:var(--muted);flex-shrink:0;transition:.15s}
+  .brow .copy:hover{border-color:var(--primary);color:var(--primary)}
+  .hint{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
+
+  .jwt-out{margin-top:14px;display:none}
+  .jwt-out h4{font-size:13px;color:var(--muted);margin:12px 0 6px}
+  .jwt-out pre{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;
+    font-family:var(--mono);font-size:13px;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+  .jwt-warn{margin-top:10px;font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;
+    border-radius:7px;padding:8px 12px}
+
+  footer{max-width:1080px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1080px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">⇄</div>
+  <h1>编码转换工具箱</h1>
+  <span class="tagline">Base64 · URL · Unicode · HTML 实体 · 进制 · JWT 解码</span>
+  <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="tabs" id="tabs">
+      <button data-t="base64" class="on">Base64</button>
+      <button data-t="url">URL 编码</button>
+      <button data-t="unicode">Unicode \uXXXX</button>
+      <button data-t="html">HTML 实体</button>
+      <button data-t="radix">进制转换</button>
+      <button data-t="jwt">JWT 解码</button>
+    </div>
+
+    <!-- Base64 -->
+    <div class="panel" id="p-base64">
+      <div class="dir">
+        <div class="seg" data-dir="base64">
+          <button data-v="enc" class="on">编码（文本 → Base64）</button>
+          <button data-v="dec">解码（Base64 → 文本）</button>
+        </div>
+        <span class="note">UTF-8 中文往返无损；容忍无 padding 与空白</span>
+      </div>
+      <div class="io">
+        <div><label for="b64in">输入</label><textarea id="b64in" spellcheck="false" placeholder="输入文本或 Base64 字符串"></textarea></div>
+        <div><label for="b64out">输出</label><textarea id="b64out" readonly></textarea></div>
+      </div>
+      <div class="err" id="b64err"></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="b64copy">复制结果</button>
+        <button class="btn ghost" id="b64swap">交换输入输出</button>
+      </div>
+      <div class="filemode">
+        <div class="flabel">文件模式：小文件（≤1MB）转 Base64 data-URI，可直接内嵌到 HTML/CSS</div>
+        <input type="file" id="b64file">
+        <textarea id="b64fileout" readonly placeholder="选择文件后这里显示 data-URI" style="margin-top:10px;height:110px"></textarea>
+        <div class="btn-row"><button class="btn ghost" id="b64filecopy">复制 data-URI</button></div>
+      </div>
+    </div>
+
+    <!-- URL -->
+    <div class="panel" id="p-url" style="display:none">
+      <div class="dir">
+        <div class="seg" data-dir="url">
+          <button data-v="enc" class="on">编码（encodeURIComponent）</button>
+          <button data-v="dec">解码（decodeURIComponent）</button>
+        </div>
+        <span class="note">组件级编码：/ : ? & 等保留字符也会转义</span>
+      </div>
+      <div class="io">
+        <div><label for="urlin">输入</label><textarea id="urlin" spellcheck="false" placeholder="输入 URL 或含特殊字符的文本"></textarea></div>
+        <div><label for="urlout">输出</label><textarea id="urlout" readonly></textarea></div>
+      </div>
+      <div class="err" id="urlerr"></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="urlcopy">复制结果</button>
+        <button class="btn ghost" id="urlswap">交换输入输出</button>
+      </div>
+    </div>
+
+    <!-- Unicode -->
+    <div class="panel" id="p-unicode" style="display:none">
+      <div class="dir">
+        <div class="seg" data-dir="un">
+          <button data-v="enc" class="on">转义（文本 → \uXXXX）</button>
+          <button data-v="dec">还原（\uXXXX → 文本）</button>
+        </div>
+        <span class="note">ASCII 保持原样；emoji 等增补平面字符按代理对转义</span>
+      </div>
+      <div class="io">
+        <div><label for="unin">输入</label><textarea id="unin" spellcheck="false" placeholder="输入文本或 \uXXXX 序列"></textarea></div>
+        <div><label for="unout">输出</label><textarea id="unout" readonly></textarea></div>
+      </div>
+      <div class="err" id="unerr"></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="uncopy">复制结果</button>
+        <button class="btn ghost" id="unswap">交换输入输出</button>
+      </div>
+    </div>
+
+    <!-- HTML 实体 -->
+    <div class="panel" id="p-html" style="display:none">
+      <div class="dir">
+        <div class="seg" data-dir="ht">
+          <button data-v="enc" class="on">转义（&lt; &gt; &amp; 等）</button>
+          <button data-v="dec">还原（命名 + 数字实体）</button>
+        </div>
+        <span class="note">转义 &amp; &lt; &gt; &quot; &#39; 五个核心字符；还原支持常见命名与 &amp;#NN; / &amp;xHH; 数字实体</span>
+      </div>
+      <div class="io">
+        <div><label for="htin">输入</label><textarea id="htin" spellcheck="false" placeholder="输入 HTML 片段或实体串"></textarea></div>
+        <div><label for="htout">输出</label><textarea id="htout" readonly></textarea></div>
+      </div>
+      <div class="err" id="hterr"></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="htcopy">复制结果</button>
+        <button class="btn ghost" id="htswap">交换输入输出</button>
+      </div>
+    </div>
+
+    <!-- 进制转换 -->
+    <div class="panel" id="p-radix" style="display:none">
+      <div class="dir">
+        <span class="note">输入一个数字（可含小数），选原进制，自动换算 2/8/10/16 四种进制；小数最多精确 12 位（循环小数截断）</span>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="rxin" spellcheck="false" placeholder="例如：255、1010.1、-3.14"
+          style="flex:1;min-width:220px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;font-family:var(--mono);font-size:15px;background:#f8fafc;color:var(--ink);outline:none">
+        <select id="rxfrom" style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;background:#fff;color:var(--ink);outline:none">
+          <option value="10">原进制：10（十进制）</option>
+          <option value="2">原进制：2（二进制）</option>
+          <option value="8">原进制：8（八进制）</option>
+          <option value="16">原进制：16（十六进制）</option>
+        </select>
+      </div>
+      <div class="err" id="rxerr"></div>
+      <div class="base-grid" id="rxgrid">
+        <div class="brow"><span class="bname">二进制</span><span class="bval" id="rx2">-</span><button class="copy" data-r="2">复制</button></div>
+        <div class="brow"><span class="bname">八进制</span><span class="bval" id="rx8">-</span><button class="copy" data-r="8">复制</button></div>
+        <div class="brow"><span class="bname">十进制</span><span class="bval" id="rx10">-</span><button class="copy" data-r="10">复制</button></div>
+        <div class="brow"><span class="bname">十六进制</span><span class="bval" id="rx16">-</span><button class="copy" data-r="16">复制</button></div>
+      </div>
+    </div>
+
+    <!-- JWT -->
+    <div class="panel" id="p-jwt" style="display:none">
+      <div class="dir">
+        <span class="note">粘贴 JWT（header.payload.signature 三段点分），只读解析出头部与负载的 JSON</span>
+      </div>
+      <div>
+        <label for="jwtin">JWT Token</label>
+        <textarea id="jwtin" spellcheck="false" placeholder="eyJhbGciOi..."></textarea>
+      </div>
+      <div class="err" id="jwterr"></div>
+      <div class="jwt-out" id="jwtout">
+        <h4>Header（头部）</h4>
+        <pre id="jwtHeader"></pre>
+        <h4>Payload（负载）</h4>
+        <pre id="jwtPayload"></pre>
+        <div class="jwt-warn">⚠ 仅在前端解码显示，<b>不验证签名</b>，不校验 exp 过期时间；请勿粘贴含敏感信息的真实 token（虽然本页不上传任何数据）。</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" id="jwtcopyHeader">复制 Header JSON</button>
+        <button class="btn ghost" id="jwtcopyPayload">复制 Payload JSON</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>© AI 打工人工具箱 · 编码转换工具箱 · 所有转换均在浏览器本地完成，Base64 文件模式也只在本机读取。</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const FILE_LIMIT = 1024 * 1024; // Base64 文件模式 1MB
+
+/*__PURE_START__*/
+/* ===== 纯函数区（可脱离 DOM 单测） ===== */
+
+// UTF-8 安全 Base64：TextEncoder 先转字节，避免 btoa 对中文抛错
+function b64Encode(str){
+  var bytes = new TextEncoder().encode(str);
+  var bin = '';
+  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+// 解码：容忍缺省 padding 与空白字符
+function b64Decode(s){
+  s = s.replace(/\s+/g, '');
+  var pad = s.length % 4;
+  if (pad === 2) s += '==';
+  else if (pad === 3) s += '=';
+  else if (pad === 1) throw new Error('Base64 长度不合法（余 1 位）');
+  var bin = atob(s);
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+}
+// Base64URL（JWT 用）
+function b64UrlDecode(s){
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  return b64Decode(s);
+}
+
+// Unicode \uXXXX：非 ASCII 全部转义（增补平面按 UTF-16 代理对逐码元转义）
+function unicodeEscape(str){
+  var out = '';
+  for (var i = 0; i < str.length; i++){
+    var c = str.charCodeAt(i);
+    if (c < 128) out += str[i];
+    else {
+      var h = c.toString(16);
+      while (h.length < 4) h = '0' + h;
+      out += '\\u' + h;
+    }
+  }
+  return out;
+}
+// 还原：支持 \uXXXX 与 \u{HHHH}，成对代理对自动合成增补平面字符
+function unicodeUnescape(str){
+  return str.replace(/\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})/g, function(_, braced, plain){
+    var code = parseInt(braced || plain, 16);
+    if (code > 0x10FFFF) throw new Error('\\u 转义超出 Unicode 范围');
+    return String.fromCodePoint(code);
+  });
+}
+
+// HTML 实体转义：五个核心字符
+function htmlEscape(str){
+  return str.replace(/[&<>"']/g, function(c){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
+}
+// HTML 实体还原：常见命名实体 + 数字/十六进制实体（不依赖 DOM）
+function htmlUnescape(str){
+  var NAMED = { amp:'&', lt:'<', gt:'>', quot:'"', apos:"'", nbsp:'\u00A0',
+    copy:'\u00A9', reg:'\u00AE', trade:'\u2122', mdash:'\u2014', ndash:'\u2013',
+    hellip:'\u2026', laquo:'\u00AB', raquo:'\u00BB', deg:'\u00B0', plusmn:'\u00B1',
+    times:'\u00D7', divide:'\u00F7', cent:'\u00A2', pound:'\u00A3', euro:'\u20AC', yen:'\u00A5' };
+  return str.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);?/g, function(full, body){
+    if (body[0] === '#'){
+      var hex = body[1] === 'x' || body[1] === 'X';
+      var num = parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10);
+      if (isNaN(num) || num < 0 || num > 0x10FFFF) return full;
+      return String.fromCodePoint(num);
+    }
+    var lower = body.toLowerCase();
+    return (lower in NAMED) ? NAMED[lower] : full;
+  });
+}
+
+// 任意进制转换（2~16，支持小数）：整数部分走 BigInt，小数部分分数逐位换算
+// precision：小数最多输出位数（循环小数截断）
+function convertRadix(input, fromBase, toBase, precision){
+  if (precision === undefined) precision = 12;
+  var s = String(input).trim().replace(/\s+/g, '').toLowerCase();
+  if (!s) throw new Error('请输入数字');
+  var neg = false;
+  if (s[0] === '-'){ neg = true; s = s.slice(1); }
+  else if (s[0] === '+') s = s.slice(1);
+  if (/^\./.test(s)) s = '0' + s;
+  if (/\.$/.test(s)) s += '0';
+  var parts = s.split('.');
+  if (parts.length > 2) throw new Error('小数点不能多于一个');
+  var DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
+  function toBig(str, base){
+    var v = 0n, b = BigInt(base);
+    for (var i = 0; i < str.length; i++){
+      var d = DIGITS.indexOf(str[i]);
+      if (d < 0 || d >= base) throw new Error('"' + str[i] + '" 不是 ' + base + ' 进制的合法数字');
+      v = v * b + BigInt(d);
+    }
+    return v;
+  }
+  // 整数部分
+  var intBig = toBig(parts[0] || '0', fromBase);
+  var outInt = intBig.toString(toBase);
+  // 小数部分：num/den 为精确分数
+  var outFrac = '';
+  if (parts[1]){
+    var num = toBig(parts[1], fromBase);
+    var den = BigInt(fromBase);
+    for (var p = 0; p < parts[1].length - 1; p++) den *= BigInt(fromBase);
+    var tb = BigInt(toBase);
+    for (var k = 0; k < precision && num > 0n; k++){
+      num *= tb;
+      var digit = num / den;
+      num = num % den;
+      outFrac += DIGITS[Number(digit)];
+    }
+    outFrac = outFrac.replace(/0+$/, ''); // 去尾零
+  }
+  var out = outInt + (outFrac ? '.' + outFrac : '');
+  if (out === '') out = '0';
+  return (neg && (intBig > 0n || outFrac) ? '-' : '') + out;
+}
+/*__PURE_END__*/
+
+/* ===== Tab 切换 ===== */
+$('tabs').querySelectorAll('button').forEach(function(b){
+  b.onclick = function(){
+    $('tabs').querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    ['base64','url','unicode','html','radix','jwt'].forEach(function(t){
+      $('p-' + t).style.display = b.dataset.t === t ? '' : 'none';
+    });
+  };
+});
+
+/* ===== 通用：双向面板（编码/解码 + 即输即转 + 复制 + 交换） ===== */
+function bindPanel(cfg){
+  var dirBox = document.querySelector('[data-dir="' + cfg.key + '"]');
+  var inEl = $(cfg.key + 'in'), outEl = $(cfg.key + 'out'), errEl = $(cfg.key + 'err');
+  var mode = 'enc';
+  function setErr(m){
+    if (m){ errEl.textContent = '✕ ' + m; errEl.classList.add('show'); }
+    else errEl.classList.remove('show');
+  }
+  function convert(){
+    var v = inEl.value;
+    if (!v){ outEl.value = ''; setErr(''); return; }
+    try { outEl.value = cfg.fn[mode](v); setErr(''); }
+    catch (e){ outEl.value = ''; setErr(e.message || '转换失败'); }
+  }
+  dirBox.querySelectorAll('button').forEach(function(b){
+    b.onclick = function(){
+      dirBox.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on');
+      mode = b.dataset.v;
+      convert();
+    };
+  });
+  inEl.addEventListener('input', convert);
+  $(cfg.key + 'copy').onclick = function(){
+    if (!outEl.value) return;
+    copyText(outEl.value, $(cfg.key + 'copy'));
+  };
+  $(cfg.key + 'swap').onclick = function(){
+    if (!outEl.value) return;
+    inEl.value = outEl.value;
+    // 交换后自动反转方向
+    var other = mode === 'enc' ? 'dec' : 'enc';
+    dirBox.querySelectorAll('button').forEach(function(x){
+      x.classList.toggle('on', x.dataset.v === other);
+    });
+    mode = other;
+    convert();
+  };
+}
+function copyText(s, btn){
+  function done(){ var t = btn.textContent; btn.textContent = '✓ 已复制'; setTimeout(function(){ btn.textContent = t; }, 1200); }
+  function fallback(){
+    var ta = document.createElement('textarea');
+    ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { btn.textContent = '✕ 复制失败'; }
+    ta.remove();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done, fallback);
+  else fallback();
+}
+
+bindPanel({ key: 'b64', fn: { enc: b64Encode, dec: b64Decode } });
+bindPanel({ key: 'url', fn: { enc: encodeURIComponent, dec: decodeURIComponent } });
+bindPanel({ key: 'un', fn: { enc: unicodeEscape, dec: unicodeUnescape } });
+bindPanel({ key: 'ht', fn: { enc: htmlEscape, dec: htmlUnescape } });
+
+/* ===== Base64 文件模式（≤1MB → data-URI） ===== */
+$('b64file').addEventListener('change', function(){
+  var f = this.files[0];
+  if (!f) return;
+  if (f.size > FILE_LIMIT){
+    $('b64fileout').value = '';
+    $('b64err').textContent = '✕ 文件超过 1MB 行内限制（当前 ' + (f.size / 1024).toFixed(1) + ' KB）';
+    $('b64err').classList.add('show');
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function(){ $('b64fileout').value = String(reader.result); };
+  reader.onerror = function(){ $('b64fileout').value = ''; $('b64err').textContent = '✕ 文件读取失败'; $('b64err').classList.add('show'); };
+  reader.readAsDataURL(f);
+});
+$('b64filecopy').onclick = function(){
+  if (!$('b64fileout').value) return;
+  copyText($('b64fileout').value, $('b64filecopy'));
+};
+
+/* ===== 进制转换面板 ===== */
+var radixResults = {};
+function radixConvert(){
+  var v = $('rxin').value, from = +$('rxfrom').value;
+  ['2','8','10','16'].forEach(function(r){ $('rx' + r).textContent = '-'; radixResults[r] = ''; });
+  var errEl = $('rxerr');
+  errEl.classList.remove('show');
+  if (!v.trim()) return;
+  try {
+    ['2','8','10','16'].forEach(function(r){
+      if (+r === from){ radixResults[r] = v.trim().replace(/\s+/g, '').toLowerCase(); }
+      else radixResults[r] = convertRadix(v, from, +r, 12);
+      $('rx' + r).textContent = radixResults[r] || '0';
+    });
+  } catch (e){
+    errEl.textContent = '✕ ' + e.message;
+    errEl.classList.add('show');
+  }
+}
+$('rxin').addEventListener('input', radixConvert);
+$('rxfrom').addEventListener('change', radixConvert);
+$('rxgrid').querySelectorAll('.copy').forEach(function(b){
+  b.onclick = function(){ if (radixResults[b.dataset.r]) copyText(radixResults[b.dataset.r], b); };
+});
+
+/* ===== JWT 只读解码（不验签） ===== */
+function jwtDecode(){
+  var v = $('jwtin').value.trim();
+  var errEl = $('jwterr'), out = $('jwtout');
+  errEl.classList.remove('show');
+  out.style.display = 'none';
+  $('jwtHeader').textContent = ''; $('jwtPayload').textContent = '';
+  if (!v) return;
+  var parts = v.replace(/^Bearer\s+/i, '').split('.');
+  if (parts.length < 2){ jwtFail('JWT 需要至少两段（header.payload.signature），当前只有 ' + parts.length + ' 段'); return; }
+  var header, payload;
+  try { header = JSON.parse(b64UrlDecode(parts[0])); }
+  catch (e){ jwtFail('Header 段不是合法的 Base64URL + JSON：' + e.message); return; }
+  try { payload = JSON.parse(b64UrlDecode(parts[1])); }
+  catch (e){ jwtFail('Payload 段不是合法的 Base64URL + JSON：' + e.message); return; }
+  $('jwtHeader').textContent = JSON.stringify(header, null, 2);
+  $('jwtPayload').textContent = JSON.stringify(payload, null, 2);
+  out.style.display = '';
+  function jwtFail(m){ errEl.textContent = '✕ ' + m; errEl.classList.add('show'); }
+}
+function jwtFail(m){ var e = $('jwterr'); e.textContent = '✕ ' + m; e.classList.add('show'); }
+$('jwtin').addEventListener('input', jwtDecode);
+$('jwtcopyHeader').onclick = function(){ if ($('jwtHeader').textContent) copyText($('jwtHeader').textContent, $('jwtcopyHeader')); };
+$('jwtcopyPayload').onclick = function(){ if ($('jwtPayload').textContent) copyText($('jwtPayload').textContent, $('jwtcopyPayload')); };
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"编码转换工具箱","url":"https://aidagongren.com/encode-tool/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线编码转换工具箱：Base64 编码解码（UTF-8 中文无损）、URL 编码、Unicode \\uXXXX 转义、HTML 实体、2/8/10/16 进制转换（支持小数）、JWT 只读解码。双向即输即转一键复制，浏览器本地处理不上传，打开即用。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["Base64 编解码，UTF-8 中文往返无损","URL 编码 / Unicode \\uXXXX / HTML 实体","进制 2/8/10/16 互转，支持小数","JWT 只读解码（不验签）","Base64 文件模式 ≤1MB 转 data-URI"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的数据上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部编码转换都在浏览器本地完成，数据与文件不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"Base64 编码支持中文吗？文件能转吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持。Base64 按 UTF-8 处理，中文编码解码往返无损；文件模式支持 1MB 以内的任意小文件转为 Base64 data-URI，可直接内嵌进 HTML/CSS。JWT 仅解码显示，不验证签名。"}},
+ {"@type":"Question","name":"编码转换要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>Base64 编码转换 · URL 编码 · 进制转换工具箱</h2>
+  <p>这是一款免费在线编码转换工具箱，一个页面集成六种常用转换：Base64 编码解码（UTF-8 中文往返无损，文件模式支持 1MB 以内小文件转 data-URI）、URL 编码解码、Unicode \uXXXX 转义还原、HTML 实体转义还原、2/8/10/16 进制转换（支持小数，BigInt 精确换算）、以及 JWT 只读解码（界面注明不验证签名）。所有转换双向即输即转、一键复制，全部在浏览器本地完成不上传服务器，打开即用无需注册。</p>
+</section>
+</body>
+</html>

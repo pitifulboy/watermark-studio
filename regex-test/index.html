@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<!--
+  正则表达式测试器 Regex Tester
+  ─────────────────────────────────────────────────────────
+  工单:    G-035 · 批次3 (b3-dev-c)
+  版本:    v1.0.0 (2026-12-11)
+  职责:    纯前端正则实时匹配高亮/捕获组/flags 勾选/常用正则速查/复制 JS 代码，
+           全部在浏览器本地处理
+  超时保护: 匹配在 Web Worker（Blob 内联，零外链）中执行：
+           ① Worker 内部 Date.now() 截止检查（防匹配循环爆炸）
+           ② 主线程 1s 定时器 terminate（防 /(a+)+$/ 类单次 exec
+              灾难性回溯——单次 exec 无法被内部检查打断，必须整杀）
+           超时一律行内提示，页面不卡死
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>正则表达式测试器 - 在线正则匹配高亮工具 | AI打工人工具箱</title>
+<meta name="description" content="免费在线正则表达式测试工具，实时匹配高亮、捕获组展示、flags 勾选、14 条常用正则速查（手机号/邮箱/身份证/URL/IP 等），带 1 秒超时保护防回溯爆炸，可一键复制 JS 代码。浏览器本地运行，打开即用。">
+<meta name="keywords" content="正则测试,正则表达式在线,正则匹配,正则调试,regex tester,regex online">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/regex-test/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="正则表达式测试器 - 在线正则匹配高亮工具 | AI打工人工具箱">
+<meta property="og:description" content="免费在线正则表达式测试工具，实时匹配高亮、捕获组展示、flags 勾选、14 条常用正则速查（手机号/邮箱/身份证/URL/IP 等），带 1 秒超时保护防回溯爆炸，可一键复制 JS 代码。浏览器本地运行，打开即用。">
+<meta property="og:url" content="https://aidagongren.com/regex-test/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff;
+    --ok:#16a34a; --danger:#dc2626; --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:14px;font-family:var(--mono);font-weight:700;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 400px;gap:20px;align-items:start}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+  .group{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:10px}
+  label.fl{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+
+  #pattern{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
+    font-family:var(--mono);font-size:15px;background:#f8fafc;color:var(--ink);outline:none;transition:.15s}
+  #pattern:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
+  .flags{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}
+  .flags label{display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none;
+    font-family:var(--mono);color:var(--ink)}
+  .flags input{accent-color:var(--primary);width:15px;height:15px;cursor:pointer}
+  .flags .fdesc{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:11px;color:var(--muted)}
+
+  textarea#testText{width:100%;height:200px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
+    font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);
+    outline:none;resize:vertical;transition:.15s;white-space:pre;overflow:auto}
+  textarea#testText:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
+
+  .status{margin-top:12px;border-radius:8px;padding:10px 14px;font-size:13px;display:none;line-height:1.7}
+  .status.err{display:block;background:#fef2f2;border:1px solid #fecaca;color:var(--danger)}
+  .status.ok{display:block;background:#f0fdf4;border:1px solid #bbf7d0;color:var(--ok)}
+
+  #hl{border:1px solid var(--line);border-radius:8px;background:#f8fafc;padding:10px 12px;
+    font-family:var(--mono);font-size:13px;line-height:1.8;max-height:300px;overflow:auto;
+    white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+  #hl:empty::before{content:"匹配结果高亮显示在这里";color:var(--muted)}
+  #hl mark{background:#fde047;color:#713f12;border-radius:3px;padding:0 1px}
+  #hl mark.dup{background:#fbbf24}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+  .preset{display:flex;flex-wrap:wrap;gap:8px}
+  .preset button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;
+    font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .preset button:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+
+  #matchList{max-height:420px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.9}
+  .mitem{border-bottom:1px dashed var(--line);padding:6px 2px}
+  .mitem .idx{color:var(--primary);font-weight:700}
+  .mitem .mtext{word-break:break-all}
+  .mitem .g{color:#7c3aed}
+  .mitem .gmuted{color:var(--muted)}
+  #matchList:empty::before{content:"暂无匹配";color:var(--muted);font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">.*</div>
+  <h1>正则表达式测试器</h1>
+  <span class="tagline">正则测试 · 实时匹配高亮 · 捕获组 · 常用正则速查</span>
+  <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：正则与测试文本 -->
+  <section class="card">
+    <div class="group">
+      <label class="fl" for="pattern">正则表达式（直接写表达式本体，不需两端斜杠）</label>
+      <input type="text" id="pattern" spellcheck="false" placeholder="例如：1[3-9]\d{9}">
+      <div class="flags">
+        <label><input type="checkbox" data-f="g" checked>g <span class="fdesc">全局</span></label>
+        <label><input type="checkbox" data-f="i">i <span class="fdesc">忽略大小写</span></label>
+        <label><input type="checkbox" data-f="m">m <span class="fdesc">多行 ^ $</span></label>
+        <label><input type="checkbox" data-f="s">s <span class="fdesc">. 匹配换行</span></label>
+        <label><input type="checkbox" data-f="u">u <span class="fdesc">Unicode</span></label>
+      </div>
+    </div>
+    <div class="group">
+      <label class="fl" for="testText">测试文本</label>
+      <textarea id="testText" spellcheck="false"></textarea>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="group" style="margin-top:14px;padding-top:14px">
+      <label class="fl">匹配高亮</label>
+      <div id="hl"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="copyJsBtn">复制 JS 代码片段</button>
+      <button class="btn ghost" id="clearBtn">清空</button>
+    </div>
+  </section>
+
+  <!-- 右：速查库 / 匹配列表 -->
+  <section class="card">
+    <div class="group">
+      <h3>常用正则速查（点击填入）</h3>
+      <div class="preset" id="presets"></div>
+    </div>
+    <div class="group">
+      <h3>匹配结果与捕获组</h3>
+      <div id="matchList"></div>
+    </div>
+  </section>
+</main>
+
+<footer>© AI 打工人工具箱 · 正则表达式测试器 · 匹配在本地浏览器完成，测试文本不出设备。</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const DEBOUNCE_MS = 200;
+
+/* ===== Web Worker 源码（Blob 内联，零外链） ===== */
+/*__WORKER_START__*/
+var WORKER_SRC = [
+  'var DEADLINE_MS = 900;',
+  'self.onmessage = function(e){',
+  '  var d = e.data, t0 = Date.now();',
+  '  try {',
+  '    var fl = d.flags.indexOf("g") < 0 ? d.flags + "g" : d.flags;',
+  '    var re = new RegExp(d.pattern, fl);',
+  '    var matches = [], guard = 0, m;',
+  '    while ((m = re.exec(d.text)) !== null){',
+  '      if (Date.now() - t0 > DEADLINE_MS){ self.postMessage({error:"TIMEOUT", elapsed:Date.now()-t0}); return; }',
+  '      var groups = [];',
+  '      for (var i = 1; i < m.length; i++) groups.push(m[i] === undefined ? null : m[i]);',
+  '      matches.push({ index: m.index, text: m[0], groups: groups, named: m.groups ? m.groups : null });',
+  '      if (m[0].length === 0) re.lastIndex++; // 零长匹配防死循环',
+  '      if (++guard > 100000){ self.postMessage({error:"LIMIT", elapsed:Date.now()-t0}); return; }',
+  '    }',
+  '    self.postMessage({ ok: true, matches: matches, elapsed: Date.now() - t0 });',
+  '  } catch (err) {',
+  '    self.postMessage({ error: "SYNTAX", message: String(err.message), elapsed: Date.now() - t0 });',
+  '  }',
+  '};'
+].join('\n');
+/*__WORKER_END__*/
+
+/* ===== 常用正则速查（14 条） ===== */
+const PRESETS = [
+  ['手机号', '1[3-9]\\d{9}'],
+  ['邮箱', '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}'],
+  ['身份证(18位)', '[1-9]\\d{5}(?:19|20)\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]'],
+  ['URL', 'https?://[\\w.-]+(?:/[^\\s]*)?'],
+  ['IPv4', '(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)'],
+  ['日期', '\\d{4}-(?:0?[1-9]|1[0-2])-(?:0?[1-9]|[12]\\d|3[01])'],
+  ['时间', '(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?'],
+  ['邮编', '[1-9]\\d{5}(?!\\d)'],
+  ['HEX颜色', '#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\\b'],
+  ['HTML标签', '</?[a-zA-Z][^>]*>'],
+  ['中文字符', '[\\u4e00-\\u9fa5]+'],
+  ['QQ号', '[1-9]\\d{4,10}'],
+  ['金额', '\\d+(?:\\.\\d{1,2})?'],
+  ['IPv6(完整型)', '(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}']
+];
+const SAMPLE_TEXT = [
+  '客服电话：13800138000，备用 15912345678（勿拨）。',
+  '邮箱支持 support@aidagongren.com 与 boss@example.cn。',
+  '项目主页 https://aidagongren.com/json-format/ 发布于 2026-12-11 09:30:00。',
+  '服务器 IP 192.168.1.1 / 10.0.0.255，邮编 518000，主题色 #2563eb。',
+  'HTML 片段：<a href="#">首页</a>；联系人「张三」QQ 987654321，工号 1001，金额 128.50。'
+].join('\n');
+
+const presetBox = $('presets');
+PRESETS.forEach(function(p){
+  var b = document.createElement('button');
+  b.textContent = p[0];
+  b.title = p[1];
+  b.onclick = function(){
+    $('pattern').value = p[1];
+    if (!$('testText').value.trim()) $('testText').value = SAMPLE_TEXT;
+    runMatch();
+  };
+  presetBox.appendChild(b);
+});
+
+/* ===== 状态栏 ===== */
+function showErr(msg){ var s = $('status'); s.className = 'status err'; s.textContent = '✕ ' + msg; }
+function showOk(msg){ var s = $('status'); s.className = 'status ok'; s.textContent = '✓ ' + msg; }
+function hideStatus(){ $('status').className = 'status'; }
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"]/g, function(c){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c];
+  });
+}
+
+/* ===== Worker 调度 + 1 秒超时保护 ===== */
+let worker = null, killTimer = null;
+
+function getFlags(){
+  return Array.from(document.querySelectorAll('.flags input:checked')).map(function(x){ return x.dataset.f; }).join('');
+}
+
+function runMatch(){
+  var pattern = $('pattern').value;
+  var text = $('testText').value;
+  var flags = getFlags();
+
+  // 清理旧 worker / 旧定时器
+  if (worker){ worker.terminate(); worker = null; }
+  if (killTimer){ clearTimeout(killTimer); killTimer = null; }
+
+  if (!pattern){ hideStatus(); $('hl').textContent = ''; $('matchList').innerHTML = ''; return; }
+  if (!text){ hideStatus(); $('hl').textContent = ''; $('matchList').innerHTML = ''; return; }
+
+  // 语法先在主线程快速校验
+  try { new RegExp(pattern, flags); }
+  catch (e) {
+    showErr('正则语法错误：' + e.message);
+    $('hl').textContent = '';
+    $('matchList').innerHTML = '';
+    return;
+  }
+
+  var t0 = performance.now();
+  try { worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }))); }
+  catch (e) { showErr('当前环境不支持 Web Worker，无法运行匹配'); return; }
+
+  // 主线程 1 秒兜底：单次 exec 的灾难性回溯无法被 Worker 内部检查打断，直接 terminate
+  killTimer = setTimeout(function(){
+    if (worker){ worker.terminate(); worker = null; }
+    showErr('执行超过 1 秒已中断：该正则可能存在灾难性回溯（如嵌套量词），请简化表达式或缩短测试文本。');
+  }, 1000);
+
+  worker.onmessage = function(e){
+    if (killTimer){ clearTimeout(killTimer); killTimer = null; }
+    var d = e.data;
+    if (worker){ worker.terminate(); worker = null; }
+    if (d.error === 'SYNTAX'){ showErr('正则语法错误：' + d.message); return; }
+    if (d.error === 'TIMEOUT'){ showErr('执行超时（>0.9s 已中断）：正则可能存在灾难性回溯，请简化表达式或缩短测试文本。'); return; }
+    if (d.error === 'LIMIT'){ showErr('匹配次数超过 10 万已中断，请给正则加边界或缩短文本。'); return; }
+    if (d.ok){
+      var ms = Math.max(1, Math.round(performance.now() - t0));
+      showOk('命中 ' + d.matches.length + ' 处 · 耗时 ' + ms + ' ms · flags: ' + (flags || '（无）'));
+      renderHighlight(text, d.matches);
+      renderMatchList(d.matches);
+    }
+  };
+  worker.onerror = function(){
+    if (killTimer){ clearTimeout(killTimer); killTimer = null; }
+    showErr('匹配引擎异常，请检查正则写法。');
+  };
+  worker.postMessage({ pattern: pattern, flags: flags, text: text });
+}
+
+/* ===== 高亮渲染 ===== */
+function renderHighlight(text, matches){
+  var box = $('hl');
+  if (!matches.length){ box.textContent = text; return; }
+  var parts = [], pos = 0, shown = Math.min(matches.length, 500);
+  for (var i = 0; i < shown; i++){
+    var m = matches[i];
+    if (m.index > pos) parts.push(escapeHtml(text.slice(pos, m.index)));
+    if (m.index < pos) continue; // 与前一个匹配重叠时跳过（不会发生，exec 连续推进）
+    var seg = text.slice(m.index, m.index + m.text.length);
+    parts.push(m.text.length
+      ? '<mark>' + escapeHtml(seg) + '</mark>'
+      : '<mark class="dup">␣</mark>'); // 零长匹配用占位符标出
+    pos = m.index + Math.max(1, m.text.length);
+  }
+  if (pos < text.length) parts.push(escapeHtml(text.slice(pos)));
+  if (matches.length > shown) parts.push('\n… 匹配过多，仅高亮前 ' + shown + ' 处');
+  box.innerHTML = parts.join('');
+}
+
+/* ===== 匹配列表与捕获组 ===== */
+function renderMatchList(matches){
+  var box = $('matchList');
+  box.innerHTML = '';
+  var shown = Math.min(matches.length, 200);
+  for (var i = 0; i < shown; i++){
+    var m = matches[i];
+    var div = document.createElement('div');
+    div.className = 'mitem';
+    var html = '<span class="idx">#' + (i + 1) + '</span> · 位置 ' + m.index +
+      ' · <span class="mtext">"' + escapeHtml(m.text) + '"</span>';
+    if (m.groups.length){
+      html += '<br><span class="gmuted">捕获组：</span>';
+      var gs = [];
+      m.groups.forEach(function(g, gi){
+        gs.push('<span class="g">$' + (gi + 1) + ' = ' + (g === null ? '（未匹配）' : '"' + escapeHtml(g) + '"') + '</span>');
+      });
+      if (m.named){
+        for (var nk in m.named) gs.push('<span class="g">' + escapeHtml(nk) + ' = "' + escapeHtml(m.named[nk]) + '"</span>');
+      }
+      html += gs.join('，');
+    }
+    div.innerHTML = html;
+    box.appendChild(div);
+  }
+  if (matches.length > shown){
+    var more = document.createElement('div');
+    more.className = 'mitem';
+    more.textContent = '… 共 ' + matches.length + ' 处命中，仅列出前 ' + shown + ' 条';
+    box.appendChild(more);
+  }
+}
+
+/* ===== 复制 JS 代码片段 ===== */
+$('copyJsBtn').onclick = function(){
+  var pattern = $('pattern').value;
+  if (!pattern){ showErr('请先输入正则表达式'); return; }
+  var flags = getFlags();
+  var code =
+    '// 正则来自 AI 打工人工具箱 · 正则表达式测试器\n' +
+    'const re = new RegExp(' + JSON.stringify(pattern) + ', ' + JSON.stringify(flags) + ');\n\n' +
+    '// 判断是否匹配\n' +
+    're.test("你的文本"); // → true / false\n\n' +
+    '// 查找全部匹配（含捕获组）\n' +
+    'const matches = [..."你的文本".matchAll(re)];\n' +
+    'for (const m of matches) {\n' +
+    '  console.log(m[0], m.index, m.slice(1)); // 整体匹配、位置、捕获组\n' +
+    '}\n';
+  function done(){ var t = $('copyJsBtn').textContent; $('copyJsBtn').textContent = '✓ 已复制'; setTimeout(function(){ $('copyJsBtn').textContent = t; }, 1200); }
+  function fallback(){
+    var ta = document.createElement('textarea');
+    ta.value = code; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { $('copyJsBtn').textContent = '✕ 复制失败'; }
+    ta.remove();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fallback);
+  else fallback();
+};
+
+/* ===== 清空 / 事件绑定 ===== */
+$('clearBtn').onclick = function(){
+  $('pattern').value = ''; $('testText').value = '';
+  hideStatus(); $('hl').textContent = ''; $('matchList').innerHTML = '';
+  if (worker){ worker.terminate(); worker = null; }
+  if (killTimer){ clearTimeout(killTimer); killTimer = null; }
+};
+var debounceTimer = null;
+function debouncedRun(){
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(runMatch, DEBOUNCE_MS);
+}
+$('pattern').addEventListener('input', debouncedRun);
+$('testText').addEventListener('input', debouncedRun);
+document.querySelectorAll('.flags input').forEach(function(c){ c.addEventListener('change', runMatch); });
+
+// 首屏：预填示例并跑一次
+$('pattern').value = PRESETS[0][1];
+$('testText').value = SAMPLE_TEXT;
+runMatch();
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"正则表达式测试器","url":"https://aidagongren.com/regex-test/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线正则表达式测试工具，实时匹配高亮、捕获组展示、flags 勾选、14 条常用正则速查（手机号/邮箱/身份证/URL/IP 等），带 1 秒超时保护防回溯爆炸，可一键复制 JS 代码。浏览器本地运行，打开即用。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["实时匹配高亮与捕获组展示","g/i/m/s/u flags 勾选","14 条常用正则速查一键填入","1 秒超时保护防灾难性回溯","一键复制 JS 代码片段"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的正则和测试文本上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部匹配都在浏览器本地完成，文本不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"正则一直转圈或卡住怎么办？",
+  "acceptedAnswer":{"@type":"Answer","text":"本工具内置 1 秒超时保护，像 /(a+)+$/ 这类嵌套量词引发的灾难性回溯会在 1 秒内被自动中断并提示，页面不会卡死；建议给正则加边界、简化嵌套量词或缩短测试文本。"}},
+ {"@type":"Question","name":"正则测试要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>正则测试 · 正则表达式在线工具</h2>
+  <p>这是一款免费的正则表达式在线测试工具：输入正则与测试文本即可实时匹配高亮，逐条列出命中位置与捕获组内容，支持 g/i/m/s/u 五个 flags 勾选，内置手机号、邮箱、身份证、URL、IP、日期等 14 条常用正则速查一键填入，并可一键复制 new RegExp 形式的 JS 代码片段。内置 1 秒超时保护，灾难性回溯自动中断，页面不卡死；全部计算在浏览器本地完成，打开即用无需注册。</p>
+</section>
+</body>
+</html>

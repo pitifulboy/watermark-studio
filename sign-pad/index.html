@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<!--
+  电子签名板 · 手写签名生成器（G-031）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    大画布手写签名（鼠标/触控），笔画平滑、粗细颜色可调、
+           撤销/清空、自动裁切笔迹，导出透明 PNG / 白底 PNG/JPEG，
+           并可经 localStorage('aidg_sign_tmp') 发送到 ../pdf-sign/ 签署 PDF
+  架构:    单文件零依赖；规格见 docs/15-batch3-plan.md §G-031
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages/
+           （scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- SEO 三件套（docs/10-seo.md §1） -->
+<title>电子签名生成器 - 手写签名板在线制作 · 导出透明PNG | AI打工人工具箱</title>
+<meta name="description" content="免费在线电子签名生成工具，手写签名板支持鼠标与触控书写，笔画平滑，粗细与颜色可调，可撤销清空，自动裁切笔迹包围盒，一键导出透明底 PNG 与白底 PNG/JPEG，还能直接发送到 PDF 电子签名页签署合同。本地处理，打开即用无需注册。">
+<meta name="keywords" content="电子签名生成,手写签名板,在线签名,签名图片生成,signature pad,handwritten signature">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/sign-pad/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="电子签名生成器 - 手写签名板在线制作 · 导出透明PNG | AI打工人工具箱">
+<meta property="og:description" content="免费在线电子签名生成工具，手写签名板支持鼠标与触控书写，笔画平滑，粗细与颜色可调，可撤销清空，自动裁切笔迹包围盒，一键导出透明底 PNG 与白底 PNG/JPEG，还能直接发送到 PDF 电子签名页签署合同。本地处理，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/sign-pad/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3E签%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+    --ok:#16a34a; --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .gtag{font-family:var(--mono);font-size:11px;color:var(--muted);background:#f1f5f9;
+    border:1px solid var(--line);border-radius:5px;padding:2px 7px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:960px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px;margin-bottom:18px}
+
+  /* ── 书写区 ── */
+  .pad-wrap{position:relative;border:1.5px dashed #cbd5e1;border-radius:var(--radius);
+    background:#fff;overflow:hidden;cursor:crosshair}
+  .pad-wrap.hot{border-color:var(--primary)}
+  #pad{display:block;width:100%;touch-action:none;-webkit-user-select:none;user-select:none}
+  .pad-empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;align-items:center;
+    justify-content:center;pointer-events:none;color:#94a3b8;font-size:14px}
+  .pad-empty .baseline{width:72%;height:0;border-bottom:1px dashed #dbe3ee}
+
+  /* ── 控件 ── */
+  .toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}
+  .toolbar .lbl{font-size:13px;color:var(--ink);display:flex;align-items:center;gap:8px}
+  .toolbar input[type=range]{width:150px;accent-color:var(--primary)}
+  .toolbar .val{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s;display:flex;align-items:center;gap:7px}
+  .seg button .sw{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid rgba(15,23,42,.15)}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .hint{font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.green{background:var(--ok);border-color:var(--ok)}
+  .btn.green:hover{background:#15803d}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.green:disabled:hover{background:var(--ok)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+  .notice{font-size:13px;border-radius:6px;padding:8px 12px;margin-top:10px;display:none}
+  .notice.err{display:block;background:#fef2f2;color:#dc2626;border:1px solid #fecaca}
+  .notice.warn{display:block;background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .notice.ok{display:block;background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0}
+
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  @media(max-width:640px){header{padding:12px 16px}.toolbar{gap:10px}.toolbar input[type=range]{width:110px}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">签</div>
+  <h1>电子签名板</h1>
+  <span class="gtag">G-031</span>
+  <span class="tagline">电子签名生成 / 手写签名板 · 透明 PNG 导出</span>
+  <div class="privacy"><span class="dot"></span>本地处理，签名不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 书写卡片 -->
+  <section class="card">
+    <div class="pad-wrap" id="padWrap">
+      <canvas id="pad"></canvas>
+      <div class="pad-empty" id="padEmpty">
+        <span>请在此区域手写签名（支持鼠标 / 触屏 / 手写笔）</span>
+        <span class="baseline"></span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <span class="lbl">笔粗细
+        <input type="range" id="penWidth" min="1" max="10" value="3">
+        <span class="val" id="penWidthV">3px</span>
+      </span>
+      <span class="seg" id="colorSeg">
+        <button data-c="#111827" class="on"><span class="sw" style="background:#111827"></span>黑</button>
+        <button data-c="#1d4ed8"><span class="sw" style="background:#1d4ed8"></span>蓝</button>
+        <button data-c="#dc2626"><span class="sw" style="background:#dc2626"></span>红</button>
+      </span>
+      <span style="flex:1"></span>
+      <button class="btn ghost" id="undoBtn" disabled>↶ 撤销上一笔</button>
+      <button class="btn ghost" id="clearBtn" disabled>清空重写</button>
+    </div>
+    <div class="notice" id="notice"></div>
+  </section>
+
+  <!-- 导出卡片 -->
+  <section class="card group">
+    <h3>导出与发送</h3>
+    <div class="row">
+      <span class="seg" id="fmtSeg">
+        <button data-f="png-t" class="on">透明底 PNG（默认）</button>
+        <button data-f="png-w">白底 PNG</button>
+        <button data-f="jpg-w">白底 JPEG</button>
+      </span>
+    </div>
+    <div class="btn-row" style="margin-top:6px">
+      <button class="btn" id="downloadBtn" disabled>⬇ 下载签名图片</button>
+      <button class="btn green" id="sendBtn" disabled>➤ 发送到 PDF 签名</button>
+    </div>
+    <p class="hint">导出时自动裁切到笔迹包围盒，文件名为 <code style="font-family:var(--mono)">签名_时间戳.png</code>。
+    「发送到 PDF 签名」会把当前签名暂存到浏览器本地（localStorage），随后打开
+    <a href="../pdf-sign/" style="color:var(--primary)">PDF 电子签名</a>
+    页自动读取，可拖放到 PDF 任意页面盖章。全程本地处理，签名图片不上传任何服务器。</p>
+  </section>
+</main>
+
+<section class="seo-note" style="max-width:960px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.8">
+  <h2 style="font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px">电子签名生成 · 手写签名板</h2>
+  <p>这是一款免费的在线电子签名生成工具：打开手写签名板即可用鼠标、触屏或手写笔书写签名，笔画经平滑处理，粗细（1~10px）与颜色（黑/蓝/红）可调，支持撤销上一笔与清空重写。导出时自动裁切到笔迹包围盒，默认生成透明底 PNG（可贴到任意文件上），也可导出白底 PNG / JPEG。写好的手写签名可一键发送到本站 PDF 电子签名工具，直接在合同、审批单 PDF 上签字盖章。全部生成过程在浏览器本地完成，签名不上传服务器，隐私安全。</p>
+</section>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ── 状态 ── */
+const state = {
+  strokes: [],   // [{color, width, points:[{x,y}]}]，坐标为画布设备像素
+  color: '#111827',
+  width: 3,
+  fmt: 'png-t',
+  drawing: false,
+};
+
+const canvas = $('pad'), ctx = canvas.getContext('2d');
+const wrap = $('padWrap');
+const DPR = Math.min(window.devicePixelRatio || 1, 3);
+
+/* ── 画布尺寸：跟随容器宽度，固定高度 ── */
+function sizeCanvas() {
+  const w = Math.max(320, wrap.clientWidth);
+  const h = 420;
+  canvas.style.height = h + 'px';
+  canvas.width = Math.round(w * DPR);
+  canvas.height = Math.round(h * DPR);
+  redraw();
+}
+
+/* ── 笔画平滑：中点法 quadraticCurveTo ── */
+function strokePath(c, pts) {
+  c.beginPath();
+  c.moveTo(pts[0].x, pts[0].y);
+  if (pts.length < 3) {
+    c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  } else {
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2;
+      const my = (pts[i].y + pts[i + 1].y) / 2;
+      c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    c.lineTo(last.x, last.y);
+  }
+  c.stroke();
+}
+
+function redraw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const s of state.strokes) {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width * DPR;
+    strokePath(ctx, s.points);
+  }
+  $('padEmpty').style.display = state.strokes.length ? 'none' : '';
+  $('undoBtn').disabled = $('clearBtn').disabled = $('downloadBtn').disabled = $('sendBtn').disabled = !state.strokes.length;
+}
+
+/* ── 指针书写（鼠标 + 触控 + 手写笔） ── */
+function toCanvasXY(e) {
+  const r = canvas.getBoundingClientRect();
+  const k = canvas.width / r.width;   // CSS 像素 → 设备像素
+  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+}
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  state.drawing = true;
+  wrap.classList.add('hot');
+  state.strokes.push({ color: state.color, width: state.width, points: [toCanvasXY(e)] });
+  redraw();
+});
+canvas.addEventListener('pointermove', e => {
+  if (!state.drawing) return;
+  const s = state.strokes[state.strokes.length - 1];
+  const p = toCanvasXY(e);
+  const last = s.points[s.points.length - 1];
+  if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > DPR * 0.6) { // 抽稀，避免点位堆积
+    s.points.push(p);
+    const st = ctx.strokeStyle, lw = ctx.lineWidth;
+    ctx.strokeStyle = s.color; ctx.lineWidth = s.width * DPR;
+    strokePath(ctx, s.points);
+    ctx.strokeStyle = st; ctx.lineWidth = lw;
+  }
+});
+function endStroke() {
+  if (!state.drawing) return;
+  state.drawing = false;
+  wrap.classList.remove('hot');
+}
+canvas.addEventListener('pointerup', endStroke);
+canvas.addEventListener('pointercancel', endStroke);
+canvas.addEventListener('pointerleave', endStroke);
+
+/* ── 控件 ── */
+$('penWidth').oninput = () => { state.width = +$('penWidth').value; $('penWidthV').textContent = state.width + 'px'; };
+$('colorSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('colorSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); state.color = b.dataset.c;
+});
+$('undoBtn').onclick = () => { state.strokes.pop(); redraw(); };
+$('clearBtn').onclick = () => { state.strokes = []; redraw(); };
+
+/* ── 包围盒 ── */
+function bbox() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, maxW = 0;
+  for (const s of state.strokes) {
+    maxW = Math.max(maxW, s.width * DPR);
+    for (const p of s.points) {
+      if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x;
+      if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y;
+    }
+  }
+  const pad = maxW / 2 + 6 * DPR;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(canvas.width, x1 + pad); y1 = Math.min(canvas.height, y1 + pad);
+  return { x: Math.floor(x0), y: Math.floor(y0), w: Math.max(1, Math.ceil(x1 - x0)), h: Math.max(1, Math.ceil(y1 - y0)) };
+}
+
+/* ── 导出：先铺底色再画笔迹 ── */
+function renderExport() {
+  const b = bbox();
+  const c = document.createElement('canvas');
+  c.width = b.w; c.height = b.h;
+  const x = c.getContext('2d');
+  if (state.fmt !== 'png-t') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, b.w, b.h); }
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const s of state.strokes) {
+    x.strokeStyle = s.color;
+    x.lineWidth = s.width * DPR;
+    x.save();
+    x.translate(-b.x, -b.y);
+    strokePath(x, s.points);
+    x.restore();
+  }
+  return c.toDataURL(state.fmt === 'jpg-w' ? 'image/jpeg' : 'image/png', 0.92);
+}
+
+function timestamp() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+function triggerDownload(dataURL, name) {
+  const a = document.createElement('a');
+  a.href = dataURL; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+$('fmtSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('fmtSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); state.fmt = b.dataset.f;
+});
+
+$('downloadBtn').onclick = () => {
+  if (!state.strokes.length) return;
+  const ext = state.fmt === 'jpg-w' ? 'jpg' : 'png';
+  triggerDownload(renderExport(), `签名_${timestamp()}.${ext}`);
+  showNotice('签名图片已导出，请查收下载文件', 'ok');
+};
+
+/* ── 发送到 PDF 签名：localStorage 暂存 → 跳转 ── */
+$('sendBtn').onclick = () => {
+  if (!state.strokes.length) { showNotice('请先手写签名，再发送到 PDF 签名', 'warn'); return; }
+  try {
+    localStorage.setItem('aidg_sign_tmp', JSON.stringify({ png: renderExport(), ts: Date.now() }));
+    location.href = '../pdf-sign/';
+  } catch (e) {
+    showNotice('发送失败：浏览器 localStorage 不可用，请改用「下载签名图片」后在 PDF 签名页上传', 'err');
+  }
+};
+
+/* ── 行内提示（禁用 alert） ── */
+function showNotice(msg, type) {
+  const n = $('notice');
+  n.textContent = msg;
+  n.className = 'notice ' + type;
+  clearTimeout(n._t);
+  n._t = setTimeout(() => { n.className = 'notice'; n.textContent = ''; }, 6000);
+}
+
+/* ── 初始化 ── */
+sizeCanvas();
+let rsT;
+window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(sizeCanvas, 200); });
+</script>
+
+<!-- SEO：WebApplication 结构化数据（docs/10-seo.md §2） -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"电子签名生成器","url":"https://aidagongren.com/sign-pad/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线电子签名生成工具，手写签名板支持鼠标与触控书写，笔画平滑，粗细与颜色可调，可撤销清空，自动裁切笔迹包围盒，一键导出透明底 PNG 与白底 PNG/JPEG，还能直接发送到 PDF 电子签名页签署合同。本地处理，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["手写签名板，鼠标/触控/手写笔书写","笔画平滑，粗细与颜色可调","自动裁切笔迹包围盒","导出透明底 PNG 与白底 PNG/JPEG","一键发送到 PDF 电子签名页","浏览器本地处理，签名不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<!-- SEO：FAQPage 结构化数据 -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的签名上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，签名不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"导出的签名图片是透明背景吗？可以用在哪些场景？",
+  "acceptedAnswer":{"@type":"Answer","text":"默认导出透明底 PNG，可直接叠加到合同、审批单、报销单等文件上；也可选择白底 PNG 或 JPEG。手写签名还可以一键发送到本站 PDF 电子签名工具，拖放到 PDF 任意页面完成签署。"}},
+ {"@type":"Question","name":"用这个手写签名板生成电子签名要收费吗？需要注册吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+</body>
+</html>

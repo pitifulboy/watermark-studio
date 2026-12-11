@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<!--
+  AI 打工人工具箱 · 站点首页
+  ─────────────────────────────────────────────────────────
+  版本:    v1.6.1 (2026-12-11)
+  职责:    aidagongren.com 根路径首页，工具导航中枢（含 SEO 头）
+  理念:    工具都是 AI 开发的，打工人需要什么就做什么软件
+  架构:    单文件零依赖；工具按文件类型分栏目，卡片仅含工具名
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages/index.html
+  ⚠️ 注意: 请勿在网页编辑模式中打开本文件（会序列化损坏内联样式）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN" data-page-node-id="iI0ANf9Ae6gMDTn0L77zPu">
+<head data-page-node-id="5qB96FXPo0NBL18Yzz7Q5s">
+<meta charset="UTF-8" data-page-node-id="G3lu0RfnAcGxgpMSjGfDKR">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="BPDbT3uPpbOskH3MuaA0rV">
+<meta name="description" content="AI 打工人工具箱：打工人需要什么就做什么软件。免费在线图片加水印、压缩改尺寸、裁剪旋转、拼图切图、打码、EXIF 清除、PDF 合并拆分压缩转换、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
+<meta name="keywords" content="AI工具箱,在线图片工具,PDF工具,免费图片处理,图片加水印,图片压缩,PDF合并,PDF转图片,二维码生成,本地处理不上传" data-page-node-id="Db651DrDDVHVfw9yxZL0HD">
+<meta name="applicable-device" content="pc,mobile" data-page-node-id="8DSWrcsMDLgFS8iWBG4WIb">
+<link rel="canonical" href="https://aidagongren.com/" data-page-node-id="tKC7QwGt22LitG62wm92g3">
+<meta property="og:type" content="website" data-page-node-id="SiCzO0VuQJ8hUhSUVGjXYA">
+<meta property="og:title" content="AI打工人工具箱 - 免费在线图片/PDF处理工具 · 本地处理不上传" data-page-node-id="lZBM2BYTn7USxR1Qxrbcvv">
+<meta property="og:description" content="打工人需要什么就做什么软件。免费在线图片与 PDF 处理工具合集，全部浏览器本地处理，文件不上传服务器。" data-page-node-id="sEKmaUFcIrBQ5QqKPYdoPw">
+<meta property="og:url" content="https://aidagongren.com/" data-page-node-id="1V6bq0vpSPDjGrFP52LF0A">
+<meta property="og:site_name" content="AI 打工人工具箱" data-page-node-id="BX9g9xIdKl6Eet30sMeugy">
+<meta property="og:locale" content="zh_CN" data-page-node-id="1wBZXH7OgHtBIRpwSya4l1">
+<title>AI打工人工具箱 - 免费在线图片/PDF处理工具 · 本地处理不上传</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3EAI%3C/text%3E%3C/svg%3E" data-page-node-id="MniREFmNu0o4Pb358eShDv">
+<style>
+  :root{
+    --bg:#f4f5f7;
+    --card:#ffffff;
+    --ink:#16222e;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --ok:#16a34a;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  /* ── 顶栏：工牌 ───────────────────────── */
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+    font-family:var(--mono);letter-spacing:.5px;flex-shrink:0}
+  header h1{font-size:17px;font-weight:700;letter-spacing:.5px}
+  header .shift{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;
+    font-family:var(--mono)}
+  header .shift .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  header .shift .dot::after{content:"";display:block;width:7px;height:7px;border-radius:50%;
+    background:var(--ok);animation:pulse 2.4s ease-out infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.35)}100%{box-shadow:0 0 0 8px rgba(22,163,74,0)}}
+  @media (prefers-reduced-motion: reduce){header .shift .dot::after{animation:none}}
+
+  /* ── Hero ───────────────────────── */
+  .hero{max-width:1080px;margin:0 auto;padding:88px 32px 48px}
+  .hero .badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;
+    color:var(--muted);border:1px solid var(--line);background:var(--card);border-radius:999px;
+    padding:5px 14px;margin-bottom:26px}
+  .hero .badge b{color:var(--primary);font-weight:600}
+  .hero h2{font-size:clamp(30px,5.2vw,52px);line-height:1.28;font-weight:800;letter-spacing:.01em}
+  .hero h2 em{font-style:normal;color:var(--primary)}
+  .hero .sub{margin-top:20px;font-size:16px;line-height:1.75;color:var(--muted);max-width:34em}
+  .hero .meta{margin-top:34px;font-family:var(--mono);font-size:12.5px;color:var(--muted);
+    display:flex;gap:22px;flex-wrap:wrap}
+  .hero .meta span::before{content:"·";margin-right:22px;color:var(--line)}
+  .hero .meta span:first-child::before{content:""}
+
+  /* ── 分栏目工具网格 ───────────────────────── */
+  main{max-width:1080px;margin:0 auto;padding:0 32px 36px}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:2px solid var(--ink);
+    padding-bottom:10px;margin:34px 0 18px}
+  .sec:first-of-type .sec-head{margin-top:0}
+  .sec-head h3{font-size:16px;font-weight:700;letter-spacing:.06em}
+  .sec-head .count{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  @media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
+
+  .tool{display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid var(--line);
+    border-radius:9px;padding:15px 18px;text-decoration:none;color:var(--ink);font-size:15px;font-weight:600;
+    box-shadow:0 1px 3px rgba(15,23,42,.06);transition:border-color .15s,box-shadow .15s,transform .15s;
+    animation:rise .4s ease-out backwards}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){.tool{animation:none}}
+  .tool .st{width:8px;height:8px;border-radius:50%;background:var(--ok);flex-shrink:0}
+  .tool .arr{margin-left:auto;color:var(--primary);font-weight:400;opacity:0;transform:translateX(-4px);
+    transition:.15s}
+  .tool:hover{border-color:var(--primary);box-shadow:0 4px 12px rgba(37,99,235,.12);transform:translateY(-2px)}
+  .tool:hover .arr{opacity:1;transform:none}
+  .tool:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+  /* ── SEO 功能说明区 ───────────────────────── */
+  .seo-note{max-width:1080px;margin:0 auto;padding:8px 32px 36px;font-size:13.5px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+
+  /* ── 页脚 ───────────────────────── */
+  footer{border-top:1px solid var(--line);padding:26px 32px 40px;max-width:1080px;margin:0 auto;
+    font-size:12.5px;color:var(--muted);line-height:1.8;display:flex;gap:24px;flex-wrap:wrap}
+  footer .priv{display:flex;align-items:center;gap:6px}
+  footer .priv::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  footer .cp{font-family:var(--mono)}
+
+  @media (max-width:640px){
+    .hero{padding:60px 22px 40px}
+    main{padding:0 22px 26px}
+    header{padding:12px 22px}
+    .tool{padding:13px 14px;font-size:14px}
+    .seo-note{padding:8px 22px 30px}
+    footer{padding:24px 22px 36px}
+  }
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite",
+ "name":"AI 打工人工具箱","url":"https://aidagongren.com/",
+ "description":"打工人需要什么就做什么软件。免费在线图片与 PDF 处理工具合集：加水印、压缩、裁剪旋转、拼图、打码、EXIF 清除、favicon 生成、PDF 合并拆分压缩转换、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册。",
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"ItemList",
+ "name":"AI 打工人工具箱 · 工具列表","itemListElement":[
+ {"@type":"ListItem","position":1,"name":"图片加水印","url":"https://aidagongren.com/watermark/"},
+ {"@type":"ListItem","position":2,"name":"图片压缩改尺寸","url":"https://aidagongren.com/compress/"},
+ {"@type":"ListItem","position":3,"name":"批量裁剪旋转","url":"https://aidagongren.com/transform/"},
+ {"@type":"ListItem","position":4,"name":"拼图与切图","url":"https://aidagongren.com/collage/"},
+ {"@type":"ListItem","position":5,"name":"图片打码","url":"https://aidagongren.com/mosaic/"},
+ {"@type":"ListItem","position":6,"name":"EXIF 隐私清除","url":"https://aidagongren.com/exif/"},
+ {"@type":"ListItem","position":7,"name":"网站图标生成","url":"https://aidagongren.com/favicon/"},
+ {"@type":"ListItem","position":8,"name":"PDF 合并拆分","url":"https://aidagongren.com/pdf-merge/"},
+ {"@type":"ListItem","position":9,"name":"PDF 加水印页码","url":"https://aidagongren.com/pdf-stamp/"},
+ {"@type":"ListItem","position":10,"name":"PDF 转图片","url":"https://aidagongren.com/pdf-to-image/"},
+ {"@type":"ListItem","position":11,"name":"图片转 PDF","url":"https://aidagongren.com/image-to-pdf/"},
+ {"@type":"ListItem","position":12,"name":"PDF 压缩","url":"https://aidagongren.com/pdf-compress/"},
+ {"@type":"ListItem","position":13,"name":"PDF 提取","url":"https://aidagongren.com/pdf-extract/"},
+ {"@type":"ListItem","position":14,"name":"二维码生成识别","url":"https://aidagongren.com/qrcode/"},
+ {"@type":"ListItem","position":15,"name":"文本差异比对","url":"https://aidagongren.com/text-diff/"},
+ {"@type":"ListItem","position":16,"name":"发票排版打印","url":"https://aidagongren.com/photo-print/"},
+ {"@type":"ListItem","position":17,"name":"电子签名板","url":"https://aidagongren.com/sign-pad/"},
+ {"@type":"ListItem","position":18,"name":"PDF 电子签名","url":"https://aidagongren.com/pdf-sign/"},
+ {"@type":"ListItem","position":19,"name":"JSON 格式化","url":"https://aidagongren.com/json-format/"},
+ {"@type":"ListItem","position":20,"name":"正则测试","url":"https://aidagongren.com/regex-test/"},
+ {"@type":"ListItem","position":21,"name":"编码转换","url":"https://aidagongren.com/encode-tool/"},
+ {"@type":"ListItem","position":22,"name":"时间戳与日期","url":"https://aidagongren.com/datetime-tool/"},
+ {"@type":"ListItem","position":23,"name":"字数统计清洗","url":"https://aidagongren.com/text-clean/"},
+ {"@type":"ListItem","position":24,"name":"Markdown 转 Word","url":"https://aidagongren.com/md-to-docx/"},
+ {"@type":"ListItem","position":25,"name":"CSV/JSON/YAML 互转","url":"https://aidagongren.com/table-convert/"}]}
+</script>
+</head>
+<body data-page-node-id="5JbZnC4yXvOcAr5uOZ9G5J">
+
+<header data-page-node-id="8TK4qJrBZtR8yE1cyPwoJI">
+  <div class="logo" data-page-node-id="M1BTV2luPgVjy7GMHh2K8O">AI</div>
+  <h1 data-page-node-id="xWIVH1Fi1DwxbdOSTahPUQ">AI 打工人工具箱</h1>
+  <div class="shift" data-page-node-id="qqkPyfuz7y4DaUWjrArANQ"><span class="dot" data-page-node-id="nHa4flmTmGnUaXmrpAQCA8"></span>在岗 · 接单中</div>
+</header>
+
+<section class="hero" data-page-node-id="mqx6dH1UdoIBD4FjpTTAFv">
+  <div class="badge" data-page-node-id="YhnZHx76eyf1OkdPFF5bHX"><b data-page-node-id="T0kr7XVrHPRUiokHzFWVNd">aidagongren.com</b> 的数字员工</div>
+  <h2 data-page-node-id="zHMOFVYNxT8Xkc8vmaBNuL">工具都是 <em data-page-node-id="C1WEsD7OZxJp7AQtZ8eJfg">AI</em> 开发的，<br data-page-node-id="HYyoDP2jseHvppRXw450JJ">打工人需要什么，就做什么软件。</h2>
+  <p class="sub" data-page-node-id="wZGKD0nkTR3MoRLd48FRVg">这位 AI 打工人只干一件事：听到需求，交付工具。做一件、上线一件，全部在浏览器本地运行。</p>
+  <div class="meta" data-page-node-id="YCcshIYXD6Ed2NFHnmESM8"><span data-page-node-id="wZBtjWtnTEn6frEttGMnfn">免费使用</span><span data-page-node-id="stzM2KCXdWJcDxPLuKM5F6">无需注册</span><span data-page-node-id="U8xHUUrasCfwnhPCshtOku">数据不出设备</span></div>
+</section>
+
+<main data-page-node-id="XGsKSUq9vSElp3rQ1NADw0">
+  <section class="sec" data-page-node-id="AhiByrLd5h3w8jpx5oj5px">
+    <div class="sec-head" data-page-node-id="Yx4LRMyQVDC125UzAD5hkA"><h3 data-page-node-id="kUdi4TPDcCaxJVQQWAMQiF">图片工具</h3><span class="count" data-page-node-id="mF6hnSU5huYQmvn7YjP20t">9</span></div>
+    <div class="grid" data-page-node-id="krFYwLGeu8jJSFDvSywfNo">
+      <a class="tool" href="./watermark/" data-page-node-id="fIDtdkg9I1QMEAb6NIGgEr"><span class="st" aria-hidden="true" data-page-node-id="vYAU2iJ89OtYuiVV83oCp3"></span>图片加水印<span class="arr" aria-hidden="true" data-page-node-id="UatrvtSmdnYjFjGyQsg5ok">→</span></a>
+      <a class="tool" href="./compress/" data-page-node-id="XAqlEppQ0EHamThLdbHJVo"><span class="st" aria-hidden="true" data-page-node-id="EhZXbc0e61QC68d4s7yFSZ"></span>图片压缩改尺寸<span class="arr" aria-hidden="true" data-page-node-id="Y9OXlHFcjrlMK2gecKhawG">→</span></a>
+      <a class="tool" href="./transform/" data-page-node-id="ObDHWCYGVz0CZ7mDJyo45r"><span class="st" aria-hidden="true" data-page-node-id="Rm86qWngBZqU2FGLvL7S0F"></span>批量裁剪旋转<span class="arr" aria-hidden="true" data-page-node-id="cB3XdYI03ey5UQft8GDfS7">→</span></a>
+      <a class="tool" href="./collage/" data-page-node-id="mKivL9oIBvW90HcDBIjCKw"><span class="st" aria-hidden="true" data-page-node-id="aSCMbtAOoriRh3sRh326yd"></span>拼图与切图<span class="arr" aria-hidden="true" data-page-node-id="pcjPb9DcYaP1KA0va5qr5r">→</span></a>
+      <a class="tool" href="./mosaic/" data-page-node-id="1LuKYCLQCcgqlIErCbck7v"><span class="st" aria-hidden="true" data-page-node-id="UGtzoSdYrGHCx6iEr5jaVi"></span>图片打码<span class="arr" aria-hidden="true" data-page-node-id="tqux1OjFfs6gCe8bNCr7lS">→</span></a>
+      <a class="tool" href="./exif/" data-page-node-id="FggMw2LSoHvGK47MyIJbAD"><span class="st" aria-hidden="true" data-page-node-id="Yk1FWiiSOloZGvRlq4eOIA"></span>EXIF 隐私清除<span class="arr" aria-hidden="true" data-page-node-id="kiPucLzvoE2Im6n1JOnTDi">→</span></a>
+      <a class="tool" href="./favicon/" data-page-node-id="sJZVbCLphosUWe3EAOKwqh"><span class="st" aria-hidden="true" data-page-node-id="x3KgYYBxGsKvwjABUoDZqj"></span>网站图标生成<span class="arr" aria-hidden="true" data-page-node-id="SbT3WVgAUEmSaETh0F3h7L">→</span></a>
+      <a class="tool" href="./photo-print/"><span class="st" aria-hidden="true"></span>发票排版打印<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./sign-pad/"><span class="st" aria-hidden="true"></span>电子签名板<span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="sec" data-page-node-id="2sk1QgbINCCr8uhyJTwFSL">
+    <div class="sec-head" data-page-node-id="g9qWjQqyqJrncxfdmZcEaL"><h3 data-page-node-id="IduR9jkwg0ucDnucou2fxo">PDF 工具</h3><span class="count" data-page-node-id="lvgFzucHujfR3fNc9o5fvK">7</span></div>
+    <div class="grid" data-page-node-id="FkRokPtnSNpUSfZVLexvtE">
+      <a class="tool" href="./pdf-merge/" data-page-node-id="uUBligdxWaip9Da1yw1EXf"><span class="st" aria-hidden="true" data-page-node-id="9pBfHgIBgGChPXhk4iZHaZ"></span>PDF 合并拆分<span class="arr" aria-hidden="true" data-page-node-id="m9SeGGvvx9XrAuW6OFvKe7">→</span></a>
+      <a class="tool" href="./pdf-stamp/" data-page-node-id="Bpncyingpm0kZoc1Yrgfvr"><span class="st" aria-hidden="true" data-page-node-id="cbo98qr9emU2pCRNi1I05J"></span>PDF 加水印页码<span class="arr" aria-hidden="true" data-page-node-id="RdlpDiZe5Y4thSWXKeC66z">→</span></a>
+      <a class="tool" href="./pdf-to-image/" data-page-node-id="el1W47dP2RJs3w2WRtyvQK"><span class="st" aria-hidden="true" data-page-node-id="NL8YDVTfUtMDBv5etFzpTP"></span>PDF 转图片<span class="arr" aria-hidden="true" data-page-node-id="dHbLS67otBA1yd415O7k1P">→</span></a>
+      <a class="tool" href="./image-to-pdf/" data-page-node-id="FfmQpGOtiGxtcWxxowjOMr"><span class="st" aria-hidden="true" data-page-node-id="2x5dAyfHqe13Vs4v0EnEL7"></span>图片转 PDF<span class="arr" aria-hidden="true" data-page-node-id="hRKhhF18AHPoHPHbABke9M">→</span></a>
+      <a class="tool" href="./pdf-compress/" data-page-node-id="jio6dYuOeMmTzf0wDlL8u2"><span class="st" aria-hidden="true" data-page-node-id="edPGQvU1yKqRkcEaDS7y7Y"></span>PDF 压缩<span class="arr" aria-hidden="true" data-page-node-id="ADqWjOqEnnRzCSF9eATtbA">→</span></a>
+      <a class="tool" href="./pdf-extract/" data-page-node-id="SKlU8zFh8U20MWs5ftdSnJ"><span class="st" aria-hidden="true" data-page-node-id="q5vuIUQIGxFoBG4JgxJRNB"></span>PDF 提取<span class="arr" aria-hidden="true" data-page-node-id="wSfAZdtm1iSYHo2v72a43F">→</span></a>
+      <a class="tool" href="./pdf-sign/"><span class="st" aria-hidden="true"></span>PDF 电子签名<span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="sec" data-page-node-id="r4rwhvDFnHCnxFii1QqVJ0">
+    <div class="sec-head" data-page-node-id="0tyzeFLSFp6TRERONc5kUM"><h3 data-page-node-id="1545GXDj8fcyDHJbrAlgUW">文本与数据工具</h3><span class="count" data-page-node-id="aBL3uj6sJLzCCk55emxorp">8</span></div>
+    <div class="grid" data-page-node-id="IqgpN0eb1dEepHuJfeRh0w">
+      <a class="tool" href="./text-diff/" data-page-node-id="UEj7Ep8Pu7VpWxdlLyAkwz"><span class="st" aria-hidden="true" data-page-node-id="xheHpLM6v7CbsXfOaRCx3E"></span>文本差异比对<span class="arr" aria-hidden="true" data-page-node-id="ePPTpAms2WiFqmXgPKQIKU">→</span></a>
+      <a class="tool" href="./json-format/"><span class="st" aria-hidden="true"></span>JSON 格式化<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./regex-test/"><span class="st" aria-hidden="true"></span>正则测试<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./encode-tool/"><span class="st" aria-hidden="true"></span>编码转换<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./datetime-tool/"><span class="st" aria-hidden="true"></span>时间戳与日期<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./text-clean/"><span class="st" aria-hidden="true"></span>字数统计清洗<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./md-to-docx/"><span class="st" aria-hidden="true"></span>Markdown 转 Word<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./table-convert/"><span class="st" aria-hidden="true"></span>CSV/JSON/YAML 互转<span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>其他工具</h3><span class="count">1</span></div>
+    <div class="grid">
+      <a class="tool" href="./qrcode/" data-page-node-id="G6tGW9kvy1IBE6rbxKs2k5"><span class="st" aria-hidden="true" data-page-node-id="3Ru9P6BCPWKvsDj1juyZnU"></span>二维码生成识别<span class="arr" aria-hidden="true" data-page-node-id="mFDJNuEHlNIsthC70EByET">→</span></a>
+    </div>
+  </section>
+</main>
+
+<section class="seo-note" data-page-node-id="ZUzJ8hrrYEahKWVJ7L4HDg">
+  <h2 data-page-node-id="uK6AOVdVEYThAO0jCaPVH2">免费在线图片与 PDF 处理工具合集</h2>
+  <p data-page-node-id="isZWNRkh8b5NVph2HECb9H">AI 打工人工具箱收录打工人日常最常用的文件处理工具：图片加水印、图片压缩改尺寸、批量裁剪旋转、拼图切图、图片打码、EXIF 隐私清除、favicon 网站图标生成、发票排版打印、电子签名板，以及 PDF 合并拆分、PDF 加水印页码、PDF 转图片、图片转 PDF、PDF 压缩、PDF 提取、PDF 电子签名，另有 JSON 格式化、正则测试、编码转换、时间戳与日期计算、字数统计清洗、Markdown 转 Word、CSV/JSON/YAML 互转、二维码生成识别与文本差异比对。所有工具全部在浏览器本地处理，文件不上传服务器，隐私安全，免费使用无需注册，打开即用。</p>
+</section>
+
+<footer data-page-node-id="luj4yV1AbK65kMQMVXFSRg">
+  <span class="priv" data-page-node-id="eqAlgjLGgTimIRy698wq2s">所有工具均在浏览器本地运行，数据不出设备</span>
+  <span class="cp" data-page-node-id="dCtwHxgGHibYjWybcVF0TR">© 2026 aidagongren.com</span>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<!--
+  CSV/JSON/YAML 互转工具 Table Convert（工单 G-039）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    纯前端三格式两两互转（CSV⇄JSON⇄YAML 六方向），本地处理不上传
+  架构:    单文件应用；js-yaml 自托管（JSON⇄YAML、YAML 读写）
+  CSV 引擎说明（docs/16 §3 要求注释理由）——选用【自实现 RFC4180 解析器】，理由：
+    ① 本工具需要对「表头行开关、分隔符(, ; \t)、BOM 剥离、引号转义」做精确控制，
+       SheetJS 的 XLSX.read() 不支持指定读取分隔符，且会做类型推断（如 "0101"→101），
+       造成数据变形，往返无损无法保证；
+    ② RFC4180 解析仅需 ~70 行状态机，行为完全可控、可在 node 单测验证往返无损；
+    ③ 避免为纯文本转换在运行时加载 880KB 的 xlsx.full.min.js。
+    xlsx.full.min.js 按 docs/16 §1 目录规划保留于本目录，默认不加载，
+    仅作为后续扩展（如 .xlsx 输入）的备用依赖。
+  YAML 扁平化规则：嵌套结构转 CSV 时，对象键按 a.b.c 点号路径扁平化为列名；
+    数组值以 JSON 字符串保存为单元格（界面同步注明）。
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSV转JSON工具 - JSON转YAML·格式互转 · 本地处理 | AI打工人工具箱</title>
+<meta name="description" content="免费在线 CSV、JSON、YAML 三格式两两互转工具，六方向转换，支持 CSV 表头开关、自定义分隔符、BOM 自动剥离与引号转义，JSON 与 YAML 缩进可调，嵌套结构扁平化为 a.b.c 列名。全部在浏览器本地处理，数据不上传服务器，打开即用无需注册。">
+<meta name="keywords" content="CSV转JSON,JSON转YAML,格式互转,CSV转YAML,JSON转CSV,csv to json,yaml converter">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/table-convert/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV转JSON工具 - JSON转YAML·格式互转 · 本地处理 | AI打工人工具箱">
+<meta property="og:description" content="免费在线 CSV、JSON、YAML 三格式两两互转工具，六方向转换，支持 CSV 表头开关、自定义分隔符、BOM 自动剥离与引号转义，JSON 与 YAML 缩进可调，嵌套结构扁平化为 a.b.c 列名。全部在浏览器本地处理，数据不上传服务器，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/table-convert/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --ok:#16a34a;
+    --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  main{max-width:960px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px;margin-bottom:18px}
+  .card h2{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:12px;
+    display:flex;align-items:center;gap:6px}
+  .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:16px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc;margin-bottom:12px}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:14px;font-weight:600;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted);margin-top:2px}
+
+  .conv-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .conv-row label{font-size:13px;width:78px;flex-shrink:0}
+  .conv-row select,.conv-row input[type=number]{border:1px solid var(--line);border-radius:6px;padding:7px 10px;
+    font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+  .conv-row select:focus,.conv-row input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .arrow{font-size:18px;color:var(--primary);font-weight:700}
+  .chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
+  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+
+  textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:12px;
+    font-family:var(--mono);font-size:13px;line-height:1.6;resize:vertical;background:#fff;color:var(--ink);
+    outline:none;transition:.15s}
+  textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  #srcText{min-height:200px}
+  #outText{min-height:200px;background:#f8fafc}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+
+  .tip{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
+  .tip.err{color:#dc2626;font-weight:600}
+  .tip.ok{color:var(--ok);font-weight:600}
+  footer{max-width:960px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:960px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">⇄</div>
+  <h1>CSV / JSON / YAML 互转</h1>
+  <span class="tagline">CSV转JSON · JSON转YAML · 六方向格式互转</span>
+  <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>输入</h2>
+    <div id="drop">
+      <div class="big">点击选择 或 拖入 .csv / .json / .yaml / .yml / .txt 文件</div>
+      <div class="small">输入上限 5MB，UTF-8（BOM 自动剥离），纯本地解析</div>
+      <input type="file" id="fileInput" accept=".csv,.json,.yaml,.yml,.txt,.tsv" hidden>
+    </div>
+    <textarea id="srcText" class="mono" placeholder="粘贴 CSV / JSON / YAML 内容，然后在下方选择源格式与目标格式"></textarea>
+    <div class="tip">CSV 引擎为自实现 RFC4180 解析器（引号转义、多行单元格、自定义分隔符、BOM 剥离完整支持）；YAML 由自托管 js-yaml 驱动。</div>
+  </section>
+
+  <section class="card">
+    <h2>转换</h2>
+    <div class="conv-row">
+      <label>源格式</label>
+      <select id="srcFmt">
+        <option value="csv">CSV</option>
+        <option value="json">JSON</option>
+        <option value="yaml">YAML</option>
+      </select>
+      <span class="arrow">→</span>
+      <label style="width:auto">目标格式</label>
+      <select id="dstFmt">
+        <option value="json">JSON</option>
+        <option value="yaml">YAML</option>
+        <option value="csv">CSV</option>
+      </select>
+      <button class="btn" id="goBtn" type="button">开始转换</button>
+    </div>
+    <div class="conv-row" id="csvOpts">
+      <label style="width:auto">CSV 选项</label>
+      <span class="chk"><input type="checkbox" id="hasHeader" checked> 首行为表头</span>
+      <span class="chk">分隔符
+        <select id="delim" style="width:auto">
+          <option value=",">逗号 ,</option>
+          <option value=";">分号 ;</option>
+          <option value="&#9;">制表符 Tab</option>
+        </select>
+      </span>
+    </div>
+    <div class="conv-row" id="outOpts">
+      <label style="width:auto">输出选项</label>
+      <span class="chk">JSON 缩进
+        <select id="jsonIndent" style="width:auto">
+          <option value="2">2 空格</option>
+          <option value="4">4 空格</option>
+          <option value="0">紧凑单行</option>
+        </select>
+      </span>
+      <span class="chk">YAML 缩进宽度
+        <select id="yamlIndent" style="width:auto">
+          <option value="2">2</option>
+          <option value="4">4</option>
+        </select>
+      </span>
+    </div>
+    <div class="tip" id="ruleTip">规则说明：嵌套结构（对象）转 CSV 时按键路径扁平化为 <span class="mono">a.b.c</span> 列名；数组值以 JSON 字符串保存为单元格；CSV 无表头时自动生成 col1、col2… 列名。单元格内的数字/布尔值按字符串保留（无损）。</div>
+  </section>
+
+  <section class="card">
+    <h2>输出预览</h2>
+    <textarea id="outText" class="mono" readonly placeholder="转换结果将显示在这里"></textarea>
+    <div class="tip" id="convTip"></div>
+    <div class="btn-row">
+      <button class="btn" id="copyBtn" type="button" disabled>复制结果</button>
+      <button class="btn" id="dlBtn" type="button" disabled>⬇ 下载结果文件</button>
+    </div>
+  </section>
+</main>
+
+<footer>© CSV/JSON/YAML 格式互转工具 · 所有解析与转换均在浏览器本地完成，适合含敏感数据的表格与接口数据。</footer>
+
+<script src="js-yaml.min.js"></script>
+<script>
+/* ============ CORE-BEGIN（纯函数区，node 单测提取此区间）============ */
+function stripBOM(s){
+  return s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s;
+}
+/* RFC4180 状态机解析器：支持引号包裹、双引号转义("")、字段内换行(\r\n / \n / \r)。
+   返回 string[][]（不做类型推断，全部字符串，保证往返无损）。 */
+function parseCSV(text, delim){
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  let i = 0;
+  const n = text.length;
+  while (i < n){
+    const ch = text[i];
+    if (inQuotes){
+      if (ch === '"'){
+        if (text[i+1] === '"'){ field += '"'; i += 2; continue; }
+        inQuotes = false; i++; continue;
+      }
+      field += ch; i++; continue;
+    }
+    if (ch === '"'){
+      inQuotes = true; i++; continue;
+    }
+    if (ch === delim){ row.push(field); field = ''; i++; continue; }
+    if (ch === '\r'){
+      row.push(field); field = ''; rows.push(row); row = [];
+      i++;
+      if (text[i] === '\n') i++;
+      continue;
+    }
+    if (ch === '\n'){
+      row.push(field); field = ''; rows.push(row); row = [];
+      i++; continue;
+    }
+    field += ch; i++;
+  }
+  // 收尾：最后一段字段（即使为空也成行；空串则不产生行）
+  if (field !== '' || row.length > 0){ row.push(field); rows.push(row); }
+  return rows;
+}
+/* 二维数组 → CSV 文本：含分隔符/引号/换行的字段加引号，内部引号双写 */
+function toCSV(rows, delim){
+  const esc = v => {
+    const s = String(v);
+    if (s.indexOf('"') >= 0 || s.indexOf(delim) >= 0 || /[\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  };
+  return rows.map(r => r.map(esc).join(delim)).join('\r\n');
+}
+/* 行数组 → 对象数组（首行表头或自动生成 col1..colN）；空行剔除 */
+function rowsToObjects(rows, hasHeader){
+  const body = rows.filter(r => r.length > 1 || (r.length === 1 && r[0] !== ''));
+  if (!body.length) return { headers: [], list: [] };
+  let headers;
+  let dataRows;
+  if (hasHeader){
+    headers = body[0].map((h, idx) => h === '' ? ('col' + (idx + 1)) : h);
+    dataRows = body.slice(1);
+  } else {
+    headers = body[0].map((_, idx) => 'col' + (idx + 1));
+    dataRows = body;
+  }
+  const list = dataRows.map(r => {
+    const o = {};
+    headers.forEach((h, idx) => { o[h] = r[idx] !== undefined ? r[idx] : ''; });
+    return o;
+  });
+  return { headers, list };
+}
+/* 对象 → 扁平键值对：嵌套对象按 a.b.c 点号路径展开；数组/其他引用值转 JSON 字符串 */
+function flattenObject(obj, prefix, out){
+  out = out || {};
+  for (const k of Object.keys(obj)){
+    const v = obj[k];
+    const key = prefix ? prefix + '.' + k : k;
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)){
+      flattenObject(v, key, out);
+    } else if (Array.isArray(v)){
+      out[key] = JSON.stringify(v);
+    } else {
+      out[key] = v === null || v === undefined ? '' : v;
+    }
+  }
+  return out;
+}
+/* 对象数组 → CSV 行数组（列取所有键的并集，顺序按首次出现） */
+function objectsToRows(list){
+  const headers = [];
+  const flat = list.map(item => {
+    const o = (item !== null && typeof item === 'object' && !Array.isArray(item))
+      ? flattenObject(item, '') : { value: Array.isArray(item) ? JSON.stringify(item) : String(item) };
+    for (const k of Object.keys(o)) if (headers.indexOf(k) < 0) headers.push(k);
+    return o;
+  });
+  const rows = [headers];
+  for (const o of flat) rows.push(headers.map(h => o[h] !== undefined ? o[h] : ''));
+  return rows;
+}
+/* 源文本 → 统一中间结构（对象数组）；jsonRaw 记录原始顶层结构（数组/对象），
+   JSON/YAML → JSON/YAML 目标时保形输出 */
+let jsonRaw = undefined;
+function srcToList(srcFmt, text, opts){
+  const clean = stripBOM(text);
+  if (srcFmt === 'csv'){
+    const rows = parseCSV(clean, opts.delim);
+    const { list } = rowsToObjects(rows, opts.hasHeader);
+    return list;
+  }
+  if (srcFmt === 'json'){
+    jsonRaw = JSON.parse(clean);
+    return Array.isArray(jsonRaw) ? jsonRaw : [jsonRaw];
+  }
+  if (srcFmt === 'yaml'){
+    const data = jsyaml.load(clean);
+    jsonRaw = data;
+    return (data !== null && typeof data === 'object' && Array.isArray(data)) ? data
+         : (data !== null && typeof data === 'object' ? [data] : [{ value: data }]);
+  }
+  throw new Error('未知源格式: ' + srcFmt);
+}
+/* 顶层一次转换入口（页面调用；node 单测走下面的分步函数） */
+function convertAll(srcFmt, dstFmt, text, opts){
+  jsonRaw = undefined;
+  const list = srcToList(srcFmt, text, opts);
+  if (!list.length) throw new Error('没有可转换的数据行');
+  if (dstFmt === 'json'){
+    const indent = opts.jsonIndent === 0 ? undefined : opts.jsonIndent;
+    const keepRaw = (srcFmt === 'json' || srcFmt === 'yaml');
+    return JSON.stringify(keepRaw ? jsonRaw : list, null, indent);
+  }
+  if (dstFmt === 'yaml'){
+    const keepRaw = (srcFmt === 'json' || srcFmt === 'yaml');
+    const payload = keepRaw ? jsonRaw : (list.length === 1 ? list[0] : list);
+    return jsyaml.dump(payload, { indent: opts.yamlIndent, lineWidth: -1 });
+  }
+  if (dstFmt === 'csv'){
+    return toCSV(objectsToRows(list), opts.delim);
+  }
+  throw new Error('未知目标格式: ' + dstFmt);
+}
+/* ============ CORE-END ============ */
+
+const $ = id => document.getElementById(id);
+const MAX = 5 * 1024 * 1024;
+const srcText = $('srcText'), outText = $('outText');
+
+/* ---------- 文件导入 ---------- */
+const drop = $('drop');
+drop.onclick = () => $('fileInput').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); readFile(e.dataTransfer.files[0]); };
+$('fileInput').onchange = e => { readFile(e.target.files[0]); e.target.value = ''; };
+function readFile(f){
+  if (!f) return;
+  if (f.size > MAX){ setTip('⚠ 文件超过 5MB 上限，未导入', 'err'); return; }
+  const ext = f.name.toLowerCase().split('.').pop();
+  if (ext === 'csv'){ $('srcFmt').value = 'csv'; }
+  else if (ext === 'json'){ $('srcFmt').value = 'json'; }
+  else if (ext === 'yaml' || ext === 'yml'){ $('srcFmt').value = 'yaml'; }
+  const r = new FileReader();
+  r.onload = () => {
+    srcText.value = String(r.result);
+    setTip('已导入 ' + f.name + '（' + f.size + ' 字节），源格式已设为 ' + $('srcFmt').value.toUpperCase(), 'ok');
+  };
+  r.readAsText(f, 'utf-8'); // BOM 剥离在解析函数内处理
+}
+function setTip(msg, cls){
+  const el = $('convTip');
+  el.textContent = msg;
+  el.className = 'tip' + (cls ? ' ' + cls : '');
+}
+
+/* ---------- 选项联动：目标格式不能等于源格式 ---------- */
+function syncDst(){
+  const cur = $('dstFmt').value;
+  $('dstFmt').querySelectorAll('option').forEach(o => { o.disabled = o.value === $('srcFmt').value; });
+  if (cur === $('srcFmt').value){
+    const other = ['csv','json','yaml'].find(v => v !== $('srcFmt').value);
+    $('dstFmt').value = other;
+  }
+}
+$('srcFmt').onchange = syncDst;
+syncDst();
+
+/* ---------- 转换 ---------- */
+$('goBtn').onclick = () => {
+  const srcFmt = $('srcFmt').value, dstFmt = $('dstFmt').value;
+  const text = srcText.value;
+  if (!text.trim()){ setTip('请先粘贴或导入内容', 'err'); return; }
+  const opts = {
+    delim: $('delim').value,
+    hasHeader: $('hasHeader').checked,
+    jsonIndent: +$('jsonIndent').value,
+    yamlIndent: +$('yamlIndent').value,
+  };
+  try {
+    const out = convertAll(srcFmt, dstFmt, text, opts);
+    outText.value = out;
+    $('copyBtn').disabled = false; $('dlBtn').disabled = false;
+    setTip('转换完成：' + srcFmt.toUpperCase() + ' → ' + dstFmt.toUpperCase() + '，结果 ' + out.length + ' 字符', 'ok');
+  } catch (err){
+    outText.value = '';
+    $('copyBtn').disabled = true; $('dlBtn').disabled = true;
+    setTip('转换失败：' + (err && err.message ? err.message : err) +
+      (srcFmt !== 'csv' ? '（请检查内容是否符合 ' + srcFmt.toUpperCase() + ' 语法）' : ''), 'err');
+  }
+};
+
+/* ---------- 复制 / 下载 ---------- */
+$('copyBtn').onclick = () => {
+  if (!outText.value) return;
+  const old = $('copyBtn').textContent;
+  const done = () => { $('copyBtn').textContent = '已复制'; setTimeout(() => { $('copyBtn').textContent = old; }, 1200); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(outText.value).then(done).catch(() => fbCopy(outText.value, done));
+  } else fbCopy(outText.value, done);
+};
+function fbCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch(e){}
+  ta.remove();
+}
+$('dlBtn').onclick = () => {
+  if (!outText.value) return;
+  const ext = { csv: 'csv', json: 'json', yaml: 'yaml' }[$('dstFmt').value];
+  const blob = new Blob([outText.value], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '转换结果.' + ext;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"CSV/JSON/YAML 格式互转工具","url":"https://aidagongren.com/table-convert/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线 CSV、JSON、YAML 三格式两两互转工具，六方向转换，支持 CSV 表头开关、自定义分隔符、BOM 自动剥离与引号转义，JSON 与 YAML 缩进可调，嵌套结构扁平化为 a.b.c 列名。全部在浏览器本地处理，数据不上传服务器，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["CSV⇄JSON⇄YAML 六方向互转","RFC4180 引号转义与多行单元格解析","CSV 表头开关与 , ; Tab 分隔符选择","BOM 自动剥离，JSON/YAML 缩进可调","嵌套结构扁平化为 a.b.c 列名","浏览器本地处理，数据不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的数据上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部解析与转换在浏览器本地完成，数据不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"嵌套 JSON/YAML 转成 CSV 时会怎样处理？",
+  "acceptedAnswer":{"@type":"Answer","text":"嵌套对象的键会按键路径扁平化为 a.b.c 形式的列名；数组值以 JSON 字符串保存为单元格；CSV 无表头时自动生成 col1、col2 等列名。转换规则在页面内有明确注明。"}},
+ {"@type":"Question","name":"格式互转要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>CSV转JSON · JSON转YAML · 格式互转</h2>
+  <p>这是一款免费在线 CSV、JSON、YAML 三格式互转工具，支持 CSV转JSON、JSON转YAML 等六方向转换：CSV 解析完整实现 RFC4180（引号转义、多行单元格、自定义分隔符、BOM 自动剥离），JSON 与 YAML 缩进可调，嵌套结构按键路径扁平化为 a.b.c 列名并在界面注明规则。全部转换在浏览器本地完成，数据不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

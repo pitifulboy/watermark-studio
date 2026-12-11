@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<!--
+  拼图工坊 · 拼图 / 长图拼接 / 九宫格切图（G-004）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    三合一排版工具——宫格拼图、长图拼接、九宫格切图，
+           全部在浏览器本地 Canvas 完成，图片不上传任何服务器
+  架构:    单文件零依赖；规格见 docs/08-p1-plan.md §G-004（L-01~L-05）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="免费在线图片拼图工具，宫格拼图、长图拼接、九宫格切图三合一，模板间距底色可调，缩略图拖动换位，一键导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<title>图片拼图工具 - 宫格拼图长图拼接九宫格切图 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="keywords" content="图片拼图,拼图工具,长图拼接,九宫格切图,在线拼图,photo collage">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/collage/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="图片拼图工具 - 宫格拼图长图拼接九宫格切图 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线图片拼图工具，宫格拼图、长图拼接、九宫格切图三合一，模板间距底色可调，缩略图拖动换位，一键导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/collage/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3EAI%3C/text%3E%3C/svg%3E">
+<style>
+  /* ── 视觉 token（与 watermark 页一致） ── */
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* ── 模式 Tab ── */
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 8px;
+    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .tabs button:hover{border-color:var(--primary);color:var(--primary)}
+  .tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  /* ── 上传区 ── */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .warn{font-size:12px;color:#b45309;margin-top:10px;display:none}
+  .warn.red{color:#dc2626;display:block}
+  .warn.yellow{display:block}
+
+  /* ── 缩略图（可拖动换位） ── */
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .thumb{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;
+    overflow:hidden;background:#f1f5f9;cursor:grab;transition:.12s}
+  .thumb:active{cursor:grabbing}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+  .thumb .rm{position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(15,23,42,.65);
+    color:#fff;font-size:11px;border:none;cursor:pointer;line-height:18px;text-align:center;border-radius:0 0 0 6px}
+  .thumb .idx{position:absolute;bottom:0;left:0;min-width:18px;height:16px;background:rgba(37,99,235,.85);
+    color:#fff;font-size:10px;line-height:16px;text-align:center;border-radius:6px 0 0 0;padding:0 3px}
+  .thumb.dragging{opacity:.4}
+  .thumb.over{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+  .thumb-hint{font-size:11px;color:var(--muted);margin-top:8px}
+
+  /* ── 预览 ── */
+  .preview-wrap{position:relative;text-align:center;min-height:260px;display:flex;align-items:center;justify-content:center;
+    background:#f1f5f9;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:14px}
+  .preview-wrap canvas{max-width:100%;max-height:520px;box-shadow:0 2px 12px rgba(15,23,42,.18);border-radius:4px;background:#fff}
+  .empty-hint{font-size:14px;color:var(--muted);padding:40px}
+  .size-label{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--muted);
+    font-family:Consolas,Menlo,monospace;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:5px;border:1px solid var(--line)}
+
+  /* ── 控件 ── */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row select,.row input[type=number]{flex:1;border:1px solid var(--line);border-radius:6px;
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+  .row select:focus,.row input[type=number]:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  input[type=color]{width:40px;height:30px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#fff;padding:2px}
+  .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
+
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  /* 模板选择按钮 */
+  .tpl{display:flex;flex-wrap:wrap;gap:8px}
+  .tpl button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .tpl button:hover{border-color:var(--primary);color:var(--primary)}
+  .tpl button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .toast{font-size:12px;color:#16a34a;margin-top:10px;display:none}
+  .toast.show{display:block}
+
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+
+  /* 无障碍：键盘焦点可见 + 尊重减少动效偏好 */
+  :is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>拼图工坊</h1>
+  <span class="tagline">拼图 / 长图拼接 / 九宫格切图 · 三合一排版</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传 + 预览 -->
+  <section class="card">
+    <div class="tabs" id="tabs" role="tablist" aria-label="处理模式">
+      <button data-m="grid" class="on" role="tab" aria-selected="true">宫格拼图</button>
+      <button data-m="long" role="tab" aria-selected="false">长图拼接</button>
+      <button data-m="cut" role="tab" aria-selected="false">九宫格切图</button>
+    </div>
+
+    <div id="drop">
+      <div class="big" id="dropBig">点击上传 或 拖拽图片到此处</div>
+      <div class="small" id="dropSmall">支持 PNG / JPG / WebP，宫格与长图模式可多选；切图模式只需 1 张</div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+    <div class="warn" id="limitWarn"></div>
+
+    <div class="thumbs" id="thumbs"></div>
+    <div class="thumb-hint" id="thumbHint" style="display:none">拖动缩略图可调整顺序（拼图按顺序填充格子，长图按顺序拼接）</div>
+
+    <div class="preview-wrap" id="previewWrap">
+      <div class="empty-hint" id="emptyHint">先添加图片，右侧选择模板与参数，预览实时更新</div>
+      <canvas id="canvas" style="display:none"></canvas>
+      <div class="size-label" id="sizeLabel" style="display:none"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="exportBtn" disabled>⬇ 导出</button>
+      <button class="btn ghost" id="clearBtn">清空图片</button>
+    </div>
+    <div class="toast" id="toast"></div>
+  </section>
+
+  <!-- 右：参数面板 -->
+  <aside class="card">
+    <!-- 宫格拼图参数 -->
+    <div id="panelGrid">
+      <div class="group">
+        <h3>拼图模板</h3>
+        <div class="tpl" id="tplGrid">
+          <button data-t="1x2">1×2</button>
+          <button data-t="2x1">2×1</button>
+          <button data-t="2x2" class="on">2×2</button>
+          <button data-t="3x2">3×2</button>
+          <button data-t="2x3">2×3</button>
+          <button data-t="3x3">3×3</button>
+        </div>
+        <div class="hint">格式为「列×行」，图片按上传顺序填充</div>
+      </div>
+      <div class="group">
+        <h3>间距与底色</h3>
+        <div class="row"><label>间距</label><input type="range" id="gridGap" min="0" max="60" value="10"><span class="val" id="gridGapV">10</span></div>
+        <div class="row"><label>底色</label><input type="color" id="gridBg" value="#ffffff"></div>
+        <div class="hint">每格按「封面裁切」填满格子（居中裁剪不留白）</div>
+      </div>
+    </div>
+
+    <!-- 长图拼接参数 -->
+    <div id="panelLong" style="display:none">
+      <div class="group">
+        <h3>拼接方向</h3>
+        <div class="seg" id="longDir">
+          <button data-v="v" class="on">纵向（上下接）</button>
+          <button data-v="h">横向（左右接）</button>
+        </div>
+      </div>
+      <div class="group">
+        <h3>对齐方式</h3>
+        <div class="seg" id="longAlign">
+          <button data-v="max" class="on">最大宽度对齐</button>
+          <button data-v="center">居中</button>
+          <button data-v="stretch">拉伸</button>
+        </div>
+        <div class="hint">「拉伸」会把窄图强行拉到统一宽度（可能变形）；「居中」保持原宽窄图两侧露底色</div>
+      </div>
+      <div class="group">
+        <h3>间距与底色</h3>
+        <div class="row"><label>间距</label><input type="range" id="longGap" min="0" max="60" value="0"><span class="val" id="longGapV">0</span></div>
+        <div class="row"><label>底色</label><input type="color" id="longBg" value="#ffffff"></div>
+      </div>
+    </div>
+
+    <!-- 九宫格切图参数 -->
+    <div id="panelCut" style="display:none">
+      <div class="group">
+        <h3>切割行列</h3>
+        <div class="row"><label>列数</label>
+          <select id="cutCols"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+        </div>
+        <div class="row"><label>行数</label>
+          <select id="cutRows"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+        </div>
+        <div class="hint">非正方形图会先居中裁成正方形，再按行列等分切割</div>
+      </div>
+    </div>
+
+    <!-- 导出设置（三模式共用） -->
+    <div class="group">
+      <h3>导出设置</h3>
+      <div class="row"><label>格式</label>
+        <select id="fmt">
+          <option value="image/png">PNG（无损）</option>
+          <option value="image/jpeg">JPEG（体积小）</option>
+          <option value="image/webp">WebP</option>
+        </select>
+      </div>
+      <div class="row" id="qRow" style="display:none"><label>画质</label><input type="range" id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
+    </div>
+  </aside>
+</main>
+
+<footer>© 拼图工坊 · 所有处理均在浏览器本地完成，图片不会上传任何服务器。</footer>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ── 全局状态 ──
+   images: [{name, src(ObjectURL), img(ImageBitmap|HTMLImageElement), w, h}]
+   mode: grid | long | cut；tpl: "列x行" */
+const state = { images: [], mode: 'grid', tpl: '2x2', longDir: 'v', longAlign: 'max', exporting: false };
+
+/* ── 图片解码：createImageBitmap 优先，失败降级 Image + ObjectURL ── */
+async function decode(file){
+  const url = URL.createObjectURL(file);
+  try {
+    if (window.createImageBitmap){
+      const bmp = await createImageBitmap(file);
+      return { name: file.name, src: url, img: bmp, w: bmp.width, h: bmp.height };
+    }
+  } catch(e){ /* 降级 */ }
+  const img = await new Promise((ok, err) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = err;
+    im.src = url;
+  });
+  return { name: file.name, src: url, img, w: img.naturalWidth, h: img.naturalHeight };
+}
+
+/* ── 上传区：点击 + 拖拽 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+/* 行内提示（不弹 alert） */
+function warn(msg, cls){
+  const el = $('limitWarn');
+  if (!msg){ el.textContent = ''; el.className = 'warn'; return; }
+  el.textContent = msg; el.className = 'warn ' + (cls || 'red');
+}
+
+async function addFiles(files){
+  const list = Array.from(files).filter(f => f.type.startsWith('image/'));
+  const cutting = state.mode === 'cut';
+  let skipped = false;
+  for (const f of list){
+    if (f.size > 100 * 1024 * 1024){ skipped = true; continue; }  // 单文件 ≤100MB
+    if (cutting){ await replaceAllWith([f]); continue; }          // 切图模式：单图替换
+    if (state.images.length >= 50){ skipped = true; break; }      // 批量 ≤50 张
+    try {
+      const it = await decode(f);
+      state.images.push(it);
+    } catch(e){ skipped = true; }
+  }
+  if (skipped) warn('部分文件未加入：超过 100MB 限制、批量超过 50 张或无法解码');
+  else warn('');
+  renderThumbs(); render();
+}
+
+/* 切图模式：只保留最新一张 */
+async function replaceAllWith(files){
+  const f = files[0];
+  try {
+    const it = await decode(f);
+    clearImages();
+    state.images.push(it);
+    warn('');
+  } catch(e){ warn('该文件无法解码，请更换图片'); }
+}
+
+/* ── ObjectURL 生命周期管理 ── */
+function removeAt(i){
+  URL.revokeObjectURL(state.images[i].src);
+  state.images.splice(i, 1);
+  renderThumbs(); render();
+}
+function clearImages(){
+  state.images.forEach(it => URL.revokeObjectURL(it.src));
+  state.images = [];
+}
+
+/* ── 缩略图渲染 + HTML5 拖拽换位 ── */
+function renderThumbs(){
+  const box = $('thumbs'); box.innerHTML = '';
+  const needMany = state.mode !== 'cut';
+  $('thumbHint').style.display = needMany && state.images.length > 1 ? '' : 'none';
+  state.images.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.draggable = true;
+    d.title = it.name;
+    d.innerHTML = `<img src="${it.src}" alt=""><span class="idx">${i + 1}</span><button class="rm" title="移除" aria-label="移除第${i+1}张">×</button>`;
+    d.querySelector('.rm').onclick = e => { e.stopPropagation(); removeAt(i); };
+    /* 拖拽换位 */
+    d.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', String(i));
+      e.dataTransfer.effectAllowed = 'move';
+      d.classList.add('dragging');
+    });
+    d.addEventListener('dragend', () => d.classList.remove('dragging'));
+    d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
+    d.addEventListener('dragleave', () => d.classList.remove('over'));
+    d.addEventListener('drop', e => {
+      e.preventDefault();
+      d.classList.remove('over');
+      const from = +e.dataTransfer.getData('text/plain');
+      if (Number.isNaN(from) || from === i) return;
+      const [moved] = state.images.splice(from, 1);
+      state.images.splice(i, 0, moved);
+      renderThumbs(); render();
+    });
+    box.appendChild(d);
+  });
+  updateButtons();
+}
+
+/* ── 模式切换（Tab） ── */
+$('tabs').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('tabs').querySelectorAll('button').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-selected','false'); });
+  b.classList.add('on'); b.setAttribute('aria-selected','true');
+  state.mode = b.dataset.m;
+  $('panelGrid').style.display  = state.mode === 'grid' ? '' : 'none';
+  $('panelLong').style.display  = state.mode === 'long' ? '' : 'none';
+  $('panelCut').style.display   = state.mode === 'cut'  ? '' : 'none';
+  $('dropSmall').textContent = state.mode === 'cut'
+    ? '支持 PNG / JPG / WebP，本模式只使用 1 张图片（新图自动替换）'
+    : '支持 PNG / JPG / WebP，宫格与长图模式可多选；切图模式只需 1 张';
+  warn('');
+  renderThumbs(); render();
+});
+
+/* ── 控件绑定 ── */
+$('tplGrid').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('tplGrid').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); state.tpl = b.dataset.t; render();
+});
+function segBind(id, key, cb){
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    $(id).querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); state[key] = b.dataset.v; (cb || render)();
+  });
+}
+segBind('longDir', 'longDir');
+segBind('longAlign', 'longAlign');
+$('gridGap').oninput = () => { $('gridGapV').textContent = $('gridGap').value; render(); };
+$('longGap').oninput = () => { $('longGapV').textContent = $('longGap').value; render(); };
+$('gridBg').oninput = render;
+$('longBg').oninput = render;
+$('cutCols').onchange = render;
+$('cutRows').onchange = render;
+$('fmt').onchange = () => { $('qRow').style.display = $('fmt').value === 'image/png' ? 'none' : ''; };
+$('quality').oninput = () => { $('qualityV').textContent = $('quality').value; };
+
+/* ── 绘制辅助：居中封面裁切（cover） ── */
+function drawCover(ctx, it, x, y, w, h){
+  const s = Math.max(w / it.w, h / it.h);       // 缩放比：短边铺满
+  const dw = it.w * s, dh = it.h * s;
+  ctx.drawImage(it.img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
+/* ── 渲染主入口：参数变化即时重绘 ── */
+function render(){
+  const canvas = $('canvas'), ctx = canvas.getContext('2d');
+  const has = state.images.length > 0;
+  $('emptyHint').style.display = has ? 'none' : '';
+  $('sizeLabel').style.display = 'none';
+  updateButtons();
+  if (!has){ canvas.style.display = 'none'; canvas.width = canvas.height = 0; return; }
+  canvas.style.display = '';
+  if (state.mode === 'grid')      renderGrid(canvas, ctx);
+  else if (state.mode === 'long') renderLong(canvas, ctx);
+  else                            renderCut(canvas, ctx);
+}
+
+/* 计算可用图片数量（宫格需要填满模板才可导出） */
+function tplCells(){ const [c, r] = state.tpl.split('x').map(Number); return { c, r, n: c * r }; }
+
+/* ── 模式一：宫格拼图 ── */
+function renderGrid(canvas, ctx){
+  const { c, r, n } = tplCells();
+  const imgs = state.images.slice(0, n);
+  /* 输出尺寸自适应：以图片平均尺寸为单元格基准，超大画布等比缩小 */
+  const usable = imgs.length ? imgs : state.images;
+  let cw = usable.reduce((s, it) => s + it.w, 0) / usable.length;
+  let ch = usable.reduce((s, it) => s + it.h, 0) / usable.length;
+  const gap = +$('gridGap').value;
+  let W = Math.round(cw * c + gap * (c + 1));
+  let H = Math.round(ch * r + gap * (r + 1));
+  const cap = 4000;                                     // 防止超大画布
+  if (Math.max(W, H) > cap){ const k = cap / Math.max(W, H); W = Math.round(W * k); H = Math.round(H * k);
+    cw *= k; ch *= k; }
+  canvas.width = W; canvas.height = H;
+  ctx.fillStyle = $('gridBg').value;
+  ctx.fillRect(0, 0, W, H);
+  imgs.forEach((it, i) => {
+    const col = i % c, row = Math.floor(i / c);
+    const x = gap + col * (cw + gap), y = gap + row * (ch + gap);
+    drawCover(ctx, it, x, y, cw, ch);                   // 封面裁切填满格子
+  });
+  showSize(W, H);
+}
+
+/* ── 模式二：长图拼接 ── */
+function renderLong(canvas, ctx){
+  const gap = +$('longGap').value, bg = $('longBg').value;
+  const v = state.longDir === 'v';                      // true=纵向
+  const mainMax = v
+    ? Math.max(...state.images.map(it => it.w))
+    : Math.max(...state.images.map(it => it.h));
+
+  /* 先算每张图在主轴上的摆放矩形 */
+  const boxes = state.images.map(it => {
+    if (v){
+      let w, h = it.h;
+      if (state.longAlign === 'max')   { w = mainMax; h = it.h * (mainMax / it.w); }   // 等比放大到统一宽
+      else if (state.longAlign === 'stretch'){ w = mainMax; h = it.h; }                // 强行拉宽，可能变形
+      else                             { w = it.w; }                                   // 居中保持原宽
+      return { w: Math.round(w), h: Math.round(h), img: it };
+    } else {
+      let h, w = it.w;
+      if (state.longAlign === 'max')   { h = mainMax; w = it.w * (mainMax / it.h); }
+      else if (state.longAlign === 'stretch'){ h = mainMax; w = it.w; }
+      else                             { h = it.h; }
+      return { w: Math.round(w), h: Math.round(h), img: it };
+    }
+  });
+  const total = v
+    ? boxes.reduce((s, b) => s + b.h, 0) + gap * (boxes.length + 1)
+    : boxes.reduce((s, b) => s + b.w, 0) + gap * (boxes.length + 1);
+  const W = Math.round(v ? mainMax + gap * 2 : total);
+  const H = Math.round(v ? total : mainMax + gap * 2);
+  canvas.width = W; canvas.height = H;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  let pos = gap;
+  for (const b of boxes){
+    const x = v ? (state.longAlign === 'center' ? (W - b.w) / 2 : gap) : pos;
+    const y = v ? pos : (state.longAlign === 'center' ? (H - b.h) / 2 : gap);
+    ctx.drawImage(b.img.img, Math.round(x), Math.round(y), b.w, b.h);
+    pos += (v ? b.h : b.w) + gap;
+  }
+  showSize(W, H);
+}
+
+/* ── 模式三：九宫格切图（预览画切分线） ── */
+function renderCut(canvas, ctx){
+  const it = state.images[0];
+  const side = Math.min(it.w, it.h);                    // 先居中裁正方形
+  const cols = +$('cutCols').value, rows = +$('cutRows').value;
+  const sx = (it.w - side) / 2, sy = (it.h - side) / 2;
+  canvas.width = side; canvas.height = side;
+  ctx.drawImage(it.img, sx, sy, side, side, 0, 0, side, side);
+  /* 叠加半透明切分线便于观察 */
+  ctx.save();
+  ctx.strokeStyle = 'rgba(37,99,235,.55)';
+  ctx.lineWidth = Math.max(1, side / 600);
+  ctx.setLineDash([side / 60, side / 60]);
+  for (let i = 1; i < cols; i++){ const x = side * i / cols; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, side); ctx.stroke(); }
+  for (let i = 1; i < rows; i++){ const y = side * i / rows; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(side, y); ctx.stroke(); }
+  ctx.restore();
+  showSize(side, side, `${rows} 行 × ${cols} 列 = ${rows * cols} 张`);
+}
+
+function showSize(W, H, extra){
+  const el = $('sizeLabel');
+  el.textContent = `${W} × ${H}px` + (extra ? ' · ' + extra : '');
+  el.style.display = '';
+}
+
+/* ── 按钮可用状态 ── */
+function updateButtons(){
+  const n = state.images.length;
+  let ok = false;
+  if (state.mode === 'cut') ok = n >= 1;
+  else if (state.mode === 'grid') ok = n >= tplCells().n;
+  else ok = n >= 2;
+  $('exportBtn').disabled = !ok || state.exporting;
+  $('exportBtn').textContent = state.exporting ? '处理中…' : '⬇ 导出';
+  if (state.mode === 'grid' && n > 0 && n < tplCells().n)
+    $('emptyHint').textContent = `当前模板需要 ${tplCells().n} 张图片，还差 ${tplCells().n - n} 张，继续添加即可`;
+  else
+    $('emptyHint').textContent = '先添加图片，右侧选择模板与参数，预览实时更新';
+}
+
+/* ── 导出 ── */
+function extOf(mime){ return { 'image/png':'png', 'image/jpeg':'jpg', 'image/webp':'webp' }[mime] || 'png'; }
+function baseName(name){
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+function exportCanvas(canvas, name){
+  return new Promise(ok => {
+    const mime = $('fmt').value, q = (+$('quality').value) / 100;
+    canvas.toBlob(blob => {
+      if (!blob) return ok(false);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);                        // 下载后立即释放
+      ok(true);
+    }, mime, mime === 'image/png' ? undefined : q);
+  });
+}
+function toast(msg){
+  const el = $('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+/* 宫格 / 长图：重绘当前预览到导出画布（切分线不带入） */
+function buildExportCanvas(){
+  const tmp = document.createElement('canvas');
+  if (state.mode === 'grid') renderGrid(tmp, tmp.getContext('2d'));
+  else renderLong(tmp, tmp.getContext('2d'));
+  return tmp;
+}
+
+$('exportBtn').onclick = async () => {
+  if (state.exporting) return;
+  const first = state.images[0];
+  if (!first) return;
+  state.exporting = true; updateButtons();
+  try {
+    if (state.mode === 'cut'){
+      /* 切图：导出 rows×cols 张，命名 _r{行}c{列}，间隔 300ms */
+      const it = state.images[0];
+      const side = Math.min(it.w, it.h);
+      const cols = +$('cutCols').value, rows = +$('cutRows').value;
+      const sx = (it.w - side) / 2, sy = (it.h - side) / 2;
+      const tw = Math.floor(side / cols), th = Math.floor(side / rows);
+      const base = baseName(it.name);
+      const ext = extOf($('fmt').value);
+      const mime = $('fmt').value, q = (+$('quality').value) / 100;
+      for (let r = 1; r <= rows; r++){
+        for (let c = 1; c <= cols; c++){
+          const tmp = document.createElement('canvas');
+          tmp.width = tw; tmp.height = th;
+          tmp.getContext('2d').drawImage(it.img,
+            sx + (c - 1) * (side / cols), sy + (r - 1) * (side / rows),
+            side / cols, side / rows,
+            0, 0, tw, th);
+          await exportCanvas(tmp, `${base}_r${r}c${c}.${ext}`);
+          if (!(r === rows && c === cols))
+            await new Promise(res => setTimeout(res, 300));  // 逐张间隔，避免浏览器拦截
+        }
+      }
+      toast(`已导出 ${rows * cols} 张切图`);
+    } else {
+      const suffix = state.mode === 'grid' ? '_拼图' : '_长图';
+      const canvas = buildExportCanvas();
+      await exportCanvas(canvas, baseName(first.name) + suffix + '.' + extOf($('fmt').value));
+      toast('已导出');
+    }
+  } finally {
+    state.exporting = false; updateButtons();
+  }
+};
+
+$('clearBtn').onclick = () => { clearImages(); renderThumbs(); render(); };
+
+/* ── 启动 ── */
+render();
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"图片拼图工具","url":"https://aidagongren.com/collage/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线图片拼图工具，宫格拼图、长图拼接、九宫格切图三合一，模板间距底色可调，缩略图拖动换位，一键导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["宫格拼图模板","长图拼接","九宫格切图","间距 / 底色可调，拖动换位，一键导出"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的图片上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，图片不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"拼图工坊有哪几种排版模式？",
+  "acceptedAnswer":{"@type":"Answer","text":"三种模式三合一：宫格拼图（多张图按模板排版）、长图拼接（竖向拼成一张长图）、九宫格切图（一张图切成朋友圈九宫格）。模板、间距、底色均可调，缩略图可拖动换位，排版完成后一键导出。"}},
+ {"@type":"Question","name":"在线拼图要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>图片拼图 · 长图拼接 · 九宫格切图</h2>
+  <p>图片拼图工具是一款免费在线三合一排版工具，支持宫格拼图、长图拼接与九宫格切图，模板、间距、底色均可调，缩略图可拖动换位，排版完成一键导出。全部排版在浏览器本地 Canvas 完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

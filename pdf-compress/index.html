@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<!--
+  PDF压缩工具（G-014）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    扫描件 PDF 本地压缩：逐页 pdf.js 渲染 → Canvas 重采样
+           → JPEG 重编码 → pdf-lib 重组，全程浏览器内完成不上传
+  架构:    单文件页 + 自托管 vendor（pdf.js 3.11.174 / pdf-lib 1.17.1）；
+           规格见 docs/11-batch2-plan.md §G-014，SEO 见 docs/10-seo.md
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages（sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF压缩工具 - 免费在线压缩PDF大小 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线PDF压缩工具，一键压缩PDF大小，专为扫描件PDF优化。浏览器本地处理不上传服务器，支持轻度/标准/强力三档压缩与自定义DPI画质，隐私安全，打开即用无需注册。">
+<meta name="keywords" content="PDF压缩,压缩PDF大小,扫描件压缩,compress pdf,shrink pdf,PDF体积减小">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/pdf-compress/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PDF压缩工具 - 免费在线压缩PDF大小 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线PDF压缩工具，一键压缩PDF大小，专为扫描件PDF优化。浏览器本地处理不上传服务器，支持轻度/标准/强力三档压缩与自定义DPI画质，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/pdf-compress/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='21' font-size='13' font-family='sans-serif' font-weight='bold' fill='%23fff' text-anchor='middle'%3EAi%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* 上传区 */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .file-info{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;
+    background:var(--primary-soft);border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px}
+  .file-info b{word-break:break-all}
+  .file-info .rm{margin-left:auto;border:none;background:none;color:var(--muted);cursor:pointer;font-size:16px}
+
+  /* 提示条（全部行内，不用 alert/confirm） */
+  .notice{margin-top:12px;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.7;display:none}
+  .notice.show{display:block}
+  .notice.warn{background:#fffbeb;border:1px solid #fcd34d;color:#92400e}
+  .notice.err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+  .notice.info{background:var(--primary-soft);border:1px solid #bfdbfe;color:#1d4ed8}
+  .notice.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d}
+  .notice.bad{background:#fef2f2;border:1px solid #fecaca;color:#dc2626;font-weight:600}
+  .notice button{border:1px solid currentColor;background:none;border-radius:6px;padding:4px 12px;
+    font-size:12px;cursor:pointer;margin-top:6px;color:inherit}
+  .chk{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:13px;color:inherit}
+  .chk input{margin-top:3px;accent-color:var(--primary)}
+
+  /* 进度 */
+  .progress{margin-top:12px;display:none}
+  .progress.show{display:block}
+  .progress .bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+  .progress .bar i{display:block;height:100%;width:0;background:var(--primary);border-radius:99px;transition:width .2s}
+  .progress .txt{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* 结果对比（同 G-002 风格） */
+  .result{margin-top:14px;display:none;border-top:1px dashed var(--line);padding-top:14px}
+  .result.show{display:block}
+  .size-compare{display:flex;gap:14px;flex-wrap:wrap}
+  .size-box{flex:1;min-width:130px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;text-align:center}
+  .size-box .lb{font-size:11px;color:var(--muted)}
+  .size-box .num{font-size:18px;font-weight:700;margin-top:4px}
+  .delta{text-align:center;font-size:14px;font-weight:700;margin-top:10px}
+  .delta.down{color:#16a34a}
+  .delta.up{color:#dc2626}
+
+  /* 控件 */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row select{flex:1;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;
+    background:#fff;color:var(--ink);outline:none;transition:.15s}
+  .row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
+
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+  /* 底部 SEO 说明区 */
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.9}
+  .seo-note h2{font-size:15px;color:var(--ink);margin-bottom:6px;font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>PDF压缩工具</h1>
+  <span class="tagline">压缩PDF大小 · 扫描件专用 · 三档预设 + 自定义</span>
+  <div class="privacy"><span class="dot"></span>本地处理，文件不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传与结果 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽 PDF 到此处</div>
+      <div class="small">支持单个 PDF 文件（≤100MB），扫描件压缩效果最佳</div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+    </div>
+    <div class="file-info" id="fileInfo" style="display:none">
+      <span>📄</span><b id="fileName"></b><span id="fileMeta" style="color:var(--muted)"></span>
+      <button class="rm" id="removeBtn" title="移除文件">×</button>
+    </div>
+
+    <!-- 行内提示：文本层警示 / 加密 / 页数确认 / 结果红字 -->
+    <div class="notice warn" id="textWarn">
+      检测到该 PDF 含<b>文本层</b>：压缩会把每页转为位图图片，<b>压缩后无法再复制、检索文字</b>。
+      若需保留文字，建议改用其他方式。仍要继续请勾选下方确认框。
+      <label class="chk"><input type="checkbox" id="textAck"><span>我已了解压缩后文字将变为图片，仍要压缩</span></label>
+    </div>
+    <div class="notice err" id="errBox"></div>
+    <div class="notice info" id="bigDoc">
+      该 PDF 页数较多（<span id="bigDocN"></span> 页），逐页渲染压缩耗时较长，请耐心等待。
+      <button id="bigDocAckBtn">确认继续压缩</button>
+    </div>
+    <div class="notice bad" id="biggerWarn">⚠ 该 PDF 已高度优化，本次压缩后体积不降反升，已保留原文件未覆盖，可改用「强力」档位再试。</div>
+
+    <!-- 进度 -->
+    <div class="progress" id="progress">
+      <div class="bar"><i id="progressBar"></i></div>
+      <div class="txt" id="progressTxt">准备中…</div>
+    </div>
+
+    <!-- 结果对比 -->
+    <div class="result" id="result">
+      <h3 style="font-size:14px;margin-bottom:10px">压缩前后体积对比</h3>
+      <div class="size-compare">
+        <div class="size-box"><div class="lb">原始体积</div><div class="num" id="sizeBefore">-</div></div>
+        <div class="size-box"><div class="lb">压缩后体积</div><div class="num" id="sizeAfter">-</div></div>
+        <div class="size-box"><div class="lb">体积变化</div><div class="num" id="sizeDelta">-</div></div>
+      </div>
+      <div class="delta" id="deltaLine"></div>
+      <div class="btn-row">
+        <button class="btn" id="downloadBtn">⬇ 下载压缩后 PDF（_已压缩.pdf）</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：压缩参数 -->
+  <aside class="card">
+    <div class="group">
+      <h3>压缩档位</h3>
+      <div class="seg" id="presetSeg">
+        <button data-v="light">轻度 150DPI/80</button>
+        <button data-v="standard" class="on">标准 120DPI/70</button>
+        <button data-v="strong">强力 96DPI/60</button>
+        <button data-v="custom">自定义</button>
+      </div>
+      <div class="hint" style="margin-left:0;margin-top:8px">DPI 越低、画质越低 → 体积越小。扫描件建议先用「标准」档预览效果。</div>
+    </div>
+
+    <div id="customPanel" style="display:none">
+      <div class="group">
+        <h3>自定义参数</h3>
+        <div class="row"><label>目标 DPI</label>
+          <select id="dpiSel">
+            <option value="72">72 DPI（最小体积）</option>
+            <option value="96">96 DPI</option>
+            <option value="120">120 DPI（推荐）</option>
+            <option value="150">150 DPI（较清晰）</option>
+          </select>
+        </div>
+        <div class="row"><label>JPEG 画质</label><input type="range" id="quality" min="40" max="95" value="70"><span class="val" id="qualityV">70</span></div>
+        <div class="hint">文字型 PDF 请勿低于 120DPI/60，否则文字发虚。</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>开始压缩</h3>
+      <div class="btn-row" style="margin-top:0">
+        <button class="btn" id="compressBtn" disabled>🗜️ 压缩 PDF</button>
+        <button class="btn ghost" id="clearBtn">清空</button>
+      </div>
+      <div class="hint" style="margin-left:0;margin-top:10px">全程浏览器本地完成：逐页渲染重采样 → JPEG 重编码 → 重组 PDF，文件不上传。</div>
+    </div>
+  </aside>
+</main>
+
+<!-- SEO 说明区：正常排版可见，蜘蛛可收录 -->
+<section class="seo-note">
+  <h2>关于 PDF 压缩</h2>
+  <p>这是一款免费的在线 PDF 压缩工具，帮你快速压缩 PDF 大小：扫描件 PDF 经逐页重采样与 JPEG 重编码后体积可下降 50%~90%。支持轻度、标准、强力三档压缩预设与自定义 DPI/画质，压缩前后体积实时对比。所有处理均在浏览器本地完成，文件不上传服务器，适合合同、发票、证件扫描件等敏感文档的离线压缩。</p>
+</section>
+
+<script src="./pdf.min.js"></script>
+<script src="./pdf-lib.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const pdfjsLib = window.pdfjsLib;
+const PDFLib = window.PDFLib;
+
+/* ── vendor 初始化：file:// 下 worker 可能受限，失败降级主线程 ── */
+pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js';
+async function loadPdfDoc(data){
+  try{
+    return await pdfjsLib.getDocument({ data }).promise;
+  }catch(err){
+    if (err && err.name === 'PasswordException') throw err;
+    // 降级：清空 workerSrc 让 pdf.js 走主线程 fake worker 重试一次
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+    return await pdfjsLib.getDocument({ data }).promise;
+  }
+}
+
+/* ── 状态 ── */
+const state = {
+  file: null,          // 原始 File
+  pdfDoc: null,        // pdf.js 文档对象
+  pageCount: 0,
+  hasText: false,      // 是否检测到文本层
+  bigAck: false,       // >50 页已确认
+  outBlob: null,       // 压缩结果 Blob
+  preset: 'standard',  // light / standard / strong / custom
+};
+const PRESETS = { light:{dpi:150,q:0.80}, standard:{dpi:120,q:0.70}, strong:{dpi:96,q:0.60} };
+const BIG_DOC_PAGES = 50;
+
+/* ── 工具函数 ── */
+function fmtSize(n){
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  return (n/1024/1024).toFixed(2) + ' MB';
+}
+function showErr(msg){ const b=$('errBox'); b.textContent = msg; b.classList.add('show'); }
+function hideErr(){ $('errBox').classList.remove('show'); }
+
+function addSuffix(name, suffix){
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  return base + suffix;
+}
+
+/* ── 上传区（复用 #drop 模式） ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); };
+fileInput.onchange = () => { if (fileInput.files[0]) setFile(fileInput.files[0]); fileInput.value = ''; };
+
+async function setFile(f){
+  resetResult(); hideErr(); $('textWarn').classList.remove('show'); $('bigDoc').classList.remove('show');
+  state.bigAck = false; state.outBlob = null;
+  if (!f) return;
+  if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))){ showErr('请上传 PDF 文件（.pdf）'); return; }
+  if (f.size > 100*1024*1024){ showErr('文件超过 100MB 上限，请先拆分后再压缩'); return; }
+
+  state.file = f;
+  $('fileName').textContent = f.name;
+  $('fileMeta').textContent = '';
+  $('fileInfo').style.display = 'flex';
+  $('compressBtn').disabled = true;
+  $('progress').classList.add('show');
+  $('progressTxt').textContent = '正在读取 PDF…';
+  $('progressBar').style.width = '30%';
+
+  try{
+    const data = new Uint8Array(await f.arrayBuffer());
+    const doc = await loadPdfDoc(data);
+    state.pdfDoc = doc;
+    state.pageCount = doc.numPages;
+    $('fileMeta').textContent = fmtSize(f.size) + ' · ' + doc.numPages + ' 页';
+    $('progressBar').style.width = '60%';
+    $('progressTxt').textContent = '正在检测文本层…';
+
+    // P14-03：检测文本层（抽查前 5 页，getTextContent 非空即视为文字型）
+    state.hasText = false;
+    const probe = Math.min(doc.numPages, 5);
+    for (let i = 1; i <= probe; i++){
+      const page = await doc.getPage(i);
+      const tc = await page.getTextContent();
+      if (tc.items.some(it => it.str && it.str.trim())){ state.hasText = true; break; }
+      page.cleanup();
+    }
+    if (state.hasText) $('textWarn').classList.add('show');
+    if (doc.numPages > BIG_DOC_PAGES){ $('bigDocN').textContent = doc.numPages; $('bigDoc').classList.add('show'); }
+    $('progress').classList.remove('show');
+    updateButtons();
+  }catch(err){
+    $('progress').classList.remove('show');
+    if (err && err.name === 'PasswordException') showErr('该 PDF 已加密，请先解密后再压缩');
+    else showErr('PDF 解析失败：' + (err && err.message || err));
+    state.file = null; $('fileInfo').style.display = 'none';
+  }
+}
+
+function updateButtons(){
+  const needAck = state.hasText && !$('textAck').checked;
+  const needBig = state.pdfDoc && state.pdfDoc.numPages > BIG_DOC_PAGES && !state.bigAck;
+  $('compressBtn').disabled = !state.file || needAck || needBig;
+}
+$('textAck').onchange = updateButtons;
+$('bigDocAckBtn').onclick = () => { state.bigAck = true; $('bigDoc').classList.remove('show'); updateButtons(); };
+$('removeBtn').onclick = () => clearAll();
+$('clearBtn').onclick = () => clearAll();
+
+function clearAll(){
+  if (state.pdfDoc){ try{ state.pdfDoc.destroy(); }catch(e){} }
+  resetResult(); hideErr();
+  state.file = null; state.pdfDoc = null; state.outBlob = null; state.bigAck = false;
+  $('fileInfo').style.display = 'none';
+  $('textWarn').classList.remove('show'); $('bigDoc').classList.remove('show');
+  $('compressBtn').disabled = true; $('textAck').checked = false;
+}
+
+/* ── 档位切换 ── */
+$('presetSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('presetSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); state.preset = b.dataset.v;
+  $('customPanel').style.display = state.preset === 'custom' ? '' : 'none';
+});
+$('quality').oninput = () => { $('qualityV').textContent = $('quality').value; };
+
+/* ── 核心压缩管线：逐页渲染 → 重采样 → JPEG → pdf-lib 重组 ── */
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+
+$('compressBtn').onclick = async () => {
+  if (!state.file || !state.pdfDoc) return;
+  resetResult(); hideErr(); $('biggerWarn').classList.remove('show');
+  $('compressBtn').disabled = true;
+  $('progress').classList.add('show');
+
+  const p = state.preset === 'custom'
+    ? { dpi: +$('dpiSel').value, q: (+$('quality').value) / 100 }
+    : PRESETS[state.preset];
+  const scale = p.dpi / 72;   // PDF 页面单位为 72pt/英寸，缩放比 = 目标DPI/72
+  const N = state.pageCount;
+
+  try{
+    const out = await PDFLib.PDFDocument.create();
+    for (let i = 1; i <= N; i++){
+      $('progressTxt').textContent = '正在压缩 第 ' + i + ' / ' + N + ' 页…';
+      $('progressBar').style.width = (i / N * 90).toFixed(1) + '%';
+      // 让出主线程刷新进度条
+      await new Promise(r => setTimeout(r, 0));
+
+      const page = await state.pdfDoc.getPage(i);
+      const vp1 = page.getViewport({ scale: 1 });          // 原始页面尺寸（pt）
+      const vp = page.getViewport({ scale });
+      canvas.width = Math.max(1, Math.floor(vp.width));
+      canvas.height = Math.max(1, Math.floor(vp.height));
+      ctx.fillStyle = '#ffffff';                            // 白底，防止透明区域转 JPEG 变黑
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', p.q));
+      page.cleanup();
+      canvas.width = 0; canvas.height = 0;                  // 及时释放位图内存
+      if (!blob) throw new Error('第 ' + i + ' 页 JPEG 编码失败');
+
+      const jpg = new Uint8Array(await blob.arrayBuffer());
+      const img = await out.embedJpg(jpg);
+      const np = out.addPage([vp1.width, vp1.height]);
+      np.drawImage(img, { x: 0, y: 0, width: vp1.width, height: vp1.height });
+    }
+
+    $('progressTxt').textContent = '正在重组 PDF…';
+    $('progressBar').style.width = '96%';
+    const bytes = await out.save();
+    const outBlob = new Blob([bytes], { type: 'application/pdf' });
+    state.outBlob = outBlob;
+
+    /* P14-02/P14-04：前后体积对比；体积不降反升 → 红字提示 */
+    $('sizeBefore').textContent = fmtSize(state.file.size);
+    $('sizeAfter').textContent = fmtSize(outBlob.size);
+    const diff = outBlob.size - state.file.size;
+    const pct = (diff / state.file.size * 100);
+    const pctTxt = (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
+    $('sizeDelta').textContent = (diff >= 0 ? '+' : '-') + fmtSize(Math.abs(diff));
+    $('sizeDelta').style.color = diff < 0 ? '#16a34a' : '#dc2626';
+    const line = $('deltaLine');
+    if (diff < 0){ line.textContent = '✓ 体积减少 ' + pctTxt.replace('-','-'); line.className = 'delta down'; }
+    else { line.textContent = '⚠ 压缩后体积 ' + pctTxt + '，该 PDF 已高度优化，建议改用「强力」档位'; line.className = 'delta up'; $('biggerWarn').classList.add('show'); }
+
+    $('progressBar').style.width = '100%';
+    $('progressTxt').textContent = '压缩完成';
+    $('result').classList.add('show');
+  }catch(err){
+    showErr('压缩失败：' + (err && err.message || err));
+    $('progress').classList.remove('show');
+  }finally{
+    updateButtons();
+  }
+};
+
+/* ── 下载 ── */
+$('downloadBtn').onclick = () => {
+  if (!state.outBlob) return;
+  const url = URL.createObjectURL(state.outBlob);
+  const a = document.createElement('a');
+  a.href = url; a.download = addSuffix(state.file.name, '_已压缩.pdf');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+function resetResult(){
+  $('result').classList.remove('show');
+  $('progress').classList.remove('show');
+  $('progressBar').style.width = '0';
+}
+</script>
+
+<!-- 结构化数据 ×2 -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"PDF压缩工具","url":"https://aidagongren.com/pdf-compress/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线PDF压缩工具，一键压缩PDF大小，专为扫描件PDF优化。浏览器本地处理不上传服务器，支持轻度/标准/强力三档压缩与自定义DPI画质，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["压缩 PDF 大小","扫描件压缩","轻度/标准/强力三档预设与自定义","压缩前后体积对比","浏览器本地处理，文件不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文件上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，文件不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"PDF压缩后清晰度会下降吗？文字还能复制吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"压缩原理是逐页重采样并重新编码为 JPEG，扫描件建议用「标准」档（120DPI/70）体积与清晰度较均衡。注意：若 PDF 本身含文本层，压缩后每页会转为位图图片，文字将无法再复制和检索，工具检测到文本层时会提前警示并要求确认。"}},
+ {"@type":"Question","name":"这个 PDF 压缩工具免费吗？要注册吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+</body>
+</html>

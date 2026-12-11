@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<!--
+  PDF提取文字/内嵌图片（G-015）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    纯前端 PDF 内容提取：getTextContent 按页取文字（预览/复制/下载 txt）
+           + 遍历页面对象内嵌图片资源按原分辨率导出 PNG（zip 打包）
+  架构:    单文件页 + 自托管 vendor（pdf.js 3.11.174 / JSZip 3.10.1）；
+           规格见 docs/11-batch2-plan.md §G-015，SEO 见 docs/10-seo.md
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages（sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF提取文字图片 - PDF转文本 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线PDF提取工具，一键提取PDF文字和内嵌图片。PDF转文本支持按页分隔、复制与下载txt，图片按原始分辨率导出PNG并打包zip。浏览器本地处理不上传服务器，隐私安全，打开即用无需注册。">
+<meta name="keywords" content="PDF提取文字,PDF提取图片,PDF转文本,pdf text extract,extract images from pdf,PDF文字复制">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/pdf-extract/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PDF提取文字图片 - PDF转文本 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线PDF提取工具，一键提取PDF文字和内嵌图片。PDF转文本支持按页分隔、复制与下载txt，图片按原始分辨率导出PNG并打包zip。浏览器本地处理不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/pdf-extract/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='21' font-size='13' font-family='sans-serif' font-weight='bold' fill='%23fff' text-anchor='middle'%3EAi%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 340px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* 上传区 */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .file-info{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;
+    background:var(--primary-soft);border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px}
+  .file-info b{word-break:break-all}
+  .file-info .rm{margin-left:auto;border:none;background:none;color:var(--muted);cursor:pointer;font-size:16px}
+
+  /* 模式切换 */
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 18px;font-size:14px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  /* 提示条（全部行内，不用 alert/confirm） */
+  .notice{margin-top:12px;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.7;display:none}
+  .notice.show{display:block}
+  .notice.warn{background:#fffbeb;border:1px solid #fcd34d;color:#92400e}
+  .notice.err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+  .notice.info{background:var(--primary-soft);border:1px solid #bfdbfe;color:#1d4ed8}
+  .notice.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d}
+
+  /* 进度 */
+  .progress{margin-top:12px;display:none}
+  .progress.show{display:block}
+  .progress .bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+  .progress .bar i{display:block;height:100%;width:0;background:var(--primary);border-radius:99px;transition:width .2s}
+  .progress .txt{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* 文本预览 */
+  .txt-meta{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--muted);margin-top:14px;flex-wrap:wrap}
+  .txt-meta b{color:var(--ink)}
+  #txtPreview{margin-top:10px;width:100%;height:420px;border:1px solid var(--line);border-radius:8px;
+    background:#f8fafc;padding:12px;font-size:13px;line-height:1.8;overflow:auto;white-space:pre-wrap;
+    word-break:break-all;color:var(--ink);resize:vertical}
+
+  /* 图片提取结果 */
+  .img-stat{font-size:13px;margin-top:14px}
+  .img-grid{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+  .img-item{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#f8fafc}
+  .img-item img{width:100%;height:90px;object-fit:contain;display:block;background:
+    conic-gradient(#e2e8f0 0 25%,#f8fafc 0 50%,#e2e8f0 0 75%,#f8fafc 0) 0 0/16px 16px}
+  .img-item .cap{font-size:11px;color:var(--muted);padding:5px 7px;text-align:center;word-break:break-all}
+
+  /* 控件 */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .hint{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.7}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 10px;font-size:12px;color:var(--muted)}
+  /* 底部 SEO 说明区 */
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.9}
+  .seo-note h2{font-size:15px;color:var(--ink);margin-bottom:6px;font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>PDF提取文字图片</h1>
+  <span class="tagline">PDF提取文字 / PDF提取图片 · 全部本地处理</span>
+  <div class="privacy"><span class="dot"></span>本地处理，文件不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传与结果 -->
+  <section class="card">
+    <div class="seg" style="margin-bottom:16px">
+      <button id="modeText" class="on">📝 提取文字</button>
+      <button id="modeImage">🖼️ 提取图片</button>
+    </div>
+
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽 PDF 到此处</div>
+      <div class="small" id="dropSmall">支持单个 PDF 文件（≤100MB），提取 PDF 内文字生成纯文本</div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+    </div>
+    <div class="file-info" id="fileInfo" style="display:none">
+      <span>📄</span><b id="fileName"></b><span id="fileMeta" style="color:var(--muted)"></span>
+      <button class="rm" id="removeBtn" title="移除文件">×</button>
+    </div>
+
+    <div class="notice err" id="errBox"></div>
+    <!-- P15-03：扫描件无文本层提示 -->
+    <div class="notice warn" id="scanWarn">
+      该 PDF <b>没有文本层</b>（多为扫描件），无法提取文字。建议使用
+      <a href="../pdf-to-image/" style="color:var(--primary)">「PDF 转图片」</a>
+      工具先把每页导出为图片，再配合 OCR 软件识别文字；或切换到「提取图片」模式导出内嵌图片。
+    </div>
+    <div class="notice info" id="noImgWarn">该 PDF 中未发现内嵌图片资源。</div>
+
+    <div class="progress" id="progress">
+      <div class="bar"><i id="progressBar"></i></div>
+      <div class="txt" id="progressTxt">准备中…</div>
+    </div>
+
+    <!-- 文本提取结果（P15-01 / P15-04） -->
+    <div id="textResult" style="display:none">
+      <textarea id="txtPreview" readonly spellcheck="false"></textarea>
+      <div class="txt-meta">
+        <span>字符数 <b id="charCount">0</b></span>
+        <span>提取页数 <b id="pageCount">0</b></span>
+        <span id="copyTip"></span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="copyBtn">📋 一键复制全文</button>
+        <button class="btn" id="txtDownloadBtn">⬇ 下载 _文本.txt</button>
+      </div>
+    </div>
+
+    <!-- 图片提取结果（P15-02） -->
+    <div id="imgResult" style="display:none">
+      <div class="img-stat" id="imgStat"></div>
+      <div class="img-grid" id="imgGrid"></div>
+      <div class="btn-row">
+        <button class="btn" id="zipDownloadBtn">⬇ 全部打包下载 _图片.zip</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：说明与操作 -->
+  <aside class="card">
+    <div class="group">
+      <h3>开始提取</h3>
+      <div class="btn-row" style="margin-top:0">
+        <button class="btn" id="extractBtn" disabled>🧲 提取文字</button>
+        <button class="btn ghost" id="clearBtn">清空</button>
+      </div>
+      <div class="hint">文字提取：pdf.js 逐页解析文本流，按页拼接并加分隔标记；图片提取：遍历每页内嵌图片资源，按原始分辨率导出 PNG，zip 内命名「第{n}页_图{k}.png」。全程浏览器本地完成，文件不上传。</div>
+    </div>
+    <div class="group">
+      <h3>小贴士</h3>
+      <div class="hint" style="margin-top:0">
+        · 文字型 PDF 用「提取文字」；扫描件请先转图片再 OCR。<br>
+        · 「提取图片」导出的是 PDF 内嵌的原始图片资源（如插图、照片），不是整页截图——整页导图请用「PDF 转图片」工具。<br>
+        · 同一图片在一页内重复使用时只导出一份。
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>© AI 打工人工具箱 · 所有处理均在浏览器本地完成。</footer>
+
+<!-- SEO 说明区：正常排版可见，蜘蛛可收录 -->
+<section class="seo-note">
+  <h2>关于 PDF 提取文字与图片</h2>
+  <p>这是一款免费的在线 PDF 提取工具，支持 PDF 提取文字（PDF 转文本）与 PDF 提取图片两大功能：文字按页拼接、带页码分隔标记，支持预览、一键复制和下载 txt；内嵌图片按原始分辨率导出 PNG 并打包 zip 下载。所有处理均在浏览器本地完成，文件不上传服务器，适合论文、报告、资料整理等场景的离线内容提取。</p>
+</section>
+
+<script src="./pdf.min.js"></script>
+<script src="./jszip.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const pdfjsLib = window.pdfjsLib;
+
+/* ── vendor 初始化：file:// 下 worker 可能受限，失败降级主线程 ── */
+pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js';
+async function loadPdfDoc(data){
+  try{
+    return await pdfjsLib.getDocument({ data }).promise;
+  }catch(err){
+    if (err && err.name === 'PasswordException') throw err;
+    // 降级：清空 workerSrc 让 pdf.js 走主线程 fake worker 重试一次
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+    return await pdfjsLib.getDocument({ data }).promise;
+  }
+}
+
+/* ── 状态 ── */
+const state = {
+  file: null,
+  pdfDoc: null,
+  mode: 'text',        // text / image
+  textPages: [],       // 每页文本
+  images: [],          // {blob, url, page, idx, w, h}
+};
+
+/* ── 工具函数 ── */
+function fmtSize(n){
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  return (n/1024/1024).toFixed(2) + ' MB';
+}
+function showErr(msg){ const b=$('errBox'); b.textContent = msg; b.classList.add('show'); }
+function hideErr(){ $('errBox').classList.remove('show'); }
+function addSuffix(name, suffix){
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  return base + suffix;
+}
+
+/* ── 模式切换 ── */
+$('modeText').onclick = () => setMode('text');
+$('modeImage').onclick = () => setMode('image');
+function setMode(m){
+  state.mode = m;
+  $('modeText').classList.toggle('on', m === 'text');
+  $('modeImage').classList.toggle('on', m === 'image');
+  $('dropSmall').textContent = m === 'text'
+    ? '支持单个 PDF 文件（≤100MB），提取 PDF 内文字生成纯文本'
+    : '支持单个 PDF 文件（≤100MB），导出 PDF 内嵌图片';
+  $('extractBtn').textContent = m === 'text' ? '🧲 提取文字' : '🧲 提取图片';
+  $('textResult').style.display = m === 'text' ? '' : 'none';
+  $('imgResult').style.display = m === 'image' ? '' : 'none';
+  $('scanWarn').classList.remove('show');
+  $('noImgWarn').classList.remove('show');
+}
+
+/* ── 上传区（复用 #drop 模式） ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); };
+fileInput.onchange = () => { if (fileInput.files[0]) setFile(fileInput.files[0]); fileInput.value = ''; };
+
+async function setFile(f){
+  clearAll(false); hideErr();
+  if (!f) return;
+  if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))){ showErr('请上传 PDF 文件（.pdf）'); return; }
+  if (f.size > 100*1024*1024){ showErr('文件超过 100MB 上限'); return; }
+  state.file = f;
+  $('fileName').textContent = f.name;
+  $('fileMeta').textContent = '';
+  $('fileInfo').style.display = 'flex';
+  $('extractBtn').disabled = true;
+  $('progress').classList.add('show');
+  $('progressTxt').textContent = '正在读取 PDF…';
+  $('progressBar').style.width = '40%';
+  try{
+    const data = new Uint8Array(await f.arrayBuffer());
+    state.pdfDoc = await loadPdfDoc(data);
+    $('fileMeta').textContent = fmtSize(f.size) + ' · ' + state.pdfDoc.numPages + ' 页';
+    $('progress').classList.remove('show');
+    $('extractBtn').disabled = false;
+  }catch(err){
+    $('progress').classList.remove('show');
+    if (err && err.name === 'PasswordException') showErr('该 PDF 已加密，请先解密后再提取');
+    else showErr('PDF 解析失败：' + (err && err.message || err));
+    state.file = null; $('fileInfo').style.display = 'none';
+  }
+}
+
+function clearAll(clearFile = true){
+  releaseImages();
+  state.textPages = []; state.images = [];
+  $('txtPreview').value = '';
+  $('imgGrid').innerHTML = ''; $('imgStat').textContent = '';
+  $('textResult').style.display = 'none'; $('imgResult').style.display = 'none';
+  $('scanWarn').classList.remove('show'); $('noImgWarn').classList.remove('show');
+  $('progress').classList.remove('show'); hideErr();
+  $('charCount').textContent = '0'; $('pageCount').textContent = '0'; $('copyTip').textContent = '';
+  if (clearFile){
+    if (state.pdfDoc){ try{ state.pdfDoc.destroy(); }catch(e){} }
+    state.file = null; state.pdfDoc = null;
+    $('fileInfo').style.display = 'none'; $('extractBtn').disabled = true;
+  }
+}
+$('removeBtn').onclick = () => clearAll();
+$('clearBtn').onclick = () => clearAll();
+
+function releaseImages(){
+  state.images.forEach(it => URL.revokeObjectURL(it.url));
+}
+
+/* ── P15-01/P15-04：提取文字（getTextContent 按页拼接 + 字符统计） ── */
+$('extractBtn').onclick = async () => {
+  if (!state.file || !state.pdfDoc) return;
+  hideErr(); $('scanWarn').classList.remove('show'); $('noImgWarn').classList.remove('show');
+  $('extractBtn').disabled = true;
+  $('progress').classList.add('show');
+  try{
+    if (state.mode === 'text') await extractText();
+    else await extractImages();
+  }catch(err){
+    showErr('提取失败：' + (err && err.message || err));
+  }finally{
+    $('progress').classList.remove('show');
+    $('extractBtn').disabled = false;
+  }
+};
+
+async function extractText(){
+  const N = state.pdfDoc.numPages;
+  const pages = [];
+  for (let i = 1; i <= N; i++){
+    $('progressTxt').textContent = '正在提取文字 第 ' + i + ' / ' + N + ' 页…';
+    $('progressBar').style.width = (i / N * 100).toFixed(1) + '%';
+    const page = await state.pdfDoc.getPage(i);
+    const tc = await page.getTextContent();
+    // 同一段落内 items 顺序拼接，item 间不额外加空格（中文场景）
+    const txt = tc.items.map(it => it.str).join('');
+    pages.push(txt);
+    page.cleanup();
+    await new Promise(r => setTimeout(r, 0));
+  }
+  state.textPages = pages;
+  const total = pages.join('');
+  const hasText = total.replace(/\s/g, '').length >= 10;
+  if (!hasText){ $('scanWarn').classList.add('show'); return; }
+
+  /* 按页拼接，带页码分隔标记 */
+  const out = pages
+    .map((t, i) => '════════ 第 ' + (i + 1) + ' 页 / 共 ' + N + ' 页 ════════\n' + (t || '（本页无文字）'))
+    .join('\n\n');
+  $('txtPreview').value = out;
+  $('charCount').textContent = total.replace(/\s/g, '').length.toLocaleString() + '（含空格 ' + total.length.toLocaleString() + '）';
+  $('pageCount').textContent = N;
+  $('textResult').style.display = '';
+}
+
+/* ── P15-02：提取内嵌图片（遍历页面对象图片资源，原分辨率导出 PNG） ── */
+async function extractImages(){
+  releaseImages();
+  state.images = [];
+  $('imgGrid').innerHTML = '';
+  const N = state.pdfDoc.numPages;
+  const drawCanvas = document.createElement('canvas');
+  const dctx = drawCanvas.getContext('2d');
+  let total = 0;
+
+  for (let i = 1; i <= N; i++){
+    $('progressTxt').textContent = '正在扫描图片资源 第 ' + i + ' / ' + N + ' 页…';
+    $('progressBar').style.width = (i / N * 100).toFixed(1) + '%';
+    const page = await state.pdfDoc.getPage(i);
+    const ops = await page.getOperatorList();  // 同时触发图片资源解码载入 page.objs
+    const seen = new Set();        // 同页同名图片去重
+    let k = 0;
+
+    for (let j = 0; j < ops.fnArray.length; j++){
+      const fn = ops.fnArray[j];
+      // 仅处理彩色图/灰度图对象，跳过 paintImageMaskXObject（1bit 蒙版多为形状遮罩）
+      if (fn !== pdfjsLib.OPS.paintImageXObject && fn !== pdfjsLib.OPS.paintJpegXObject) continue;
+      const name = ops.argsArray[j][0];
+      if (name == null || seen.has(name)) continue;
+      seen.add(name);
+
+      const obj = await new Promise(res => {
+        try{ page.objs.get(name, res); }catch(e){ res(null); }
+      });
+      if (!obj || !(obj.width > 0 && obj.height > 0)) continue;
+
+      const w = obj.width, h = obj.height;
+      drawCanvas.width = w; drawCanvas.height = h;
+      try{
+        if (obj.bitmap){                       // 新版 pdf.js：ImageBitmap
+          dctx.drawImage(obj.bitmap, 0, 0, w, h);
+        }else if (obj.data){                   // 旧版：原始像素按 kind 重建
+          let imageData;
+          if (obj.kind === pdfjsLib.ImageKind.RGBA_32BPP){
+            imageData = new ImageData(new Uint8ClampedArray(obj.data), w, h);
+          }else if (obj.kind === pdfjsLib.ImageKind.RGB_24BPP){
+            const rgba = new Uint8ClampedArray(w * h * 4);
+            for (let p = 0, s = 0, d = 0; p < w * h; p++, s += 3, d += 4){
+              rgba[d] = obj.data[s]; rgba[d+1] = obj.data[s+1]; rgba[d+2] = obj.data[s+2]; rgba[d+3] = 255;
+            }
+            imageData = new ImageData(rgba, w, h);
+          }else if (obj.kind === pdfjsLib.ImageKind.GRAYSCALE_1BPP){
+            const rgba = new Uint8ClampedArray(w * h * 4);
+            for (let p = 0; p < w * h; p++){
+              const v = (obj.data[p >> 3] >> (7 - (p & 7))) & 1 ? 255 : 0;
+              const d = p * 4; rgba[d] = rgba[d+1] = rgba[d+2] = v; rgba[d+3] = 255;
+            }
+            imageData = new ImageData(rgba, w, h);
+          }else continue;
+          dctx.putImageData(imageData, 0, 0);
+        }else continue;
+      }catch(e){ continue; }
+
+      const blob = await new Promise(res => drawCanvas.toBlob(res, 'image/png'));
+      drawCanvas.width = 0; drawCanvas.height = 0;
+      if (!blob) continue;
+      k++; total++;
+      const it = { blob, page: i, idx: k, w, h, url: URL.createObjectURL(blob) };
+      state.images.push(it);
+      const div = document.createElement('div');
+      div.className = 'img-item';
+      div.innerHTML = '<img src="' + it.url + '" alt=""><div class="cap">第' + i + '页_图' + k + '<br>' + w + '×' + h + '</div>';
+      $('imgGrid').appendChild(div);
+    }
+    page.cleanup();
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  if (total === 0){ $('noImgWarn').classList.add('show'); return; }
+  const zipSize = state.images.reduce((s, it) => s + it.blob.size, 0);
+  $('imgStat').innerHTML = '共提取 <b>' + total + '</b> 张内嵌图片（PNG 原始分辨率，合计约 ' + fmtSize(zipSize) + '），zip 内命名「第{n}页_图{k}.png」';
+  $('imgResult').style.display = '';
+}
+
+/* ── 文本：复制 / 下载 ── */
+$('copyBtn').onclick = async () => {
+  const txt = $('txtPreview').value;
+  try{
+    await navigator.clipboard.writeText(txt);
+    $('copyTip').textContent = '✓ 已复制到剪贴板';
+  }catch(e){
+    // clipboard API 受限降级：execCommand
+    $('txtPreview').removeAttribute('readonly');
+    $('txtPreview').select();
+    document.execCommand('copy');
+    $('txtPreview').setAttribute('readonly', '');
+    $('copyTip').textContent = '✓ 已复制到剪贴板';
+  }
+  setTimeout(() => { $('copyTip').textContent = ''; }, 2000);
+};
+$('txtDownloadBtn').onclick = () => {
+  const txt = $('txtPreview').value;
+  if (!txt) return;
+  const blob = new Blob(['\ufeff' + txt], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = addSuffix(state.file.name, '_文本.txt');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/* ── 图片：zip 打包下载（JSZip） ── */
+$('zipDownloadBtn').onclick = async () => {
+  if (!state.images.length) return;
+  $('zipDownloadBtn').disabled = true;
+  try{
+    const zip = new JSZip();
+    for (const it of state.images){
+      zip.file('第' + it.page + '页_图' + it.idx + '.png', it.blob);
+    }
+    const blob = await zip.generateAsync({ type: 'blob' }, meta => {
+      $('progressTxt').textContent = '正在打包 zip…' + meta.percent.toFixed(0) + '%';
+      $('progressBar').style.width = meta.percent.toFixed(1) + '%';
+      $('progress').classList.add('show');
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = addSuffix(state.file.name, '_图片.zip');
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('progress').classList.remove('show');
+  }finally{
+    $('zipDownloadBtn').disabled = false;
+  }
+};
+</script>
+
+<!-- 结构化数据 ×2 -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"PDF提取文字图片工具","url":"https://aidagongren.com/pdf-extract/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线PDF提取工具，一键提取PDF文字和内嵌图片。PDF转文本支持按页分隔、复制与下载txt，图片按原始分辨率导出PNG并打包zip。浏览器本地处理不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["PDF 提取文字（PDF 转文本）","PDF 提取内嵌图片","按页分隔与字符统计","图片按原始分辨率导出 PNG 并打包 zip","浏览器本地处理，文件不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文件上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，文件不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"扫描件 PDF 能提取文字吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"扫描件 PDF 本质是图片、没有文本层，无法直接提取文字。工具检测到无文本层时会提示先用「PDF 转图片」工具导出页面图片，再用 OCR 软件识别；内嵌图片提取功能不受影响。"}},
+ {"@type":"Question","name":"这个 PDF 提取工具免费吗？要注册吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+</body>
+</html>

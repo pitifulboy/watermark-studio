@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<!--
+  发票/证件批量排版打印 Photo Print Layout
+  ─────────────────────────────────────────────────────────
+  工单:    G-032 · 版本 v1.0.0 (2026-12-11)
+  职责:    批量图片 A4 网格排版（每页 2/4/6/9 张），支持旋转/删除/拖序、
+           间距边距裁切线可调；浏览器打印 + pdf-lib 导出多页 PDF。
+           打印与 PDF 共用同一排版计算函数（单一天源）。
+  依赖:    pdf-lib.min.js（自托管，复制自 src/pdf-merge/）
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages（scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>发票打印排版工具 - 图片A4排版批量打印 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线发票打印排版工具，多张发票证件图片自动 A4 排版，每页 2/4/6/9 张网格布局，间距边距裁切虚线可调，支持单图旋转与顺序调整，浏览器打印或导出多页 PDF。全部本地处理，图片不上传服务器，打开即用无需注册。">
+<meta name="keywords" content="发票打印排版,图片排版打印,A4排版,发票打印,图片拼版打印,photo print layout,invoice print">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/photo-print/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="发票打印排版工具 - 图片A4排版批量打印 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线发票打印排版工具，多张发票证件图片自动 A4 排版，每页 2/4/6/9 张网格布局，间距边距裁切虚线可调，支持单图旋转与顺序调整，浏览器打印或导出多页 PDF。全部本地处理，图片不上传服务器，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/photo-print/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .thumb{position:relative;width:72px;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+    background:#f1f5f9;cursor:grab;transition:.12s}
+  .thumb img{width:100%;height:60px;object-fit:cover;display:block;pointer-events:none}
+  .thumb .meta{font-size:10px;color:var(--muted);text-align:center;padding:2px 0 3px;
+    font-family:var(--mono);white-space:nowrap;overflow:hidden}
+  .thumb .rm{position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(15,23,42,.65);
+    color:#fff;font-size:11px;border:none;cursor:pointer;line-height:18px;text-align:center;border-radius:0 0 0 6px}
+  .thumb .rt{position:absolute;top:0;left:0;width:18px;height:18px;background:rgba(37,99,235,.85);
+    color:#fff;font-size:11px;border:none;cursor:pointer;line-height:18px;text-align:center}
+  .thumb.drag-over{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+  .tag{display:inline-block;font-size:10px;border-radius:4px;padding:0 4px;margin-left:2px}
+  .tag.v{background:#eff6ff;color:var(--primary)} .tag.h{background:#f0fdf4;color:#16a34a} .tag.s{background:#fefce8;color:#a16207}
+
+  .tip{font-size:12px;border-radius:6px;padding:7px 10px;margin-top:10px;display:none;line-height:1.6}
+  .tip.warn{display:block;background:#fefce8;border:1px solid #fde68a;color:#a16207}
+  .tip.err{display:block;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+  .tip.ok{display:block;background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d}
+
+  .pages-bar{display:flex;align-items:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap}
+  .pages-bar .count{font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .sheet{background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 10px rgba(15,23,42,.12);
+    margin:0 auto 18px;position:relative;overflow:hidden}
+  .slot{position:absolute;border:1px dashed #dbe2ea}
+  .slot.guide{border:1px dashed #94a3b8}
+  .slot .ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:#cbd5e1;font-family:var(--mono)}
+  .slot .plc{position:absolute;left:50%;top:50%;transform-origin:center center}
+  .slot .plc img{display:block;width:100%;height:100%;object-fit:contain}
+
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:56px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0;font-family:var(--mono)}
+  .row select{flex:1;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none}
+  .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer}
+  .chk input{accent-color:var(--primary);width:15px;height:15px}
+
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  .empty-hint{font-size:14px;color:var(--muted);padding:40px;text-align:center}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">▦</div>
+  <h1>发票排版打印</h1>
+  <span class="tagline">图片 A4 排版 · 批量网格拼版 · 打印 / PDF</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传 + 排版预览 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽发票/证件图片到此处</div>
+      <div class="small">支持 PNG / JPG / WebP，可一次选择多张批量 A4 排版打印</div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="tip" id="tip"></div>
+
+    <div class="pages-bar">
+      <span class="count" id="pageCount">—</span>
+      <span style="flex:1"></span>
+      <span style="font-size:12px;color:var(--muted)">A4 竖版 · 210×297mm</span>
+    </div>
+    <div id="pages">
+      <div class="empty-hint">上传图片后自动按尺寸分类并生成 A4 网格排版预览</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="printBtn" disabled>🖨 浏览器打印</button>
+      <button class="btn" id="pdfBtn" disabled>⬇ 导出多页 PDF</button>
+      <button class="btn ghost" id="clearBtn">清空列表</button>
+    </div>
+  </section>
+
+  <!-- 右：排版设置 -->
+  <aside class="card">
+    <div class="group">
+      <h3>每页张数</h3>
+      <div class="seg" id="perPage">
+        <button data-v="2">2 张</button>
+        <button data-v="4" class="on">4 张</button>
+        <button data-v="6">6 张</button>
+        <button data-v="9">9 张</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>排版参数</h3>
+      <div class="row"><label>页边距</label><input type="range" id="margin" min="0" max="40" value="10"><span class="val" id="marginV">10 mm</span></div>
+      <div class="row"><label>图片间距</label><input type="range" id="gap" min="0" max="30" value="5"><span class="val" id="gapV">5 mm</span></div>
+      <label class="chk"><input type="checkbox" id="guides"> 显示裁切辅助线（虚线，便于裁剪）</label>
+    </div>
+
+    <div class="group">
+      <h3>自动分类排序</h3>
+      <div class="row"><label>排序方式</label>
+        <select id="sortMode">
+          <option value="keep">保持上传顺序</option>
+          <option value="portrait">竖版优先（宽高比 &lt; 1 在前）</option>
+          <option value="landscape">横版优先（宽高比 &gt; 1 在前）</option>
+          <option value="area">按面积从大到小</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:2px">
+        <button class="btn ghost" id="applySortBtn" style="flex:1;justify-content:center">应用排序</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);line-height:1.6">缩略图下方标注 竖/横/方 与像素尺寸；可拖动缩略图微调顺序。</div>
+    </div>
+
+    <div class="group">
+      <h3>图片操作</h3>
+      <div style="font-size:12px;color:var(--muted);line-height:1.8">
+        缩略图左上角 <b>⟳</b> 旋转 90°，右上角 <b>×</b> 删除；拖动缩略图调整打印顺序。排版预览实时同步。
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>© 发票排版打印 · 所有处理均在浏览器本地完成，适合报销发票、证件、截图等敏感图片批量排版。</footer>
+
+<script src="pdf-lib.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const MM_PER_INCH = 25.4;
+const PT_PER_MM = 72 / MM_PER_INCH;         // pdf-lib 单位 pt
+const A4 = { w: 210, h: 297 };              // mm，打印 / 预览 / PDF 共用
+
+const state = {
+  items: [],        // {id,name,img,w,h,rot,type}
+  perPage: 4,
+  margin: 10,       // mm
+  gap: 5,           // mm
+  guides: false,
+};
+
+/*__LAYOUT_CORE_START__*/
+// 纯函数排版核心（node 可单测）：输入 mm，输出单页槽位矩形数组
+function gridOf(perPage){
+  return { 2:[1,2], 4:[2,2], 6:[2,3], 9:[3,3] }[perPage] || [2,2];
+}
+function computePageRects(pageW, pageH, margin, gap, perPage){
+  const [cols, rows] = gridOf(perPage);
+  const cw = (pageW - margin*2 - gap*(cols-1)) / cols;
+  const ch = (pageH - margin*2 - gap*(rows-1)) / rows;
+  const rects = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      rects.push({ x: margin + c*(cw+gap), y: margin + r*(ch+gap), w: cw, h: ch });
+  return rects;
+}
+// 计算图片（考虑旋转）contain 放入槽位后的实际矩形（mm）
+function fitRect(iw, ih, rot, cell){
+  const swap = (rot % 180) !== 0;           // 90/270 后宽高互换
+  const w = swap ? ih : iw, h = swap ? iw : ih;
+  const s = Math.min(cell.w / w, cell.h / h);
+  const fw = w * s, fh = h * s;
+  return { x: cell.x + (cell.w - fw)/2, y: cell.y + (cell.h - fh)/2, w: fw, h: fh };
+}
+/*__LAYOUT_CORE_END__*/
+
+/* ---------- 提示条 ---------- */
+let tipTimer = null;
+function tip(msg, kind){
+  const el = $('tip');
+  el.className = 'tip ' + (kind || 'warn');
+  el.textContent = msg;
+  clearTimeout(tipTimer);
+  if (kind === 'ok') tipTimer = setTimeout(() => { el.className = 'tip'; }, 4000);
+}
+
+/* ---------- 上传 ---------- */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+let uid = 0;
+function addFiles(files){
+  const list = [...files].filter(f => f.type.startsWith('image/'));
+  if (!list.length){ tip('未识别到图片文件，请选择 PNG / JPG / WebP 图片', 'err'); return; }
+  if (state.items.length + list.length > 50){ tip('批量上限 50 张，请减少本次选择的图片数量', 'err'); return; }
+  let bigWarn = false;
+  for (const f of list){
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      if (img.naturalWidth > 4000 || img.naturalHeight > 4000) bigWarn = true;
+      state.items.push({ id: ++uid, name: f.name, img, w: img.naturalWidth, h: img.naturalHeight, rot: 0, type: f.type });
+      renderAll();
+      if (bigWarn) tip('检测到超过 4000px 的大图，处理可能较慢，建议先压缩', 'warn');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); tip('有图片解码失败已跳过：' + f.name, 'err'); };
+    img.src = url;
+  }
+}
+
+/* ---------- 缩略图：旋转 / 删除 / 拖序 ---------- */
+function orientTag(it){
+  const r = it.w / it.h;
+  return r > 1.05 ? '<span class="tag h">横</span>' : r < 0.95 ? '<span class="tag v">竖</span>' : '<span class="tag s">方</span>';
+}
+function renderThumbs(){
+  const box = $('thumbs'); box.innerHTML = '';
+  state.items.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb'; d.draggable = true; d.dataset.idx = i; d.title = it.name;
+    d.innerHTML = `<img src="${it.img.src}">
+      <button class="rt" title="旋转 90°">⟳</button>
+      <button class="rm" title="删除">×</button>
+      <div class="meta">${orientTag(it)}${it.w}×${it.h}${it.rot ? ' ↻' + it.rot + '°' : ''}</div>`;
+    d.querySelector('.rt').onclick = e => { e.stopPropagation(); it.rot = (it.rot + 90) % 360; renderAll(); };
+    d.querySelector('.rm').onclick = e => {
+      e.stopPropagation();
+      URL.revokeObjectURL(it.img.src);
+      state.items.splice(i, 1);
+      renderAll();
+    };
+    d.ondragstart = e => { e.dataTransfer.setData('text/plain', String(i)); d.style.opacity = .5; };
+    d.ondragend = () => { d.style.opacity = ''; };
+    d.ondragover = e => { e.preventDefault(); d.classList.add('drag-over'); };
+    d.ondragleave = () => d.classList.remove('drag-over');
+    d.ondrop = e => {
+      e.preventDefault(); d.classList.remove('drag-over');
+      const from = +e.dataTransfer.getData('text/plain');
+      if (!isNaN(from) && from !== i){
+        const [m] = state.items.splice(from, 1);
+        state.items.splice(i, 0, m);
+        renderAll();
+      }
+    };
+    box.appendChild(d);
+  });
+}
+
+/* ---------- 自动分类排序 ---------- */
+$('applySortBtn').onclick = () => {
+  const mode = $('sortMode').value;
+  if (mode === 'keep'){ renderAll(); return; }
+  const key = it => it.w / it.h;
+  if (mode === 'portrait')  state.items.sort((a, b) => key(a) - key(b));
+  if (mode === 'landscape') state.items.sort((a, b) => key(b) - key(a));
+  if (mode === 'area')      state.items.sort((a, b) => b.w * b.h - a.w * a.h);
+  renderAll();
+  tip('已按所选规则排序', 'ok');
+};
+
+/* ---------- 排版预览（与打印 / PDF 同一排版函数） ---------- */
+function renderAll(){ renderThumbs(); renderPages(); }
+
+function renderPages(){
+  const box = $('pages'); box.innerHTML = '';
+  const n = state.items.length;
+  const pages = Math.ceil(n / state.perPage) || 0;
+  $('pageCount').textContent = n ? `共 ${n} 张图片 → ${pages} 页（每页 ${state.perPage} 张）` : '—';
+  $('printBtn').disabled = $('pdfBtn').disabled = !n;
+  if (!n){ box.innerHTML = '<div class="empty-hint">上传图片后自动按尺寸分类并生成 A4 网格排版预览</div>'; return; }
+
+  const rects = computePageRects(A4.w, A4.h, state.margin, state.gap, state.perPage);
+  for (let p = 0; p < pages; p++){
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    sheet.style.width = '420px'; sheet.style.height = '594px';   // A4 半尺寸预览
+    const k = 420 / A4.w;                                        // mm → px 预览比例
+    rects.forEach((r, ri) => {
+      const slot = document.createElement('div');
+      slot.className = 'slot' + (state.guides ? ' guide' : '');
+      Object.assign(slot.style, { left: r.x*k+'px', top: r.y*k+'px', width: r.w*k+'px', height: r.h*k+'px' });
+      const idx = p * state.perPage + ri;
+      const it = state.items[idx];
+      if (it){
+        const f = fitRect(it.w, it.h, it.rot, r);
+        const plc = document.createElement('div');
+        plc.className = 'plc';
+        // 旋转后外接矩形 f；内部 img 以未旋转尺寸居中旋转
+        const preW = (it.rot % 180) ? f.h : f.w, preH = (it.rot % 180) ? f.w : f.h;
+        Object.assign(plc.style, { left:(f.x+f.w/2)*k+'px', top:(f.y+f.h/2)*k+'px',
+          width:preW*k+'px', height:preH*k+'px',
+          transform:`translate(-50%,-50%) rotate(${it.rot}deg)` });
+        plc.innerHTML = `<img src="${it.img.src}" alt="${it.name}">`;
+        slot.appendChild(plc);
+      } else {
+        slot.innerHTML = '<div class="ph">空槽</div>';
+      }
+      sheet.appendChild(slot);
+    });
+    box.appendChild(sheet);
+  }
+}
+
+/* ---------- 控件绑定 ---------- */
+$('perPage').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('perPage').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); state.perPage = +b.dataset.v; renderPages();
+});
+$('margin').oninput = () => { state.margin = +$('margin').value; $('marginV').textContent = state.margin + ' mm'; renderPages(); };
+$('gap').oninput = () => { state.gap = +$('gap').value; $('gapV').textContent = state.gap + ' mm'; renderPages(); };
+$('guides').onchange = () => { state.guides = $('guides').checked; renderPages(); };
+
+$('clearBtn').onclick = () => {
+  state.items.forEach(it => URL.revokeObjectURL(it.img.src));
+  state.items = []; renderAll();
+  tip('已清空图片列表', 'ok');
+};
+
+/* ---------- 浏览器打印：隐藏 iframe + @media print 精确分页 ---------- */
+function buildPrintHTML(){
+  const rects = computePageRects(A4.w, A4.h, state.margin, state.gap, state.perPage);
+  const pages = Math.ceil(state.items.length / state.perPage);
+  let body = '';
+  for (let p = 0; p < pages; p++){
+    body += '<div class="page">';
+    rects.forEach((r, ri) => {
+      const it = state.items[p * state.perPage + ri];
+      const slotCls = state.guides ? 'slot guide' : 'slot';
+      if (it){
+        const f = fitRect(it.w, it.h, it.rot, r);
+        const preW = (it.rot % 180) ? f.h : f.w, preH = (it.rot % 180) ? f.w : f.h;
+        body += `<div class="${slotCls}" style="left:${r.x}mm;top:${r.y}mm;width:${r.w}mm;height:${r.h}mm">` +
+          `<div style="position:absolute;left:${f.x + f.w/2}mm;top:${f.y + f.h/2}mm;width:${preW}mm;height:${preH}mm;` +
+          `transform:translate(-50%,-50%) rotate(${it.rot}deg)"><img src="${it.img.src}" style="width:100%;height:100%;object-fit:contain"></div></div>`;
+      } else {
+        body += `<div class="${slotCls}" style="left:${r.x}mm;top:${r.y}mm;width:${r.w}mm;height:${r.h}mm"></div>`;
+      }
+    });
+    body += '</div>';
+  }
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+    @page{size:A4 portrait;margin:0}
+    html,body{margin:0;padding:0}
+    .page{width:${A4.w}mm;height:${A4.h}mm;position:relative;overflow:hidden;page-break-after:always}
+    .page:last-child{page-break-after:auto}
+    .slot{position:absolute}
+    .slot.guide{border:0.3mm dashed #94a3b8}
+    img{display:block}
+  </style></head><body>${body}</body></html>`;
+}
+$('printBtn').onclick = () => {
+  if (!state.items.length) return;
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(frame);
+  frame.onload = () => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+    finally { setTimeout(() => frame.remove(), 1500); }
+  };
+  frame.srcdoc = buildPrintHTML();
+};
+
+/* ---------- 导出多页 PDF（pdf-lib，与打印共用排版函数） ---------- */
+function mm2pt(v){ return v * PT_PER_MM; }
+function drawDashedLine(page, x1, y1, x2, y2, dash, thickness, color){
+  // pdf-lib drawLine 无虚线参数：手绘短段模拟虚线
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  const ux = dx / len, uy = dy / len;
+  let t = 0;
+  while (t < len){
+    const t2 = Math.min(t + dash, len);
+    page.drawLine({ start:{ x: x1 + ux*t, y: y1 + uy*t }, end:{ x: x1 + ux*t2, y: y1 + uy*t2 },
+      thickness, color, opacity: 0.7 });
+    t = t2 + dash; // 等长空隙
+  }
+}
+function rotatedBytes(it){
+  // Canvas 重绘（含旋转），统一编码：PNG 源 → PNG，其余 → JPEG(0.92)
+  const swap = (it.rot % 180) !== 0;
+  const cw = swap ? it.h : it.w, ch = swap ? it.w : it.h;
+  const cv = document.createElement('canvas');
+  cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.translate(cw/2, ch/2);
+  ctx.rotate(it.rot * Math.PI / 180);
+  ctx.drawImage(it.img, -it.w/2, -it.h/2);
+  const mime = it.type === 'image/png' ? 'image/png' : 'image/jpeg';
+  return new Promise((res, rej) => cv.toBlob(
+    b => b ? b.arrayBuffer().then(ab => res({ bytes: new Uint8Array(ab), mime })) : rej(new Error('toBlob fail')),
+    mime, mime === 'image/jpeg' ? 0.92 : undefined));
+}
+$('pdfBtn').onclick = async () => {
+  const n = state.items.length;
+  if (!n) return;
+  const btn = $('pdfBtn'); btn.disabled = true; btn.textContent = '⏳ 正在生成…';
+  try {
+    const { PDFDocument, rgb, StandardFonts } = PDFLib;
+    const doc = await PDFDocument.create();
+    doc.setTitle('图片A4排版打印');
+    doc.setCreator('AI打工人工具箱');
+    const pw = mm2pt(A4.w), ph = mm2pt(A4.h);
+    // 预先嵌入所有图片（旋转后重绘）
+    for (const it of state.items){
+      const { bytes, mime } = await rotatedBytes(it);
+      it._pdfImg = mime === 'image/png' ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    }
+    const rects = computePageRects(A4.w, A4.h, state.margin, state.gap, state.perPage);
+    const pages = Math.ceil(n / state.perPage);
+    for (let p = 0; p < pages; p++){
+      const page = doc.addPage([pw, ph]);
+      rects.forEach((r, ri) => {
+        const it = state.items[p * state.perPage + ri];
+        if (!it) return;
+        const f = fitRect(it.w, it.h, it.rot, r);
+        const x = mm2pt(f.x), yBottom = ph - mm2pt(f.y + f.h); // PDF 原点在左下
+        const w = mm2pt(f.w), h = mm2pt(f.h);
+        page.drawImage(it._pdfImg, { x, y: yBottom, width: w, height: h });
+        if (state.guides){
+          const g = 0.5, gray = rgb(0.58, 0.64, 0.72);
+          drawDashedLine(page, mm2pt(r.x), ph - mm2pt(r.y), mm2pt(r.x + r.w), ph - mm2pt(r.y), 3, g, gray);
+          drawDashedLine(page, mm2pt(r.x), ph - mm2pt(r.y + r.h), mm2pt(r.x + r.w), ph - mm2pt(r.y + r.h), 3, g, gray);
+          drawDashedLine(page, mm2pt(r.x), ph - mm2pt(r.y), mm2pt(r.x), ph - mm2pt(r.y + r.h), 3, g, gray);
+          drawDashedLine(page, mm2pt(r.x + r.w), ph - mm2pt(r.y), mm2pt(r.x + r.w), ph - mm2pt(r.y + r.h), 3, g, gray);
+        }
+      });
+    }
+    const out = await doc.save();
+    const blob = new Blob([out], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `图片排版_${pages}页_A4.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    tip(`已导出 ${pages} 页 PDF（${n} 张图片）`, 'ok');
+  } catch (err){
+    tip('PDF 导出失败：' + (err && err.message || err), 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = '⬇ 导出多页 PDF';
+  }
+};
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"发票排版打印工具","url":"https://aidagongren.com/photo-print/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线发票打印排版工具，多张发票证件图片自动 A4 排版，每页 2/4/6/9 张网格布局，间距边距裁切虚线可调，支持单图旋转与顺序调整，浏览器打印或导出多页 PDF。全部本地处理，图片不上传服务器，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["每页 2/4/6/9 张 A4 网格排版","页边距 / 间距 / 裁切虚线可调","单图旋转 90°、删除、拖动排序","浏览器打印 + pdf-lib 导出多页 PDF","按尺寸自动分类排序"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的发票图片上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，图片不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"一页 A4 最多可以排多少张发票图片？支持裁切线吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"每页可选 2、4、6 或 9 张网格排版，页边距与图片间距毫米级可调，可开启裁切辅助虚线，打印后沿虚线裁剪即可；也支持导出与打印版式完全一致的多页 PDF。"}},
+ {"@type":"Question","name":"发票打印排版工具要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>发票打印排版 · 图片 A4 排版打印工具</h2>
+  <p>发票排版打印是一款免费在线图片排版打印工具，专为报销发票、证件与截图设计：多张图片自动按尺寸分类并进行 A4 排版，每页可选 2 / 4 / 6 / 9 张网格布局，页边距与图片间距毫米级可调，可开启裁切辅助虚线方便裁剪；支持单图旋转 90°、删除与拖动调整顺序。排版结果可直接浏览器打印，也可用 pdf-lib 导出与打印版式完全一致的多页 PDF。全部排版在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

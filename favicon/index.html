@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<!--
+  favicon 多尺寸导出（工单 G-007）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    一张图生成全套网站图标（多尺寸 PNG + favicon.ico），
+           JSZip 打包下载，全程本地处理
+  架构:    index.html + 自托管 jszip.min.js（vendor，无 CDN）；
+           ICO 为自实现 PNG-in-ICO 容器，零依赖；规格见 docs/08-p1-plan.md §G-007
+  降级:    jszip.min.js 加载失败时按 docs/09-p1-design.md §5 降级为
+           逐个文件下载（300ms 间隔），其余功能不变（见 JSZipReady()）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="免费在线 favicon 图标生成工具，一张图片生成全套网站图标尺寸（多尺寸 PNG + favicon.ico），圆角背景可调，zip 打包下载并附引用代码。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<title>favicon图标生成器 - 一张图出全套网站图标ICO · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="keywords" content="favicon生成,网站图标,favicon.ico,图标转换,ico生成器,favicon generator">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/favicon/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="favicon图标生成器 - 一张图出全套网站图标ICO · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线 favicon 图标生成工具，一张图片生成全套网站图标尺寸（多尺寸 PNG + favicon.ico），圆角背景可调，zip 打包下载并附引用代码。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/favicon/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  /* ── 顶栏（样式复制自 watermark 页）── */
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* ── 上传区 ── */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .inline-err{font-size:12px;color:#dc2626;margin-top:10px;display:none}
+  .inline-err.show{display:block}
+
+  /* ── 裁剪预览区 ── */
+  .preview-wrap{position:relative;text-align:center;min-height:260px;display:flex;align-items:center;justify-content:center;
+    background:#f1f5f9;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:14px}
+  #cropStage{position:relative;display:none;touch-action:none;user-select:none;cursor:move}
+  #cropImg{display:block;max-width:340px;max-height:340px}
+  #cropBox{position:absolute;border:2px solid var(--primary);box-shadow:0 0 0 9999px rgba(15,23,42,.45);
+    cursor:move;pointer-events:none}
+  #cropBox::after{content:"居中裁切 · 可拖动微调";position:absolute;bottom:-24px;left:50%;transform:translateX(-50%);
+    font-size:11px;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .empty-hint{font-size:14px;color:var(--muted);padding:40px}
+
+  /* ── 生成结果 ── */
+  .gen-grid{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .gen-item{text-align:center;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px}
+  .gen-item img{display:block;border:1px solid var(--line);background:#fff;border-radius:4px;margin-bottom:6px}
+  .gen-item .lbl{font-size:11px;color:var(--muted)}
+
+  /* ── 控件 ── */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  input[type=color]{width:40px;height:30px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#fff;padding:2px}
+  .sizes{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .sizes label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;
+    border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fff;transition:.12s}
+  .sizes label:hover{border-color:var(--primary)}
+  .sizes input{accent-color:var(--primary)}
+  .note{font-size:11px;color:var(--muted);margin-top:6px}
+  .chk-row{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:10px;cursor:pointer}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+  /* ── 代码块 ── */
+  .code-wrap{position:relative;margin-top:14px}
+  pre{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:14px;font-size:12px;line-height:1.7;
+    overflow-x:auto;font-family:Consolas,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+  .copy-btn{position:absolute;top:8px;right:8px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;
+    border-radius:6px;font-size:12px;padding:4px 12px;cursor:pointer;transition:.15s}
+  .copy-btn:hover{color:#fff;border-color:var(--primary)}
+  .copy-ok{font-size:12px;color:#16a34a;margin-top:6px;display:none}
+  .copy-ok.show{display:block}
+  .tip{font-size:12px;color:#b45309;background:#fef9c3;border:1px solid #fde68a;border-radius:6px;
+    padding:6px 10px;margin-top:10px;display:none}
+  .tip.show{display:block}
+
+  /* ── 无障碍：键盘焦点可见 ── */
+  a:focus-visible,button:focus-visible,input:focus-visible,label:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+  /* 尊重减弱动效偏好 */
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>favicon 生成器</h1>
+  <span class="tagline">一张图出全套网站图标 · PNG 多尺寸 + ICO · zip 一键带走</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：裁剪预览与生成结果 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽图片到此处</div>
+      <div class="small">建议使用正方形 Logo（PNG / JPG / WebP）；非正方形会自动居中裁正方形</div>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+    </div>
+    <div class="inline-err" id="uploadErr"></div>
+    <div class="tip" id="tip"></div>
+    <div class="preview-wrap" id="previewWrap">
+      <div class="empty-hint" id="emptyHint">还没有图片——先添加一张 Logo，右侧选好尺寸集即可生成全套图标</div>
+      <div id="cropStage">
+        <img id="cropImg" alt="裁剪预览">
+        <div id="cropBox"></div>
+      </div>
+    </div>
+    <div class="gen-grid" id="genGrid"></div>
+    <div class="btn-row">
+      <button class="btn" id="genBtn" disabled>▶ 生成全部尺寸</button>
+      <button class="btn" id="zipBtn" disabled>⬇ 下载 zip</button>
+      <button class="btn ghost" id="replaceBtn" disabled>替换图片</button>
+    </div>
+  </section>
+
+  <!-- 右：设置 -->
+  <aside class="card">
+    <div class="group">
+      <h3>尺寸集</h3>
+      <div class="sizes" id="sizeList"></div>
+      <div class="note">180px 为 apple-touch-icon；favicon.ico 内固定包含 16 / 32 / 48 三档</div>
+    </div>
+
+    <div class="group">
+      <h3>样式</h3>
+      <div class="row"><label>圆角</label><input type="range" id="radius" min="0" max="50" value="0"><span class="val" id="radiusV">0%</span></div>
+      <label class="chk-row"><input type="checkbox" id="bgOn"> 背景色填充（透明 Logo 可垫底色）</label>
+      <div class="row" id="bgRow" style="display:none"><label>背景色</label><input type="color" id="bgColor" value="#ffffff"></div>
+    </div>
+
+    <div class="group">
+      <h3>HTML 引用代码</h3>
+      <div class="code-wrap">
+        <pre id="codeBlock">先上传图片并生成，引用代码会出现在这里</pre>
+        <button class="copy-btn" id="copyBtn" disabled>复制</button>
+      </div>
+      <div class="copy-ok" id="copyOk">✓ 已复制到剪贴板</div>
+    </div>
+  </aside>
+</main>
+
+<footer>© favicon 生成器 · 所有处理均在浏览器本地完成；生成结果打包为 zip，内附使用说明与引用代码。</footer>
+
+<!-- vendor：自托管 JSZip（禁止 CDN）；加载失败时页面自动降级为逐个下载 -->
+<script src="./jszip.min.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+// 全尺寸集：180 为 apple-touch-icon 特殊命名
+const SIZES = [
+  { s: 16,  name: 'favicon-16.png' },
+  { s: 32,  name: 'favicon-32.png' },
+  { s: 48,  name: 'favicon-48.png' },
+  { s: 64,  name: 'favicon-64.png' },
+  { s: 96,  name: 'favicon-96.png' },
+  { s: 128, name: 'favicon-128.png' },
+  { s: 180, name: 'apple-touch-icon.png' },
+  { s: 192, name: 'favicon-192.png' },
+  { s: 256, name: 'favicon-256.png' },
+  { s: 512, name: 'favicon-512.png' },
+];
+const ICO_SIZES = [16, 32, 48]; // F-04：ICO 内固定三档
+const state = {
+  src: null,        // 原始图片（ImageBitmap 或 Image）
+  objURL: null,     // 原图 ObjectURL（降级解码用 / 预览用）
+  natW: 0, natH: 0, // 原图尺寸
+  cropX: 0, cropY: 0, // 裁切框左上角（原图像素）
+  side: 0,          // 裁切正方形边长（原图像素）
+  results: [],      // {name, blob}
+};
+
+/* ── 尺寸勾选列表 ── */
+function renderSizeList(){
+  const box = $('sizeList'); box.innerHTML = '';
+  SIZES.forEach(cfg => {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="checkbox" class="size-ck" value="${cfg.s}" checked> ${cfg.s}×${cfg.s}`;
+    box.appendChild(l);
+  });
+}
+function checkedSizes(){
+  return [...document.querySelectorAll('.size-ck:checked')].map(c => +c.value);
+}
+
+/* ── 上传区：点击 + 拖拽，单图 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); };
+fileInput.onchange = () => { handleFile(fileInput.files[0]); fileInput.value = ''; };
+
+function showErr(msg){
+  const el = $('uploadErr');
+  if (msg){ el.textContent = msg; el.classList.add('show'); }
+  else el.classList.remove('show');
+}
+
+/* ── 解码：createImageBitmap 优先，Image+objectURL 降级 ── */
+async function decodeFile(f){
+  if (window.createImageBitmap){
+    try { return await createImageBitmap(f); } catch (e) { /* 降级 */ }
+  }
+  return await new Promise((res, rej) => {
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode fail')); };
+    img.src = url;
+  });
+}
+
+async function handleFile(f){
+  if (!f) return;
+  if (!f.type.startsWith('image/')){ showErr('请上传图片文件（PNG / JPG / WebP）'); return; }
+  if (f.size > 100 * 1024 * 1024){ showErr('文件超过 100MB 上限'); return; }
+  showErr('');
+  try {
+    const src = await decodeFile(f);
+    if (state.objURL) URL.revokeObjectURL(state.objURL); // 替换时释放旧 ObjectURL
+    state.src = src;
+    state.natW = src.width; state.natH = src.height;
+    // 居中裁正方形：边长取短边
+    state.side = Math.min(state.natW, state.natH);
+    state.cropX = Math.floor((state.natW - state.side) / 2);
+    state.cropY = Math.floor((state.natH - state.side) / 2);
+    // 预览图：优先用原图 URL；解码降级时 img 元素本身带 URL
+    state.objURL = src.src || URL.createObjectURL(f);
+    setupCropStage();
+    $('genBtn').disabled = false;
+    $('emptyHint').style.display = 'none';
+  } catch (err) {
+    showErr('图片解码失败，请换一张试试');
+  }
+}
+
+/* ── 裁剪舞台：按预览比例摆放裁切框，支持拖动微调 ── */
+function setupCropStage(){
+  const stage = $('cropStage');
+  stage.style.display = 'block';
+  const img = $('cropImg');
+  img.src = state.objURL;
+  // 等待布局完成后再定位裁切框
+  requestAnimationFrame(() => {
+    const scale = img.clientWidth / state.natW; // 预览缩放比
+    const box = $('cropBox');
+    box.style.width = state.side * scale + 'px';
+    box.style.height = state.side * scale + 'px';
+    positionBox(scale);
+    bindDrag(scale);
+  });
+}
+function positionBox(scale){
+  const box = $('cropBox');
+  box.style.left = state.cropX * scale + 'px';
+  box.style.top = state.cropY * scale + 'px';
+}
+
+/* 拖动微调裁切位置（鼠标 + 触摸） */
+function bindDrag(scale){
+  const stage = $('cropStage');
+  const onMove = e => {
+    e.preventDefault();
+    const rect = stage.getBoundingClientRect();
+    const p = e.touches ? e.touches[0] : e;
+    // 鼠标位置 → 原图像素坐标，以裁切框中心跟随，clamp 到图内
+    const half = state.side * scale / 2;
+    let cx = (p.clientX - rect.left) - half;
+    let cy = (p.clientY - rect.top) - half;
+    const maxX = state.natW * scale - state.side * scale;
+    const maxY = state.natH * scale - state.side * scale;
+    cx = Math.max(0, Math.min(maxX, cx));
+    cy = Math.max(0, Math.min(maxY, cy));
+    state.cropX = Math.round(cx / scale);
+    state.cropY = Math.round(cy / scale);
+    positionBox(scale);
+  };
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+    window.removeEventListener('touchmove', onMove);
+    window.removeEventListener('touchend', onUp);
+  };
+  stage.onmousedown = e => {
+    e.preventDefault();
+    onMove(e);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+  stage.ontouchstart = e => {
+    onMove(e);
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onUp);
+  };
+}
+
+/* ── 控件 ── */
+$('radius').oninput = () => { $('radiusV').textContent = $('radius').value + '%'; };
+$('bgOn').onchange = () => { $('bgRow').style.display = $('bgOn').checked ? '' : 'none'; };
+
+/* ── 圆角矩形路径（兼容无 ctx.roundRect 的浏览器）── */
+function roundRectPath(ctx, s, r){
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.arcTo(s, 0, s, s, r);
+  ctx.arcTo(s, s, 0, s, r);
+  ctx.arcTo(0, s, 0, 0, r);
+  ctx.arcTo(0, 0, s, 0, r);
+  ctx.closePath();
+}
+
+/* ── 生成单个尺寸：裁切 → 圆角/底色 → PNG blob ── */
+function renderOne(size){
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const r = size * (+$('radius').value) / 100 / 2; // 圆角半径：占比 × 半边长
+  if ($('bgOn').checked){
+    ctx.fillStyle = $('bgColor').value;
+    ctx.fillRect(0, 0, size, size); // 底色铺满（圆角外露底色）
+  }
+  if (r > 0){
+    roundRectPath(ctx, size, r);
+    ctx.clip(); // 圆角裁切
+  }
+  ctx.drawImage(state.src, state.cropX, state.cropY, state.side, state.side, 0, 0, size, size);
+  return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('toBlob fail')), 'image/png'));
+}
+
+/* ── favicon.ico：自实现 PNG-in-ICO 容器（16/32/48，零依赖）──
+   格式：6 字节文件头 + n×16 字节目录项 + 各 PNG 数据 */
+async function buildIco(pngBuffers){
+  const count = pngBuffers.length;
+  const header = new ArrayBuffer(6 + 16 * count);
+  const dv = new DataView(header);
+  dv.setUint16(0, 0, true);        // 保留字段
+  dv.setUint16(2, 1, true);        // 类型：1 = ICO
+  dv.setUint16(4, count, true);    // 图像数
+  let offset = 6 + 16 * count;     // PNG 数据区起始偏移
+  pngBuffers.forEach(({ size, buf }, i) => {
+    const e = 6 + 16 * i;
+    dv.setUint8(e, size >= 256 ? 0 : size);  // 宽（256 用 0 表示）
+    dv.setUint8(e + 1, size >= 256 ? 0 : size);
+    dv.setUint8(e + 2, 0);           // 调色板数
+    dv.setUint8(e + 3, 0);           // 保留
+    dv.setUint16(e + 4, 1, true);    // 色彩平面数
+    dv.setUint16(e + 6, 32, true);   // 位深
+    dv.setUint32(e + 8, buf.byteLength, true); // 数据大小
+    dv.setUint32(e + 12, offset, true);        // 数据偏移
+    offset += buf.byteLength;
+  });
+  const total = new Uint8Array(header.byteLength + pngBuffers.reduce((s, p) => s + p.buf.byteLength, 0));
+  total.set(new Uint8Array(header), 0);
+  let pos = header.byteLength;
+  pngBuffers.forEach(({ buf }) => { total.set(new Uint8Array(buf), pos); pos += buf.byteLength; });
+  return new Blob([total], { type: 'image/x-icon' });
+}
+
+/* ── HTML 引用代码块（按勾选尺寸生成）── */
+function buildCodeSnippet(sizeNames){
+  const lines = ['<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">'];
+  sizeNames.forEach(({ s, name }) => {
+    if (s === 180) lines.push(`<link rel="apple-touch-icon" href="${name}">`);
+    else lines.push(`<link rel="icon" type="image/png" sizes="${s}x${s}" href="${name}">`);
+  });
+  return lines.join('\n');
+}
+
+/* ── zip 内说明文件 ── */
+function buildReadme(sizeNames){
+  const list = sizeNames.map(({ s, name }) => `  ${name}  —  ${s}×${s} PNG`).join('\n');
+  return [
+    'favicon 使用说明',
+    '=============================================',
+    '',
+    '本压缩包由「AI 打工人工具箱 · favicon 生成器」本地生成，图片未上传任何服务器。',
+    '',
+    '内容清单：',
+    '  favicon.ico  —  ICO 图标（内含 16 / 32 / 48 三档 PNG）',
+    list,
+    '',
+    '使用方法：',
+    '1. 将全部文件放到网站根目录',
+    '2. 在 <head> 中加入页面展示的 HTML 引用代码（zip 内附 HTML-引用代码.txt，工具页也可一键复制）',
+    '3. 清浏览器缓存后刷新即可看到新图标',
+    '',
+    '提示：apple-touch-icon.png（180×180）供 iOS 添加到主屏幕使用。',
+  ].join('\n');
+}
+
+/* ── 生成主流程 ── */
+let generating = false;
+$('genBtn').onclick = async () => {
+  if (generating || !state.src) return;
+  const sizes = checkedSizes();
+  if (!sizes.length){ showErr('请至少勾选一个尺寸'); return; }
+  showErr('');
+  generating = true;
+  $('genBtn').disabled = true;
+  $('genBtn').textContent = '处理中…';
+  $('zipBtn').disabled = true;
+  const grid = $('genGrid'); grid.innerHTML = '';
+
+  try {
+    // 生成勾选尺寸的 PNG
+    const sizeNames = SIZES.filter(c => sizes.includes(c.s)).map(c => ({ ...c }));
+    const made = [];
+    for (const cfg of sizeNames){
+      const blob = await renderOne(cfg.s);
+      made.push({ name: cfg.name, blob });
+    }
+    // ICO 恒定包含 16/32/48 三档
+    const icoParts = [];
+    for (const s of ICO_SIZES){
+      const blob = await renderOne(s);
+      icoParts.push({ size: s, buf: await blob.arrayBuffer() });
+    }
+    made.push({ name: 'favicon.ico', blob: await buildIco(icoParts) });
+
+    // 页面展示：网格缩略图（结果 URL 用完即 revoke）
+    state.results = made;
+    made.forEach(item => {
+      const url = URL.createObjectURL(item.blob);
+      const d = document.createElement('div');
+      d.className = 'gen-item';
+      const show = item.name === 'favicon.ico' ? 48 : Math.min(+item.name.match(/\d+/)[0], 96);
+      d.innerHTML = `<img src="${url}" width="${show}" height="${show}" alt="${item.name}"><div class="lbl">${item.name}</div>`;
+      grid.appendChild(d);
+      // 展示图延迟释放，保证缩略图可见（关闭/替换时统一 revoke）
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    });
+
+    // 引用代码块 + 一键复制
+    $('codeBlock').textContent = buildCodeSnippet(sizeNames);
+    $('copyBtn').disabled = false;
+    $('zipBtn').disabled = false;
+    updateZipBtnLabel();
+  } catch (err) {
+    showErr('生成失败：' + (err && err.message || '未知错误'));
+  }
+  generating = false;
+  $('genBtn').disabled = false;
+  $('genBtn').textContent = '▶ 生成全部尺寸';
+};
+
+/* ── JSZip 可用性检测；失败时按 09 文档 §5 降级为逐个下载 ── */
+function JSZipReady(){
+  return typeof window.JSZip === 'function';
+}
+function updateZipBtnLabel(){
+  $('zipBtn').textContent = JSZipReady() ? '⬇ 下载 zip' : '⬇ 逐个下载全部（zip 不可用）';
+  const tip = $('tip');
+  if (!JSZipReady()){
+    tip.textContent = '提示：jszip.min.js 未加载（缺失或失败），已降级为逐个文件下载（300ms 间隔），其余功能不受影响。';
+    tip.classList.add('show');
+  } else tip.classList.remove('show');
+}
+
+/* ── 下载：zip 打包（含说明 txt + 引用代码），或降级逐个下载 ── */
+async function downloadBlob(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 500); // 触发下载后立即释放
+}
+$('zipBtn').onclick = async () => {
+  if (!state.results.length) return;
+  if (JSZipReady()){
+    const zip = new window.JSZip();
+    const sizeNames = SIZES.filter(c => state.results.some(r => r.name === c.name));
+    state.results.forEach(r => zip.file(r.name, r.blob));
+    zip.file('README-使用说明.txt', buildReadme(sizeNames));
+    zip.file('HTML-引用代码.txt', $('codeBlock').textContent);
+    const blob = await zip.generateAsync({ type: 'blob' });
+    await downloadBlob(blob, 'favicon-kit.zip');
+  } else {
+    // 降级：逐个文件下载，300ms 间隔避免浏览器拦截
+    for (const r of state.results){
+      await downloadBlob(r.blob, r.name);
+      await new Promise(rs => setTimeout(rs, 300));
+    }
+  }
+};
+
+/* ── 引用代码一键复制（clipboard API + textarea 降级）── */
+$('copyBtn').onclick = async () => {
+  const text = $('codeBlock').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    showCopyOk();
+  } catch (e) {
+    // 降级：临时 textarea + execCommand
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showCopyOk();
+  }
+};
+function showCopyOk(){
+  const el = $('copyOk');
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+/* ── 替换图片 ── */
+$('replaceBtn').onclick = () => fileInput.click();
+
+/* ── 初始化 ── */
+renderSizeList();
+updateZipBtnLabel();
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"favicon 图标生成器","url":"https://aidagongren.com/favicon/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线 favicon 图标生成工具，一张图片生成全套网站图标尺寸（多尺寸 PNG + favicon.ico），圆角背景可调，zip 打包下载并附引用代码。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["一张图生成全套 favicon 尺寸","导出 favicon.ico 与多尺寸 PNG","圆角 / 背景可调，zip 打包下载","浏览器本地处理，图片不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的图片上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，图片不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"favicon 生成器会输出哪些尺寸和格式？",
+  "acceptedAnswer":{"@type":"Answer","text":"一张图片可生成全套网站图标：多尺寸 PNG（如 16/32/48/64/128/180/192/512 等）加 favicon.ico，圆角与背景色可调，结果 zip 打包下载并附 HTML 引用代码，直接放进网站根目录即可使用。"}},
+ {"@type":"Question","name":"生成 favicon 图标要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>favicon 生成 · 网站图标转换</h2>
+  <p>favicon 图标生成器是一款免费在线网站图标工具，上传一张图片即可生成全套 favicon 尺寸（多尺寸 PNG 与 favicon.ico），圆角、背景可调，zip 打包下载并附引用代码，放入网站根目录即可使用。全部生成在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

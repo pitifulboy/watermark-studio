@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<!--
+  EXIF 查看与清除 EXIF Inspector（工单 G-006）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    批量查看照片 EXIF 元信息（含 GPS），Canvas 重编码一键抹除后导出
+  架构:    index.html + 自托管 exif.min.js（exif-js@2.3.0，禁 CDN）；
+           规格见 docs/08-p1-plan.md §G-006（E-01~E-05）
+  处理:    全部在浏览器本地完成，图片不上传任何服务器
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="免费在线照片 EXIF 查看与清除工具，批量读取拍摄参数与 GPS 定位等隐私信息，确认后一键抹除再导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<title>EXIF查看清除工具 - 照片GPS定位隐私抹除 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="keywords" content="EXIF查看,EXIF清除,照片隐私,GPS定位抹除,照片信息查看,exif remover">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/exif/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="EXIF查看清除工具 - 照片GPS定位隐私抹除 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线照片 EXIF 查看与清除工具，批量读取拍摄参数与 GPS 定位等隐私信息，确认后一键抹除再导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/exif/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%97%86%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 340px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* ── 上传区 ── */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .inline-tip{font-size:12px;margin-top:10px}
+  .inline-tip.red{color:#dc2626}
+  .inline-tip.yellow{color:#b45309}
+
+  /* ── 结果卡片列表 ── */
+  #list{margin-top:16px;display:flex;flex-direction:column;gap:14px}
+  .empty-hint{font-size:14px;color:var(--muted);padding:36px;text-align:center}
+  .file-card{border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;gap:14px;flex-wrap:wrap}
+  .file-card .side{width:96px;flex-shrink:0}
+  .file-card .side img{width:96px;height:96px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}
+  .file-card .side .rm{margin-top:8px;width:100%;font-size:12px;border:1px solid var(--line);background:#fff;
+    border-radius:6px;padding:5px 0;cursor:pointer;color:var(--muted);transition:.15s}
+  .file-card .side .rm:hover{border-color:#cbd5e1;background:#f8fafc}
+  .file-card .body{flex:1;min-width:220px}
+  .file-card .fname{font-size:13px;font-weight:600;margin-bottom:2px;word-break:break-all}
+  .file-card .fsize{font-size:11px;color:var(--muted);margin-bottom:10px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+  .kv dt{color:var(--muted);white-space:nowrap}
+  .kv dd{color:var(--ink);word-break:break-all}
+  .kv dd a{color:var(--primary);text-decoration:none}
+  .kv dd a:hover{text-decoration:underline}
+  .kv dd .warn{color:#b45309}
+  .clean{font-size:13px;color:#16a34a;font-weight:600;display:flex;align-items:center;gap:6px}
+  .gps-note{font-size:11px;color:var(--muted);margin-top:8px}
+
+  /* ── 控件 ── */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s;width:100%}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+  /* ── 清除前确认面板（替代弹窗） ── */
+  #confirmPanel{display:none;border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:14px;margin-top:14px}
+  #confirmPanel h4{font-size:13px;color:#dc2626;margin-bottom:8px}
+  #confirmPanel ul{font-size:12px;color:var(--ink);margin:0 0 12px 18px;line-height:1.9}
+  #confirmPanel .acts{display:flex;gap:10px}
+  #confirmPanel .btn.danger{border-color:#dc2626;background:#dc2626}
+  #confirmPanel .btn.danger:hover{background:#b91c1c}
+
+  /* 无障碍：焦点可见 + 动效降级 */
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>EXIF 查看与清除</h1>
+  <span class="tagline">看看照片藏了什么隐私 · 一键抹掉再发出去</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传 + 逐张 EXIF -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽照片到此处</div>
+      <div class="small">支持 JPEG（含 EXIF 元信息）· PNG/WebP 通常不含 EXIF · 可批量</div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+    <div class="inline-tip red" id="limitTip" style="display:none"></div>
+    <div id="list">
+      <div class="empty-hint" id="emptyHint">先添加 JPEG 照片，查看它们藏了哪些元信息（拍摄时间、设备、GPS 定位……）</div>
+    </div>
+  </section>
+
+  <!-- 右：清除导出 -->
+  <aside class="card">
+    <div class="group">
+      <h3>清除并导出</h3>
+      <div class="row"><label>画质</label><input type="range" id="quality" min="50" max="100" value="92"><span class="val" id="qualityV">92%</span></div>
+      <div class="hint">JPEG 重编码默认画质 92，可调；元信息随重编码全部抹除</div>
+      <button class="btn" id="cleanBtn" disabled>🧹 清除并导出全部</button>
+      <div class="inline-tip yellow" id="procTip" style="display:none"></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="clearBtn" disabled>清空列表</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3>说明</h3>
+      <div style="font-size:12px;color:var(--muted);line-height:1.9">
+        清除原理：Canvas 重编码为全新 JPEG（画质默认 92 可调），原文件的 EXIF / GPS 等元信息不会写入导出件。<br>
+        导出文件名自动追加「_已清除EXIF」。导出后可重新上传本页验证，EXIF 表应为空。
+      </div>
+    </div>
+    <!-- 清除前确认：将移除的信息清单 -->
+    <div id="confirmPanel" role="dialog" aria-label="清除确认">
+      <h4>⚠️ 即将抹除以下隐私信息</h4>
+      <ul id="removeList"></ul>
+      <div class="acts">
+        <button class="btn danger" id="confirmYes">确认清除并导出</button>
+        <button class="btn ghost" id="confirmNo">取消</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>© EXIF 查看与清除 · 所有解析与重编码均在浏览器本地完成，发朋友圈 / 微博前先抹掉 GPS 定位等敏感信息。</footer>
+
+<script src="./exif.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const state = { items: [] }; // {id, file, name, size, thumbURL, tags, hasExif, kind}
+
+/* ── 上传区 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+function addFiles(files){
+  const tip = $('limitTip');
+  const list = Array.from(files);
+  const skipped = [];
+  let valid = list.filter(f => {
+    if (!f.type.startsWith('image/')) return false;
+    if (f.size > 100 * 1024 * 1024){ skipped.push(f.name + '（超 100MB）'); return false; } // A4 限制
+    return true;
+  });
+  if (state.items.length + valid.length > 50){
+    const overflow = state.items.length + valid.length - 50;
+    valid = valid.slice(0, Math.max(0, 50 - state.items.length));
+    skipped.push(`${overflow} 张（超过 50 张上限）`);
+  }
+  tip.style.display = skipped.length ? 'block' : 'none';
+  tip.textContent = skipped.length ? `已跳过：${skipped.join('、')}` : '';
+
+  valid.forEach(f => {
+    const item = {
+      id: Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+      file: f, name: f.name, size: f.size,
+      kind: f.type,                       // image/jpeg / png / webp / tiff …
+      thumbURL: URL.createObjectURL(f),
+      tags: {}, hasExif: false,
+    };
+    state.items.push(item);
+    renderList();
+    readExif(item).then(() => renderList());
+  });
+}
+
+/* ── EXIF 读取（自托管 exif-js，直接喂 File，走 FileReader 分支） ── */
+function readExif(item){
+  return new Promise(resolve => {
+    try {
+      if (typeof EXIF === 'undefined'){ resolve(); return; } // 库未加载时静默降级为「无元信息」
+      EXIF.getData(item.file, function(){
+        // callback 内 this 即 File 对象，exifdata 已挂载
+        const tags = (this && this.exifdata) || {};
+        item.tags = tags;
+        item.hasExif = Object.keys(tags).length > 0;
+        resolve();
+      });
+    } catch (e){ resolve(); }
+  });
+}
+
+/* ── EXIF 字段格式化 ── */
+function fmtTime(v){
+  if (!v) return '';
+  // EXIF 时间形如 2026:12:11 09:30:00 → 2026-12-11 09:30:00
+  return String(v).replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3');
+}
+function rational(v){
+  if (v == null) return null;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'object' && 'numerator' in v) return v.denominator ? v.numerator / v.denominator : 0;
+  return +v || 0;
+}
+function fmtAperture(v){ const n = rational(v); return n ? 'f/' + (Math.round(n * 10) / 10) : ''; }
+function fmtShutter(v){
+  const n = rational(v); if (!n) return '';
+  return n >= 1 ? (Math.round(n * 10) / 10) + ' s' : '1/' + Math.round(1 / n) + ' s';
+}
+function fmtFocal(v){ const n = rational(v); return n ? Math.round(n) + 'mm' : ''; }
+function fmtOrientation(v){
+  const map = { 1:'正常', 2:'水平镜像', 3:'旋转 180°', 4:'垂直镜像',
+    5:'镜像后顺时针 90°', 6:'顺时针旋转 90°', 7:'镜像后逆时针 90°', 8:'逆时针旋转 90°' };
+  return map[+v] || '';
+}
+function dmsToDeg(dms, ref){
+  if (!Array.isArray(dms)) return null;
+  const deg = dms.reduce((acc, x, i) => acc + rational(x) / Math.pow(60, i), 0);
+  return (ref === 'S' || ref === 'W') ? -deg : deg;
+}
+function fmtGPS(t){
+  const lat = dmsToDeg(t.GPSLatitude, t.GPSLatitudeRef);
+  const lng = dmsToDeg(t.GPSLongitude, t.GPSLongitudeRef);
+  if (lat == null || lng == null) return null;
+  return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+}
+
+// 归类一份 EXIF 里「值得展示」的信息项（也用于清除前清单统计）
+function summarize(tags){
+  const out = [];
+  const t = fmtTime(tags.DateTimeOriginal || tags.DateTime);
+  if (t) out.push(['拍摄时间', t]);
+  const device = [tags.Make, tags.Model].filter(Boolean).join(' ');
+  if (device) out.push(['设备', device]);
+  const lens = tags.LensModel || tags.LensMake;
+  if (lens) out.push(['镜头', String(lens)]);
+  const parts = [];
+  const ap = fmtAperture(tags.FNumber); if (ap) parts.push('光圈 ' + ap);
+  const sh = fmtShutter(tags.ExposureTime); if (sh) parts.push('快门 ' + sh);
+  if (tags.ISOSpeedRatings) parts.push('ISO ' + tags.ISOSpeedRatings);
+  const fl = fmtFocal(tags.FocalLength); if (fl) parts.push('焦距 ' + fl);
+  if (parts.length) out.push(['拍摄参数', parts.join(' · ')]);
+  const ori = fmtOrientation(tags.Orientation);
+  if (ori) out.push(['方向', ori]);
+  const gps = fmtGPS(tags);
+  if (gps) out.push(['GPS 定位', gps]);
+  return out;
+}
+
+/* ── 列表渲染 ── */
+function fmtSize(b){
+  return b > 1024 * 1024 ? (b / 1024 / 1024).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+}
+function renderList(){
+  const box = $('list'); box.innerHTML = '';
+  if (!state.items.length){
+    const d = document.createElement('div');
+    d.className = 'empty-hint';
+    d.textContent = '先添加 JPEG 照片，查看它们藏了哪些元信息（拍摄时间、设备、GPS 定位……）';
+    box.appendChild(d);
+  }
+  state.items.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    const side = document.createElement('div');
+    side.className = 'side';
+    side.innerHTML = `<img src="${item.thumbURL}" alt="${item.name}">
+      <button class="rm" aria-label="移除 ${item.name}">移除</button>`;
+    side.querySelector('.rm').onclick = () => removeItem(item.id);
+
+    const body = document.createElement('div');
+    body.className = 'body';
+    const head = document.createElement('div');
+    head.className = 'fname'; head.textContent = item.name;
+    const size = document.createElement('div');
+    size.className = 'fsize'; size.textContent = fmtSize(item.size) + ' · ' + (item.kind || '未知类型');
+    body.appendChild(head); body.appendChild(size);
+
+    if (item.kind === 'image/png' || item.kind === 'image/webp' || item.kind === 'image/gif'){
+      // E-01：PNG/WebP 提示通常不含 EXIF
+      const d = document.createElement('div');
+      d.className = 'clean';
+      d.textContent = '该格式通常不含 EXIF';
+      body.appendChild(d);
+    } else if (item.hasExif){
+      const rows = summarize(item.tags);
+      const dl = document.createElement('dl');
+      dl.className = 'kv';
+      rows.forEach(([k, v]) => {
+        const dt = document.createElement('dt'); dt.textContent = k;
+        const dd = document.createElement('dd');
+        if (k === 'GPS 定位' && typeof v === 'object'){
+          const a = document.createElement('a');
+          // 高德地图标记链接（WGS-84 原始坐标，高德底图 GCJ-02 会有小幅偏移）
+          a.href = `https://uri.amap.com/marker?position=${v.lng},${v.lat}`;
+          a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.textContent = `${v.lat}, ${v.lng}（在高德地图查看 ↗）`;
+          dd.appendChild(a);
+        } else {
+          dd.textContent = v;
+        }
+        dl.appendChild(dt); dl.appendChild(dd);
+      });
+      body.appendChild(dl);
+      const note = document.createElement('div');
+      note.className = 'gps-note';
+      note.textContent = '以上信息会随照片一起发布，建议清除后再分享。';
+      body.appendChild(note);
+    } else if (item.kind === 'image/tiff'){
+      const d = document.createElement('div');
+      d.className = 'clean';
+      d.innerHTML = '<span class="warn" style="color:#b45309">TIFF 暂不支持浏览器端解析（exif-js 仅解析 JPEG）</span>';
+      body.appendChild(d);
+    } else {
+      // E-03：无 EXIF
+      const d = document.createElement('div');
+      d.className = 'clean';
+      d.textContent = '✓ 干净，无元信息';
+      body.appendChild(d);
+    }
+    card.appendChild(side); card.appendChild(body);
+    box.appendChild(card);
+  });
+  $('cleanBtn').disabled = !state.items.length;
+  $('clearBtn').disabled = !state.items.length;
+}
+
+function removeItem(id){
+  const i = state.items.findIndex(x => x.id === id);
+  if (i < 0) return;
+  URL.revokeObjectURL(state.items[i].thumbURL); // 释放 ObjectURL
+  state.items.splice(i, 1);
+  renderList();
+}
+$('clearBtn').onclick = () => {
+  state.items.forEach(it => URL.revokeObjectURL(it.thumbURL));
+  state.items = [];
+  $('confirmPanel').style.display = 'none';
+  renderList();
+};
+
+/* ── 清除前对比清单（E-05） ── */
+$('quality').oninput = () => { $('qualityV').textContent = $('quality').value + '%'; };
+
+const CAT_KEYS = ['拍摄时间', '设备', '镜头', '拍摄参数', 'GPS 定位', '方向'];
+$('cleanBtn').onclick = () => {
+  if (!state.items.length) return;
+  // 统计将移除的信息项：逐张汇总各类别出现次数
+  const counts = {};
+  let total = 0, dirtyFiles = 0;
+  state.items.forEach(it => {
+    if (!it.hasExif) return;
+    const rows = summarize(it.tags);
+    if (rows.length) dirtyFiles++;
+    rows.forEach(([k]) => { counts[k] = (counts[k] || 0) + 1; total++; });
+  });
+  const ul = $('removeList');
+  ul.innerHTML = '';
+  if (!total){
+    ul.innerHTML = '<li>所选照片均无元信息，无需清除（仍会按设置重新编码导出）。</li>';
+  } else {
+    CAT_KEYS.forEach(k => {
+      if (counts[k]) {
+        const li = document.createElement('li');
+        li.textContent = `${k} × ${counts[k]}`;
+        ul.appendChild(li);
+      }
+    });
+    const li = document.createElement('li');
+    li.textContent = `共 ${total} 项信息，涉及 ${dirtyFiles} 张照片（干净照片原样导出）`;
+    ul.appendChild(li);
+  }
+  $('confirmPanel').style.display = 'block';
+  $('confirmYes').focus();
+};
+$('confirmNo').onclick = () => { $('confirmPanel').style.display = 'none'; };
+
+/* ── 清除并导出：Canvas 重编码 JPEG（E-04） ── */
+function addSuffix(name){
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  return base + '_已清除EXIF.jpg';
+}
+function triggerDownload(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url); // 用完立即释放
+}
+function decodeImage(blob){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => { resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode fail')); };
+    img.src = url;
+    // 解码完成后由调用方 revoke：这里记录 url 供外层释放
+    img.dataset.objectURL = url;
+  });
+}
+$('confirmYes').onclick = async () => {
+  $('confirmPanel').style.display = 'none';
+  const tip = $('procTip');
+  const q = +$('quality').value / 100;
+  tip.style.display = 'block';
+  tip.className = 'inline-tip yellow';
+  $('cleanBtn').disabled = true;
+  $('clearBtn').disabled = true;
+  let ok = 0, fail = 0;
+  for (let i = 0; i < state.items.length; i++){
+    const it = state.items[i];
+    tip.textContent = `处理中…（${i + 1}/${state.items.length}）`;
+    try {
+      const img = await decodeImage(it.file);
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      URL.revokeObjectURL(img.dataset.objectURL); // 解码完成即释放
+      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
+      if (blob){ triggerDownload(blob, addSuffix(it.name)); ok++; }
+      else fail++;
+      await new Promise(r => setTimeout(r, 300)); // 间隔触发，避免浏览器拦截连续下载
+    } catch (e){ fail++; }
+  }
+  tip.className = 'inline-tip';
+  tip.style.color = fail ? '#b45309' : '#16a34a';
+  tip.textContent = fail ? `已导出 ${ok} 张，${fail} 张失败（可能为不支持的格式）` : `已导出 ${ok} 张，元信息已全部抹除。可重新上传导出件验证。`;
+  $('cleanBtn').disabled = !state.items.length;
+  $('clearBtn').disabled = !state.items.length;
+};
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"EXIF 查看与清除工具","url":"https://aidagongren.com/exif/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线照片 EXIF 查看与清除工具，批量读取拍摄参数与 GPS 定位等隐私信息，确认后一键抹除再导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["批量查看照片 EXIF 拍摄参数","查看 GPS 定位等隐私信息","一键抹除元信息后安全导出","浏览器本地处理，图片不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的照片上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，照片不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"哪些照片带 EXIF 信息，抹除后画质会变差吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"手机与相机拍摄的照片大多带 EXIF：拍摄时间、设备型号、GPS 定位等都可能藏在里面。工具先批量展示这些元信息，确认后通过 Canvas 重编码抹除再导出，画面内容不变，发朋友圈、微博前先抹掉 GPS 等敏感信息更安全。"}},
+ {"@type":"Question","name":"清除照片 EXIF 信息要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>EXIF 查看 · 照片隐私清除</h2>
+  <p>EXIF 查看与清除工具是一款免费在线照片隐私检查工具，可批量读取照片隐藏的拍摄参数、设备型号与 GPS 定位等 EXIF 元信息，确认后一键抹除再导出，发朋友圈、微博前先抹掉敏感信息。全部解析与重编码均在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

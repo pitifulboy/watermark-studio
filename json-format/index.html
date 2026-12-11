@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<!--
+  JSON 格式化校验 JSON Formatter
+  ─────────────────────────────────────────────────────────
+  工单:    G-034 · 批次3 (b3-dev-c)
+  版本:    v1.0.0 (2026-12-11)
+  职责:    纯前端 JSON 格式化/压缩/校验/错误行列定位/树形折叠/键排序/统计，
+           全部在浏览器本地处理，数据不上传任何服务器
+  架构:    单文件应用，零依赖；错误定位用自带迷你 JSON 语法扫描器（不依赖
+           JSON.parse 的报错文案，各浏览器行为一致）
+  限制:    输入 ≤5MB，超限行内报错
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON格式化工具 - 在线JSON校验解析·错误定位 | AI打工人工具箱</title>
+<meta name="description" content="免费在线JSON格式化与校验工具，支持JSON解析错误行列定位、一键压缩、树形折叠视图、键排序与体积统计。全部在浏览器本地处理，数据不上传服务器，隐私安全，打开即用无需注册。">
+<meta name="keywords" content="JSON格式化,JSON校验,JSON解析,JSON压缩,JSON美化,json formatter,json validator">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/json-format/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="JSON格式化工具 - 在线JSON校验解析·错误定位 | AI打工人工具箱">
+<meta property="og:description" content="免费在线JSON格式化与校验工具，支持JSON解析错误行列定位、一键压缩、树形折叠视图、键排序与体积统计。全部在浏览器本地处理，数据不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/json-format/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff;
+    --ok:#16a34a; --danger:#dc2626; --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:15px;font-family:var(--mono);font-weight:700;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 420px;gap:20px;align-items:start}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none}
+  .chk input{accent-color:var(--primary);width:15px;height:15px;cursor:pointer}
+
+  .editor-wrap{position:relative}
+  textarea#src{width:100%;height:340px;border:1.5px solid var(--line);border-radius:8px;padding:12px;
+    font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);
+    outline:none;resize:vertical;transition:.15s;white-space:pre;overflow:auto}
+  textarea#src:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
+  .editor-wrap.drag textarea#src{border-color:var(--primary);background:var(--primary-soft)}
+  .drop-hint{font-size:12px;color:var(--muted);margin-top:8px}
+
+  .status{margin-top:12px;border-radius:8px;padding:10px 14px;font-size:13px;display:none;line-height:1.7}
+  .status.err{display:block;background:#fef2f2;border:1px solid #fecaca;color:var(--danger)}
+  .status.ok{display:block;background:#f0fdf4;border:1px solid #bbf7d0;color:var(--ok)}
+  .status .mono{font-family:var(--mono)}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+  .view-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  #tree{max-height:560px;overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.9}
+  .tnode{margin-left:0}
+  .tkids{margin-left:20px;border-left:1px dashed var(--line);padding-left:8px}
+  .trow{display:flex;align-items:baseline;gap:6px;white-space:pre-wrap;word-break:break-all}
+  .caret{border:none;background:none;cursor:pointer;color:var(--muted);font-size:11px;width:16px;
+    padding:0;flex-shrink:0;font-family:var(--mono);transition:.12s}
+  .caret:hover{color:var(--primary)}
+  .caret.leaf{visibility:hidden}
+  .tkey{color:#7c3aed;font-weight:600}
+  .tmeta{color:var(--muted);font-size:12px}
+  .tstr{color:var(--ok)} .tnum{color:var(--primary)} .tbool{color:#ea580c} .tnull{color:var(--muted)}
+  .tmore{color:var(--muted);font-size:12px;padding:6px 0 0 24px;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+
+  .stats{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;
+    display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .stat{background:#f8fafc;border:1px solid var(--line);border-radius:7px;padding:8px 12px;
+    display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+  .stat b{font-family:var(--mono);font-size:14px;color:var(--ink)}
+
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">{}</div>
+  <h1>JSON 格式化校验</h1>
+  <span class="tagline">JSON格式化 · JSON校验 · JSON解析 · 错误定位 · 树形视图</span>
+  <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：输入与操作 -->
+  <section class="card">
+    <div class="toolbar">
+      <span style="font-size:13px;color:var(--muted)">缩进</span>
+      <div class="seg" id="indentSeg">
+        <button data-v="2" class="on">2 空格</button>
+        <button data-v="4">4 空格</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="sortKeys"> 键排序（递归 A→Z）</label>
+    </div>
+    <div class="editor-wrap" id="editorWrap">
+      <textarea id="src" spellcheck="false" placeholder='在此粘贴 JSON，例如：{"name":"AI打工人","ok":true}'></textarea>
+    </div>
+    <div class="drop-hint">可直接粘贴 JSON 文本，或把 .json 文件拖进上方输入框（≤5MB）</div>
+    <div class="status" id="status"></div>
+    <div class="btn-row">
+      <button class="btn" id="fmtBtn">格式化</button>
+      <button class="btn ghost" id="minBtn">压缩（去空白）</button>
+      <button class="btn ghost" id="copyCompactBtn">复制 · 紧凑单行</button>
+      <button class="btn ghost" id="copyJsBtn">复制 · JS 对象字面量</button>
+      <button class="btn ghost" id="clearBtn">清空</button>
+    </div>
+  </section>
+
+  <!-- 右：树形视图与统计 -->
+  <section class="card">
+    <div class="view-bar">
+      <div class="seg" id="viewSeg">
+        <button data-v="tree" class="on">树形视图</button>
+        <button data-v="raw">原始文本</button>
+      </div>
+    </div>
+    <div id="tree"><div style="font-size:13px;color:var(--muted);font-family:'Segoe UI','Microsoft YaHei',sans-serif">左侧输入合法 JSON 后，这里显示可折叠的树形结构</div></div>
+    <textarea id="rawView" spellcheck="false" style="display:none;width:100%;height:560px;border:1px solid var(--line);border-radius:8px;padding:12px;font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);outline:none;resize:vertical;white-space:pre;overflow:auto" readonly></textarea>
+    <div class="stats" id="stats" style="display:none">
+      <div class="stat"><span>层级深度</span><b id="stDepth">-</b></div>
+      <div class="stat"><span>键总数</span><b id="stKeys">-</b></div>
+      <div class="stat"><span>数组元素</span><b id="stItems">-</b></div>
+      <div class="stat"><span>总体积</span><b id="stSize">-</b></div>
+    </div>
+  </section>
+</main>
+
+<footer>© AI 打工人工具箱 · JSON 格式化校验 · 所有解析均在浏览器本地完成，接口返回、配置文件等敏感 JSON 不出设备。</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX_BYTES = 5 * 1024 * 1024; // 5MB 行内限制
+const state = { indent: 2, sortKeys: false, parsed: null, lastText: '' };
+
+/*__PURE_START__*/
+/* ===== 纯函数区（可脱离 DOM 单测） ===== */
+
+// 把字符偏移换算成 1-based 行/列
+function lineColAt(text, idx){
+  const upto = text.slice(0, idx);
+  const line = (upto.match(/\n/g) || []).length + 1;
+  const lastNL = upto.lastIndexOf('\n');
+  return { line: line, col: idx - lastNL };
+}
+
+// 迷你 JSON 语法扫描器：返回 null（合法）或 {index,line,col,message}
+// 自带实现而非依赖 JSON.parse 报错文案，保证各环境一致的行列定位
+function findJsonError(text){
+  var n = text.length, i = 0;
+  function fail(idx, msg){
+    var lc = lineColAt(text, idx);
+    return { index: idx, line: lc.line, col: lc.col, message: msg };
+  }
+  function skipWs(){
+    while (i < n){ var c = text[i]; if (c === ' ' || c === '\t' || c === '\n' || c === '\r') i++; else break; }
+  }
+  function parseStr(){
+    i++; // 开引号
+    while (i < n){
+      var c = text[i];
+      if (c === '"'){ i++; return null; }
+      if (c === '\\'){
+        i++;
+        if (i >= n) return fail(i, '字符串转义不完整');
+        var e = text[i];
+        if ('"\\/bfnrtu'.indexOf(e) < 0) return fail(i - 1, '非法转义符 \\' + e);
+        if (e === 'u'){
+          var hex = text.substr(i + 1, 4);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) return fail(i, '\\u 之后需要 4 位十六进制数字');
+          i += 5;
+        } else i++;
+        continue;
+      }
+      if (c.charCodeAt(0) < 0x20) return fail(i, '字符串内含未转义的控制字符');
+      i++;
+    }
+    return fail(i, '字符串未闭合（缺少 \"）');
+  }
+  function parseNum(){
+    var start = i;
+    if (text[i] === '-') i++;
+    if (text[i] === '0'){ i++; }
+    else if (text[i] >= '1' && text[i] <= '9'){ i++; while (i < n && text[i] >= '0' && text[i] <= '9') i++; }
+    else return fail(start, '非法数字');
+    if (i < n && text[i] === '.'){
+      i++;
+      if (!(i < n && text[i] >= '0' && text[i] <= '9')) return fail(i, '小数点后缺少数字');
+      while (i < n && text[i] >= '0' && text[i] <= '9') i++;
+    }
+    if (i < n && (text[i] === 'e' || text[i] === 'E')){
+      i++;
+      if (i < n && (text[i] === '+' || text[i] === '-')) i++;
+      if (!(i < n && text[i] >= '0' && text[i] <= '9')) return fail(i, '指数部分缺少数字');
+      while (i < n && text[i] >= '0' && text[i] <= '9') i++;
+    }
+    if (i < n && ',]} \t\r\n'.indexOf(text[i]) < 0) return fail(i, '数字后出现非法字符 "' + text[i] + '"');
+    return null;
+  }
+  function parseValue(depth){
+    if (depth > 2000) return fail(i, '嵌套过深（>2000 层），已停止解析');
+    skipWs();
+    if (i >= n) return fail(i, 'JSON 不完整：意外结尾');
+    var c = text[i];
+    if (c === '{') return parseObj(depth);
+    if (c === '[') return parseArr(depth);
+    if (c === '"') return parseStr();
+    if (c === '-' || (c >= '0' && c <= '9')) return parseNum();
+    if (text.substr(i, 4) === 'true'){ i += 4; return null; }
+    if (text.substr(i, 5) === 'false'){ i += 5; return null; }
+    if (text.substr(i, 4) === 'null'){ i += 4; return null; }
+    return fail(i, '非法字符 "' + c + '"（此处应为值、对象、数组或 true/false/null）');
+  }
+  function parseObj(depth){
+    i++; skipWs();
+    if (i < n && text[i] === '}'){ i++; return null; }
+    while (true){
+      skipWs();
+      if (i >= n) return fail(i, '对象不完整：缺少 "}"');
+      if (text[i] !== '"') return fail(i, '对象的键必须是双引号字符串（不能用单引号或裸键）');
+      var r1 = parseStr(); if (r1) return r1;
+      skipWs();
+      if (i >= n) return fail(i, '对象不完整：键后缺少 ":"');
+      if (text[i] !== ':') return fail(i, '键后缺少 ":"');
+      i++;
+      var r2 = parseValue(depth + 1); if (r2) return r2;
+      skipWs();
+      if (i < n && text[i] === ','){ i++; continue; }
+      if (i < n && text[i] === '}'){ i++; return null; }
+      if (i >= n) return fail(i, '对象不完整：缺少 "}"');
+      return fail(i, '缺少 "," 或 "}"');
+    }
+  }
+  function parseArr(depth){
+    i++; skipWs();
+    if (i < n && text[i] === ']'){ i++; return null; }
+    while (true){
+      var r = parseValue(depth + 1); if (r) return r;
+      skipWs();
+      if (i < n && text[i] === ','){ i++; continue; }
+      if (i < n && text[i] === ']'){ i++; return null; }
+      if (i >= n) return fail(i, '数组不完整：缺少 "]"');
+      return fail(i, '缺少 "," 或 "]"');
+    }
+  }
+  var err = parseValue(0);
+  if (err) return err;
+  skipWs();
+  if (i < n) return fail(i, 'JSON 结束后有多余内容');
+  return null;
+}
+
+// 迭代统计：层级深度 / 键总数 / 数组元素总数 / 节点数
+function iterStats(v){
+  var maxDepth = 0, keys = 0, items = 0, nodes = 0;
+  var st = [[v, 1]];
+  while (st.length){
+    var cur = st.pop(), x = cur[0], d = cur[1];
+    nodes++;
+    // 深度只统计容器层级（对象/数组），叶子值不计层
+    if (x !== null && typeof x === 'object' && d > maxDepth) maxDepth = d;
+    if (Array.isArray(x)){
+      items += x.length;
+      for (var a = 0; a < x.length; a++) st.push([x[a], d + 1]);
+    } else if (x && typeof x === 'object'){
+      for (var k in x) if (Object.prototype.hasOwnProperty.call(x, k)){ keys++; st.push([x[k], d + 1]); }
+    }
+  }
+  return { maxDepth: maxDepth, keys: keys, items: items, nodes: nodes };
+}
+
+// 递归键排序（返回新对象）
+function sortKeysDeep(v, depth){
+  depth = depth || 0;
+  if (depth > 2000) return v;
+  if (Array.isArray(v)) return v.map(function(x){ return sortKeysDeep(x, depth + 1); });
+  if (v && typeof v === 'object'){
+    var o = {};
+    Object.keys(v).sort().forEach(function(k){ o[k] = sortKeysDeep(v[k], depth + 1); });
+    return o;
+  }
+  return v;
+}
+
+// JSON 值 → JS 对象字面量（合法标识符键不加引号，2 空格缩进）
+function toJsLiteral(v){
+  var IND = '  ', depth = 0;
+  var IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+  function ser(x){
+    if (x === null) return 'null';
+    var t = typeof x;
+    if (t === 'string') return JSON.stringify(x);
+    if (t === 'number') return String(x);
+    if (t === 'boolean') return String(x);
+    if (Array.isArray(x)){
+      if (!x.length) return '[]';
+      depth++;
+      var pad = IND.repeat(depth);
+      var items = x.map(function(c){ return pad + ser(c); });
+      depth--;
+      return '[\n' + items.join(',\n') + '\n' + IND.repeat(depth) + ']';
+    }
+    var ks = Object.keys(x);
+    if (!ks.length) return '{}';
+    depth++;
+    var pad2 = IND.repeat(depth);
+    var items2 = ks.map(function(k){
+      return pad2 + (IDENT.test(k) ? k : JSON.stringify(k)) + ': ' + ser(x[k]);
+    });
+    depth--;
+    return '{\n' + items2.join(',\n') + '\n' + IND.repeat(depth) + '}';
+  }
+  return ser(v);
+}
+/*__PURE_END__*/
+
+/* ===== 状态栏 ===== */
+function showErr(html){ var s = $('status'); s.className = 'status err'; s.innerHTML = '✕ ' + html; }
+function showOk(html){ var s = $('status'); s.className = 'status ok'; s.innerHTML = '✓ ' + html; }
+function hideStatus(){ $('status').className = 'status'; }
+
+/* ===== 校验与解析入口 ===== */
+function tryParse(text){
+  // 1) 迷你扫描器定位语法错误（行列号）
+  var err = findJsonError(text);
+  if (err){
+    showErr('<b>JSON 语法错误</b> · 第 <span class="mono">' + err.line + '</span> 行 第 <span class="mono">' + err.col + '</span> 列：' + escapeHtml(err.message));
+    state.parsed = null;
+    return null;
+  }
+  // 2) 扫描器通过后用 JSON.parse 取值（兜底极端情况）
+  try {
+    var val = JSON.parse(text);
+    state.parsed = val;
+    return val;
+  } catch (e) {
+    showErr('JSON 解析失败：' + escapeHtml(e.message));
+    state.parsed = null;
+    return null;
+  }
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"]/g, function(c){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c];
+  });
+}
+
+/* ===== 实时校验（防抖 300ms） ===== */
+var debounceTimer = null;
+$('src').addEventListener('input', function(){
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(liveCheck, 300);
+});
+function liveCheck(){
+  var text = $('src').value;
+  state.lastText = text;
+  if (!text.trim()){ hideStatus(); state.parsed = null; renderEmpty(); return; }
+  var bytes = new TextEncoder().encode(text).length;
+  if (bytes > MAX_BYTES){
+    showErr('输入超过 5MB 行内限制（当前约 <span class="mono">' + fmtSize(bytes) + '</span>），请缩小后重试');
+    state.parsed = null;
+    return;
+  }
+  var val = tryParse(text);
+  if (val !== null || state.parsed !== null){
+    if (val !== null){
+      var st = iterStats(val);
+      showOk('JSON 校验通过 · 深度 <span class="mono">' + st.maxDepth + '</span> 层 · 键 <span class="mono">' + st.keys + '</span> 个 · ' + fmtSize(bytes));
+      renderStats(st, bytes, text.length);
+      renderTree(val);
+    }
+  } else {
+    renderStats(null, 0, 0);
+    renderEmpty();
+  }
+}
+
+function fmtSize(b){
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(2) + ' MB';
+}
+
+function renderStats(st, bytes, chars){
+  var box = $('stats');
+  if (!st){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  $('stDepth').textContent = st.maxDepth;
+  $('stKeys').textContent = st.keys;
+  $('stItems').textContent = st.items;
+  $('stSize').textContent = fmtSize(bytes) + ' / ' + chars + ' 字符';
+}
+
+/* ===== 树形视图（可折叠，默认展开前 2 层，超量截断） ===== */
+var NODE_LIMIT = 4000;
+function renderEmpty(){
+  $('tree').innerHTML = '<div style="font-size:13px;color:var(--muted);font-family:\'Segoe UI\',\'Microsoft YaHei\',sans-serif">左侧输入合法 JSON 后，这里显示可折叠的树形结构</div>';
+  if ($('viewSeg').querySelector('.on').dataset.v === 'raw') $('rawView').value = '';
+}
+function renderTree(root){
+  if ($('viewSeg').querySelector('.on').dataset.v === 'raw') return;
+  var box = $('tree');
+  box.innerHTML = '';
+  var budget = { left: NODE_LIMIT };
+  box.appendChild(buildNode('', root, 1, true));
+  if (budget.left <= 0){
+    var more = document.createElement('div');
+    more.className = 'tmore';
+    more.textContent = '… 节点过多，仅显示前 ' + NODE_LIMIT + ' 个节点，完整内容请切到「原始文本」视图';
+    box.appendChild(more);
+  }
+}
+function buildNode(keyLabel, val, depth, isRoot){
+  var wrap = document.createElement('div');
+  wrap.className = 'tnode';
+  var row = document.createElement('div');
+  row.className = 'trow';
+  var isObj = val !== null && typeof val === 'object';
+  var caret = document.createElement('button');
+  caret.className = 'caret' + (isObj ? '' : ' leaf');
+  var kl = document.createElement('span');
+  if (isObj){
+    var isArr = Array.isArray(val);
+    var cnt = isArr ? val.length : Object.keys(val).length;
+    caret.textContent = '▾';
+    kl.innerHTML = (keyLabel ? '<span class="tkey">' + escapeHtml(keyLabel) + '</span>: ' : '') +
+      '<span class="tmeta">' + (isArr ? 'Array(' + cnt + ')' : 'Object{' + cnt + '}') + '</span>';
+    var kids = document.createElement('div');
+    kids.className = 'tkids';
+    var collapsed = depth >= 3; // 默认展开前 2 层
+    function setCollapsed(c){
+      kids.style.display = c ? 'none' : '';
+      caret.textContent = c ? '▸' : '▾';
+    }
+    caret.onclick = function(){ setCollapsed(kids.style.display === 'none'); };
+    setCollapsed(collapsed);
+    var push = function(k, v){
+      if (budget.left <= 0) return;
+      budget.left--;
+      kids.appendChild(buildNode(isArr ? '[' + k + ']' : k, v, depth + 1, false));
+    };
+    if (isArr){ for (var ai = 0; ai < val.length; ai++) push(ai, val[ai]); }
+    else { for (var k in val) if (Object.prototype.hasOwnProperty.call(val, k)) push(k, val[k]); }
+    wrap.appendChild(row); wrap.appendChild(kids);
+  } else {
+    caret.textContent = '·';
+    var vHtml, cls;
+    if (val === null){ vHtml = 'null'; cls = 'tnull'; }
+    else if (typeof val === 'string'){ vHtml = '"' + escapeHtml(val) + '"'; cls = 'tstr'; }
+    else { vHtml = String(val); cls = (typeof val === 'number') ? 'tnum' : 'tbool'; }
+    kl.innerHTML = (keyLabel ? '<span class="tkey">' + escapeHtml(keyLabel) + '</span>: ' : '') +
+      '<span class="' + cls + '">' + vHtml + '</span>';
+    wrap.appendChild(row);
+  }
+  row.appendChild(caret);
+  row.appendChild(kl);
+  return wrap;
+}
+
+/* ===== 视图切换 / 缩进 / 排序控件 ===== */
+$('viewSeg').querySelectorAll('button').forEach(function(b){
+  b.onclick = function(){
+    $('viewSeg').querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    var v = b.dataset.v;
+    $('tree').style.display = v === 'tree' ? '' : 'none';
+    $('rawView').style.display = v === 'raw' ? '' : 'none';
+    if (v === 'raw' && state.parsed !== null) $('rawView').value = $('src').value;
+    if (v === 'tree') renderTree(state.parsed);
+  };
+});
+$('indentSeg').querySelectorAll('button').forEach(function(b){
+  b.onclick = function(){
+    $('indentSeg').querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    state.indent = +b.dataset.v;
+    if (state.parsed !== null) applyOutput(JSON.stringify(maybeSort(state.parsed), null, state.indent));
+  };
+});
+$('sortKeys').onchange = function(){
+  state.sortKeys = $('sortKeys').checked;
+  if (state.parsed !== null) applyOutput(JSON.stringify(maybeSort(state.parsed), null, state.indent));
+};
+function maybeSort(v){ return state.sortKeys ? sortKeysDeep(v) : v; }
+
+/* ===== 格式化 / 压缩 / 复制 / 清空 ===== */
+function applyOutput(text){
+  $('src').value = text;
+  state.lastText = text;
+  liveCheck();
+  if ($('viewSeg').querySelector('.on').dataset.v === 'raw') $('rawView').value = text;
+}
+$('fmtBtn').onclick = function(){
+  var text = $('src').value;
+  if (!text.trim()){ showErr('请先粘贴或拖入 JSON 内容'); return; }
+  var val = tryParse(text);
+  if (val === null && state.parsed === null) return;
+  var out = JSON.stringify(maybeSort(state.parsed), null, state.indent);
+  applyOutput(out);
+};
+$('minBtn').onclick = function(){
+  var text = $('src').value;
+  if (!text.trim()){ showErr('请先粘贴或拖入 JSON 内容'); return; }
+  var val = tryParse(text);
+  if (val === null && state.parsed === null) return;
+  applyOutput(JSON.stringify(maybeSort(state.parsed)));
+};
+function copyText(s, btn){
+  function done(){ var t = btn.textContent; btn.textContent = '✓ 已复制'; setTimeout(function(){ btn.textContent = t; }, 1200); }
+  function fallback(){
+    var ta = document.createElement('textarea');
+    ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { btn.textContent = '✕ 复制失败'; }
+    ta.remove();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(s).then(done, fallback);
+  } else fallback();
+}
+$('copyCompactBtn').onclick = function(){
+  if (state.parsed === null){ showErr('当前内容不是合法 JSON，无法复制'); return; }
+  copyText(JSON.stringify(maybeSort(state.parsed)), $('copyCompactBtn'));
+};
+$('copyJsBtn').onclick = function(){
+  if (state.parsed === null){ showErr('当前内容不是合法 JSON，无法复制'); return; }
+  copyText(toJsLiteral(maybeSort(state.parsed)), $('copyJsBtn'));
+};
+$('clearBtn').onclick = function(){
+  $('src').value = ''; state.parsed = null; hideStatus(); renderStats(null, 0, 0); renderEmpty();
+};
+
+/* ===== 拖入 .json 文件（≤5MB） ===== */
+var editorWrap = $('editorWrap');
+editorWrap.addEventListener('dragover', function(e){ e.preventDefault(); editorWrap.classList.add('drag'); });
+editorWrap.addEventListener('dragleave', function(){ editorWrap.classList.remove('drag'); });
+editorWrap.addEventListener('drop', function(e){
+  e.preventDefault(); editorWrap.classList.remove('drag');
+  var f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  if (f.size > MAX_BYTES){ showErr('文件超过 5MB 行内限制（' + fmtSize(f.size) + '）'); return; }
+  var reader = new FileReader();
+  reader.onload = function(){ applyOutput(String(reader.result)); };
+  reader.onerror = function(){ showErr('文件读取失败，请重试'); };
+  reader.readAsText(f, 'utf-8');
+});
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"JSON格式化工具","url":"https://aidagongren.com/json-format/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线JSON格式化与校验工具，支持JSON解析错误行列定位、一键压缩、树形折叠视图、键排序与体积统计。全部在浏览器本地处理，数据不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["JSON格式化（缩进 2/4）与一键压缩","JSON校验错误行列定位","树形折叠视图与原始文本双视图","键排序与体积统计"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的 JSON 数据上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部解析、格式化与校验都在浏览器本地完成，数据不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"JSON 格式化工具支持多大的文件？错误定位准吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持 5MB 以内的 JSON 文本或文件拖入。语法错误会精确提示到行与列，错误定位由内置扫描器完成，不受浏览器差异影响；1MB 级别的 JSON 格式化通常在 1 秒内完成。"}},
+ {"@type":"Question","name":"JSON 校验和格式化要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>JSON 格式化 · JSON 校验与解析工具</h2>
+  <p>这是一款免费在线 JSON 格式化工具，提供 JSON 校验与 JSON 解析能力：粘贴或拖入 JSON 后即可格式化（缩进 2/4 空格）、一键压缩、按行列号精确定位语法错误，并支持树形折叠视图、递归键排序、紧凑单行与 JS 对象字面量复制、层级深度与体积统计。全部处理在浏览器本地完成，数据不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

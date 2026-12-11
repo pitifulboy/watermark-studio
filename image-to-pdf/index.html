@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<!--
+  图片合成PDF工具（G-012）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:   批量图片按顺序合成单个 PDF（每图一页），支持拖动排序、
+          页面尺寸（自适应/A4/正方形）、页边距与 JPEG 画质；
+          全部在浏览器本地处理，图片不上传
+  架构:    pdf-lib 1.17.1（自托管 UMD）生成 PDF
+           规格见 docs/11-batch2-plan.md §G-012、docs/12-batch2-design.md §3
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages/
+           （scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- TDK -->
+<title>图片转PDF - 免费图片合成PDF/JPG转PDF · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线图片转PDF工具，浏览器本地处理，图片不上传服务器。支持JPG转PDF、批量图片合成一个PDF，可拖动调整页序，页面尺寸自适应/A4/正方形，边距与画质可调，隐私安全无需注册。">
+<meta name="keywords" content="图片转PDF,图片合成PDF,JPG转PDF,照片转PDF,image to pdf,jpg to pdf">
+<!-- 百度移动适配声明 -->
+<meta name="applicable-device" content="pc,mobile">
+<!-- 规范地址 -->
+<link rel="canonical" href="https://aidagongren.com/image-to-pdf/">
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="图片转PDF - 免费图片合成PDF/JPG转PDF · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线图片转PDF工具，浏览器本地处理，图片不上传服务器。支持JPG转PDF、批量图片合成一个PDF，可拖动调整页序，页面尺寸自适应/A4/正方形，边距与画质可调。">
+<meta property="og:url" content="https://aidagongren.com/image-to-pdf/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232563eb'/><text x='16' y='21' font-size='14' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>AI</text></svg>">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* 上传区 */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+
+  /* 行内提示 */
+  .msg{display:none;margin-top:10px;font-size:13px;border-radius:6px;padding:9px 12px;line-height:1.5}
+  .msg.err{display:block;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .msg.warn{display:block;background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .msg.info{display:block;background:var(--primary-soft);color:var(--primary-dark);border:1px solid #bfdbfe}
+
+  /* 图片列表（可拖动排序） */
+  .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .thumb{position:relative;width:104px;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+    background:#f1f5f9;cursor:grab;transition:.12s}
+  .thumb.dragging{opacity:.4}
+  .thumb.over{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+  .thumb img{width:100%;height:78px;object-fit:cover;display:block;pointer-events:none}
+  .thumb .ord{position:absolute;top:0;left:0;width:20px;height:20px;background:var(--primary);color:#fff;
+    font-size:11px;line-height:20px;text-align:center;border-radius:0 0 6px 0}
+  .thumb .rm{position:absolute;top:0;right:0;width:20px;height:20px;background:rgba(15,23,42,.65);
+    color:#fff;font-size:12px;border:none;cursor:pointer;line-height:20px;text-align:center;border-radius:0 0 0 6px}
+  .thumb .name{font-size:10px;color:var(--muted);padding:4px 5px;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;background:#fff;border-top:1px solid var(--line)}
+
+  /* 控件 */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:52px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 20px;font-size:12px;color:var(--muted)}
+
+  /* SEO 说明区（正常排版，不隐藏） */
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.9}
+  .seo-note h2{font-size:14px;color:var(--ink);margin-bottom:6px;font-weight:700}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>图片转PDF</h1>
+  <span class="tagline">图片合成PDF / JPG转PDF · 批量 · 拖动排序</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传 + 排序列表 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽图片到此处</div>
+      <div class="small">支持 JPG / PNG / WebP 批量合成 PDF（每图一页），可拖动缩略图调整顺序</div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="btn-row">
+      <button class="btn" id="exportBtn" disabled>📄 合成 PDF 并下载</button>
+      <button class="btn ghost" id="clearBtn">清空列表</button>
+    </div>
+  </section>
+
+  <!-- 右：页面设置 -->
+  <aside class="card">
+    <div class="group">
+      <h3>页面尺寸</h3>
+      <div class="seg" id="sizeSeg">
+        <button data-v="auto" class="on">自适应图片</button>
+        <button data-v="a4">A4</button>
+        <button data-v="square">正方形</button>
+      </div>
+      <div style="height:12px"></div>
+      <div class="hint" style="margin-left:0">
+        自适应：每页大小随图片尺寸；A4：图片等比缩放居中；正方形：以图片较长边为边长
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>页边距</h3>
+      <div class="row"><label>边距</label><input type="range" id="margin" min="0" max="40" value="0"><span class="val" id="marginV">0 pt</span></div>
+      <div class="hint">0~40 pt，图片与页面四边留白</div>
+    </div>
+
+    <div class="group">
+      <h3>JPEG 画质</h3>
+      <div class="row"><label>画质</label><input type="range" id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
+      <div class="hint">合成时统一转码为 JPEG 压缩，画质越高 PDF 体积越大</div>
+    </div>
+
+    <div class="group">
+      <h3>导出进度</h3>
+      <div class="row"><span id="progress" style="font-size:12px;color:var(--muted)">就绪</span></div>
+    </div>
+  </aside>
+</main>
+
+<!-- SEO 功能说明区 -->
+<section class="seo-note">
+  <h2>关于图片转 PDF</h2>
+  <p>这是一款免费在线图片转PDF工具，支持 JPG 转 PDF 和多张图片合成一个 PDF，缩略图可拖动调整页序，页面尺寸可选自适应图片、A4 或正方形，页边距 0~40pt、JPEG 画质均可调。所有合成均在浏览器本地完成，图片不会上传服务器，适合把扫描件、票据、证件照批量整理成单个 PDF 文件，打开即用无需注册。</p>
+</section>
+
+<footer>© AI 打工人工具箱 · 图片合成PDF，所有处理均在浏览器本地完成，文件不出设备。</footer>
+
+<!-- 结构化数据 1：WebApplication -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"图片转PDF","url":"https://aidagongren.com/image-to-pdf/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线图片转PDF工具，浏览器本地处理，图片不上传服务器。支持JPG转PDF、批量图片合成一个PDF，可拖动调整页序，页面尺寸自适应/A4/正方形，边距与画质可调。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["批量图片合成单个 PDF","拖动缩略图调整页序","页面尺寸 自适应/A4/正方形","页边距 0~40pt 与 JPEG 画质可调","浏览器本地处理，文件不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<!-- 结构化数据 2：FAQPage -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文件上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，文件不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"图片转PDF支持什么格式？页序能调整吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持 JPG / PNG / WebP 等常见图片格式批量上传，每张图片一页；拖动缩略图即可调整页面顺序，页面尺寸可选自适应 / A4 / 正方形。"}},
+ {"@type":"Question","name":"这个工具免费吗？要不要注册？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<script src="./pdf-lib.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ── 状态 ── */
+const state = {
+  images: [],   // {name, file, img, thumbURL, w, h}
+  size: 'auto', // auto | a4 | square
+};
+
+/* ── 行内消息 ── */
+function showMsg(text, kind){ const m = $('msg'); m.textContent = text; m.className = 'msg ' + kind; }
+function hideMsg(){ $('msg').className = 'msg'; }
+
+/* ── 上传区 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+// 解码用：createImageBitmap 优先，失败降级 Image + objectURL
+async function decode(file){
+  try{ return { bmp: await createImageBitmap(file), via: 'bitmap' }; }
+  catch(e){
+    return await new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => res({ bmp: img, via: 'img', url });
+      img.onerror = rej;
+      img.src = url;
+    });
+  }
+}
+
+function addFiles(files){
+  let added = 0, skipped = 0;
+  const list = [...files];
+  list.forEach(f => {
+    if (!f.type.startsWith('image/')){ skipped++; return; }
+    if (f.size > 100 * 1024 * 1024){ skipped++; return; }
+    added++;
+    decode(f).then(({ bmp, via, url }) => {
+      const w = bmp.width, h = bmp.height;
+      state.images.push({
+        name: f.name, file: f, img: bmp, via, objURL: url || '',
+        thumbURL: url || '', // img 降级时直接复用 objectURL 作缩略图
+        w, h,
+      });
+      // bitmap 路径：缩略图单独生成 objectURL
+      if (via === 'bitmap'){
+        state.images[state.images.length - 1].thumbURL = URL.createObjectURL(f);
+      }
+      renderThumbs();
+    }).catch(() => { skipped++; added--; renderThumbs(); });
+  });
+  setTimeout(() => {
+    if (skipped) showMsg('已跳过 ' + skipped + ' 个非图片或超大（>100MB）文件', 'warn');
+    else if (added) hideMsg();
+    if (added) showMsg('已添加 ' + added + ' 张图片，可拖动缩略图调整页序', 'info');
+  }, 200);
+}
+
+/* ── 缩略图列表（HTML5 拖动排序）── */
+let dragIdx = -1;
+function renderThumbs(){
+  const box = $('thumbs'); box.innerHTML = '';
+  state.images.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.draggable = true;
+    d.title = it.name + '（' + it.w + '×' + it.h + '）· 拖动排序';
+    d.innerHTML =
+      '<span class="ord">' + (i + 1) + '</span>' +
+      '<img src="' + it.thumbURL + '" alt="' + it.name + '缩略图">' +
+      '<button class="rm" title="移除" aria-label="移除' + it.name + '">×</button>' +
+      '<div class="name">' + it.name + '</div>';
+    d.querySelector('.rm').onclick = e => {
+      e.stopPropagation();
+      if (it.objURL) URL.revokeObjectURL(it.objURL);
+      if (it.via === 'bitmap' && it.thumbURL !== it.objURL) URL.revokeObjectURL(it.thumbURL);
+      if (it.via === 'bitmap' && it.img.close) it.img.close(); // 释放位图
+      state.images.splice(i, 1);
+      renderThumbs();
+    };
+    /* 拖动排序事件 */
+    d.addEventListener('dragstart', () => { dragIdx = i; d.classList.add('dragging'); });
+    d.addEventListener('dragend', () => { d.classList.remove('dragging'); });
+    d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
+    d.addEventListener('dragleave', () => d.classList.remove('over'));
+    d.addEventListener('drop', e => {
+      e.preventDefault();
+      d.classList.remove('over');
+      if (dragIdx < 0 || dragIdx === i) return;
+      const moved = state.images.splice(dragIdx, 1)[0];
+      state.images.splice(i, 0, moved);
+      dragIdx = -1;
+      renderThumbs();
+    });
+    box.appendChild(d);
+  });
+  $('exportBtn').disabled = !state.images.length;
+  if (!state.images.length) hideMsg();
+}
+
+/* ── 设置控件 ── */
+$('sizeSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('sizeSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); state.size = b.dataset.v;
+});
+$('margin').oninput = () => { $('marginV').textContent = $('margin').value + ' pt'; };
+$('quality').oninput = () => { $('qualityV').textContent = $('quality').value + '%'; };
+
+/* ── 合成 PDF（pdf-lib）── */
+const A4W = 595.28, A4H = 841.89;
+
+// 图片统一转码为 JPEG（画质滑杆），返回 Uint8Array
+async function toJpegBytes(it, quality){
+  const c = document.createElement('canvas');
+  c.width = it.w; c.height = it.h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; // PNG 透明背景铺白底
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(it.img, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', quality));
+  c.width = 0; c.height = 0; // 释放位图
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+$('exportBtn').onclick = async () => {
+  if (!state.images.length) return;
+  const margin = +$('margin').value;
+  const quality = (+$('quality').value) / 100;
+  const btn = $('exportBtn');
+  btn.disabled = true;
+  $('clearBtn').disabled = true;
+  try{
+    const { PDFDocument } = PDFLib;
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < state.images.length; i++){
+      const it = state.images[i];
+      $('progress').textContent = '转码并写入 ' + (i + 1) + ' / ' + state.images.length + '：' + it.name;
+      const jpg = await toJpegBytes(it, quality);
+      const img = await doc.embedJpg(jpg);
+      let pw, ph;
+      if (state.size === 'a4'){
+        pw = A4W; ph = A4H;
+      } else if (state.size === 'square'){
+        pw = ph = Math.max(it.w, it.h) + margin * 2;
+      } else { // 自适应图片
+        pw = it.w + margin * 2; ph = it.h + margin * 2;
+      }
+      const page = doc.addPage([pw, ph]);
+      // 等比缩放至（页面 - 2×边距）内并居中
+      const maxW = pw - margin * 2, maxH = ph - margin * 2;
+      const scale = Math.min(maxW / it.w, maxH / it.h);
+      const dw = it.w * scale, dh = it.h * scale;
+      page.drawImage(img, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+      await new Promise(r => setTimeout(r, 0)); // 让出主线程刷新进度
+    }
+    $('progress').textContent = '生成 PDF 文件…';
+    const bytes = await doc.save();
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    // 文件名：首个图片原名 _合成.pdf
+    const first = state.images[0].name.replace(/\.[^.]+$/, '');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = first + '_合成.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $('progress').textContent = '完成：' + state.images.length + ' 页 · ' + (blob.size / 1024 / 1024).toFixed(2) + 'MB';
+    showMsg('PDF 已生成并开始下载（' + state.images.length + ' 页）', 'info');
+  }catch(e){
+    console.error(e);
+    showMsg('合成失败：' + e.message, 'err');
+    $('progress').textContent = '就绪';
+  }
+  btn.disabled = false;
+  $('clearBtn').disabled = false;
+};
+
+/* ── 清空 ── */
+$('clearBtn').onclick = () => {
+  state.images.forEach(it => {
+    if (it.objURL) URL.revokeObjectURL(it.objURL);
+    if (it.via === 'bitmap' && it.thumbURL !== it.objURL) URL.revokeObjectURL(it.thumbURL);
+    if (it.via === 'bitmap' && it.img.close) it.img.close();
+  });
+  state.images = [];
+  renderThumbs();
+  $('progress').textContent = '就绪';
+  hideMsg();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<!--
+  PDF 电子签名（G-030）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    上传 PDF → pdf.js 页面预览翻页 → 手写/上传签名 →
+           拖动定位、角部缩放、透明度可调、多页同位置批量盖章 →
+           pdf-lib embedPng 本地合成导出 _已签署.pdf
+  架构:    pdf.js（页面渲染）+ pdf-lib（盖章导出），均自托管本目录；
+           手写笔画引擎与 sign-pad 同款（中点法 quadraticCurveTo）；
+           跨页签名传递 localStorage('aidg_sign_tmp')，规格见
+           docs/15-batch3-plan.md §G-030 / docs/16-batch3-design.md §3
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages/
+           （scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- SEO 三件套（docs/10-seo.md §1） -->
+<title>PDF电子签名工具 - 免费在线PDF签名盖章 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线PDF电子签名工具，上传 PDF 后可手写签名或导入签名图片，拖动定位、角部缩放、透明度可调，支持多页同位置批量盖章，浏览器本地合成导出 _已签署.pdf。文件不上传服务器，隐私安全，打开即用无需注册。">
+<meta name="keywords" content="PDF签名,PDF电子签名,合同签字,PDF签署,签名盖章,手写签名,pdf sign,sign pdf online">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/pdf-sign/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PDF电子签名工具 - 免费在线PDF签名盖章 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线PDF电子签名工具，上传 PDF 后可手写签名或导入签名图片，拖动定位、角部缩放、透明度可调，支持多页同位置批量盖章，浏览器本地合成导出 _已签署.pdf。文件不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/pdf-sign/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3E签%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .gtag{font-family:var(--mono);font-size:11px;color:var(--muted);background:#f1f5f9;
+    border:1px solid var(--line);border-radius:5px;padding:2px 7px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* ── 上传区 ── */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .notice{font-size:13px;border-radius:6px;padding:8px 12px;margin-top:10px;display:none}
+  .notice.err{display:block;background:#fef2f2;color:#dc2626;border:1px solid #fecaca}
+  .notice.warn{display:block;background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .notice.ok{display:block;background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0}
+
+  /* ── 页面预览 ── */
+  .pagenav{display:none;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+  .pagenav .pno{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--ink);
+    background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:5px 12px}
+  .pv-outer{margin-top:12px;display:flex;justify-content:center;overflow:auto;
+    background:#f1f5f9;border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .pv-box{position:relative;display:inline-block;line-height:0;box-shadow:0 2px 12px rgba(15,23,42,.18);
+    border-radius:4px}
+  .pv-box canvas{display:block;max-width:100%;background:#fff;border-radius:4px}
+  #overlay{position:absolute;inset:0;cursor:default;line-height:1.3}
+  .empty-hint{font-size:14px;color:var(--muted);padding:40px;text-align:center}
+
+  /* 页面上的签名盖片 */
+  .stamp{position:absolute;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  .stamp:active{cursor:grabbing}
+  .stamp img{width:100%;height:100%;display:block;pointer-events:none}
+  .stamp.sel{outline:2px solid var(--primary);outline-offset:2px}
+  .stamp .handle{position:absolute;right:-8px;bottom:-8px;width:16px;height:16px;display:none;
+    background:var(--primary);border:2px solid #fff;border-radius:50%;cursor:nwse-resize;
+    box-shadow:0 1px 3px rgba(15,23,42,.3)}
+  .stamp.sel .handle{display:block}
+
+  /* ── 控件 ── */
+  .group{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);flex-shrink:0}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;min-width:40px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  .hint{font-size:11px;color:var(--muted);line-height:1.7;margin-top:6px}
+  input[type=file]{color:var(--muted);font-size:12px;max-width:100%}
+  .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer}
+  .chk input{accent-color:var(--primary);width:15px;height:15px;cursor:pointer}
+
+  /* 签名管理 */
+  .sig-list{display:flex;gap:10px;flex-wrap:wrap;min-height:44px}
+  .sig-item{position:relative;width:88px;height:52px;border:1px solid var(--line);border-radius:8px;
+    background:#f8fafc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='4' height='4' fill='%23e8edf4'/%3E%3Crect x='4' y='4' width='4' height='4' fill='%23e8edf4'/%3E%3C/svg%3E");
+    cursor:pointer;overflow:hidden;transition:.12s;display:flex;align-items:center;justify-content:center}
+  .sig-item img{max-width:92%;max-height:92%;display:block}
+  .sig-item:hover{border-color:#94a3b8}
+  .sig-item.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+  .sig-item .name{position:absolute;left:0;bottom:0;font-size:10px;color:#fff;background:rgba(15,23,42,.6);
+    padding:1px 5px;line-height:1.4}
+  .sig-item .del{position:absolute;top:0;right:0;width:16px;height:16px;line-height:14px;font-size:11px;
+    background:rgba(220,38,38,.85);color:#fff;border:none;cursor:pointer;border-radius:0 0 0 6px;display:none}
+  .sig-item:hover .del{display:block}
+  .sig-empty{font-size:12px;color:var(--muted);padding:8px 2px}
+
+  /* 手写板 */
+  .mini-pad-wrap{position:relative;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+  #miniPad{display:block;width:100%;height:150px;touch-action:none;cursor:crosshair;
+    -webkit-user-select:none;user-select:none}
+  .mini-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .mini-tools input[type=range]{width:110px;accent-color:var(--primary);height:4px}
+  .mini-tools .val{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 12px;font-size:12px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+  a:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  @media(max-width:640px){header{padding:12px 16px}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">签</div>
+  <h1>PDF 电子签名</h1>
+  <span class="gtag">G-030</span>
+  <span class="tagline">PDF签名 / 合同签字 / 签名盖章 · 批量签页</span>
+  <div class="privacy"><span class="dot"></span>本地处理，文件不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：PDF 预览与盖章 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽 PDF 到此处</div>
+      <div class="small">支持签名盖章的 PDF 合同 / 报告 / 审批单（≤100MB），全程本地处理</div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+    </div>
+    <div class="notice" id="notice"></div>
+
+    <div class="pagenav" id="pagenav">
+      <button class="btn ghost" id="prevBtn">◀ 上一页</button>
+      <span class="pno" id="pageNo">第 1 / 1 页</span>
+      <button class="btn ghost" id="nextBtn">下一页 ▶</button>
+      <span class="hint" style="margin:0 0 0 auto">翻页选择签署页，在页面上拖动签名调整位置</span>
+    </div>
+
+    <div class="pv-outer" id="pvOuter">
+      <div class="empty-hint" id="emptyHint">请先上传 PDF，再在右侧选择或手写一个签名盖章</div>
+      <div class="pv-box" id="pvBox" style="display:none">
+        <canvas id="pvCanvas"></canvas>
+        <div id="overlay"></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="stampBtn" disabled>✒ 盖章到当前页</button>
+      <button class="btn" id="exportBtn" disabled>⬇ 导出已签署 PDF</button>
+      <button class="btn ghost" id="resetBtn" disabled>清空全部盖章</button>
+    </div>
+  </section>
+
+  <!-- 右：签名管理与导出选项 -->
+  <aside class="card">
+    <div class="group">
+      <h3>签名管理（本页会话最多 3 个）</h3>
+      <div class="sig-list" id="sigList"><div class="sig-empty">暂无签名：可手写绘制或上传签名图片</div></div>
+      <p class="hint">点击签名选中为「当前签名」，再点左侧「盖章到当前页」；悬停缩略图右上角 × 可删除。</p>
+    </div>
+
+    <div class="group">
+      <h3>来源① · 手写签名</h3>
+      <div class="mini-pad-wrap"><canvas id="miniPad"></canvas></div>
+      <div class="mini-tools">
+        <span style="font-size:12px;color:var(--muted)">粗细</span>
+        <input type="range" id="penWidth" min="1" max="8" value="3">
+        <span class="val" id="penWidthV">3px</span>
+        <span class="seg" id="colorSeg">
+          <button data-c="#111827" class="on">黑</button>
+          <button data-c="#1d4ed8">蓝</button>
+          <button data-c="#dc2626">红</button>
+        </span>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" id="saveSigBtn" style="font-size:13px;padding:7px 14px">保存为签名</button>
+        <button class="btn ghost" id="undoBtn">↶ 撤销</button>
+        <button class="btn ghost" id="clearBtn">清空</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>来源② · 上传签名图</h3>
+      <div class="row" style="margin-bottom:0"><input type="file" id="sigFile" accept="image/png,image/jpeg,image/webp" style="flex:1"></div>
+      <p class="hint">支持 PNG / JPG / WebP，将自动转为透明底 PNG 后加入签名管理。</p>
+    </div>
+
+    <div class="group">
+      <h3>选中签名设置</h3>
+      <div class="row"><label>透明度</label><input type="range" id="opSlider" min="10" max="100" value="100"><span class="val" id="opVal">100%</span></div>
+      <div class="btn-row" style="margin-top:4px"><button class="btn ghost" id="delStampBtn" disabled>✕ 删除此签名</button></div>
+      <p class="hint">在页面上点击签名可选中：直接拖动定位，拖右下角圆点缩放大小。</p>
+    </div>
+
+    <div class="group">
+      <h3>导出选项</h3>
+      <label class="chk"><input type="checkbox" id="allPages">全部页同位置盖章</label>
+      <p class="hint">勾选后，当前页的所有签名会按相同位置批量盖到 PDF 每一页，适合整份合同逐页签字。</p>
+    </div>
+  </aside>
+</main>
+
+<section class="seo-note" style="max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.8">
+  <h2 style="font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px">PDF电子签名 · 合同签字盖章工具</h2>
+  <p>这是一款免费的在线 PDF电子签名 工具：上传 PDF 后可打开页内手写板直接书写签名，或上传签名图片（自动转透明底 PNG），把签名拖到任意页任意位置完成合同签字。签名支持拖动定位、角部缩放与透明度调节，勾选「全部页同位置盖章」即可把签名批量盖到每一页，导出为 <code style="font-family:var(--mono)">_已签署.pdf</code>，签名以图片资源嵌入 PDF。全部 PDF签名 操作在浏览器本地完成，文件不上传服务器，适合合同、投标书、审批单等敏感文档的电子签署，打开即用无需注册。配套的
+  <a href="../sign-pad/" style="color:var(--primary)">电子签名板</a> 可以先写好签名再一键发送过来。</p>
+</section>
+
+<script src="./pdf.min.js"></script>
+<script src="./pdf-lib.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const { PDFDocument } = PDFLib;
+
+/* ── pdf.js worker：加载失败自动降级 fake worker（file:// 兜底） ── */
+try { pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js'; } catch (e) { /* 降级主线程 */ }
+
+/* ── 状态 ── */
+const state = {
+  file: null,        // {name, bytes, doc, pageCount}
+  cur: 0,            // 当前页（0 基）
+  vp1: null,         // 当前页 scale=1 视口（含旋转）
+  sigs: [],          // 签名管理：最多 3 个 {id, name, uri, aspect(w/h 比→存 h/w)}
+  activeSig: null,   // 当前选中的签名 id
+  placements: {},    // 页号 → [{id, sigId, nx, ny, nw, opacity}]（归一化坐标，基于 vp1 尺寸）
+  selId: null,       // 选中的盖章 id
+  sigSeq: 0, stampSeq: 0,
+};
+
+const overlay = $('overlay'), pvBox = $('pvBox'), pvCanvas = $('pvCanvas');
+
+/* ── 行内提示（禁用 alert/confirm） ── */
+function showNotice(msg, type) {
+  const n = $('notice');
+  n.textContent = msg;
+  n.className = 'notice ' + type;
+  clearTimeout(n._t);
+  n._t = setTimeout(() => { n.className = 'notice'; n.textContent = ''; }, 6000);
+}
+
+/* ── PDF 上传 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); loadPDF(e.dataTransfer.files[0]); };
+fileInput.onchange = () => { loadPDF(fileInput.files[0]); fileInput.value = ''; };
+
+async function loadPDF(f) {
+  if (!f) return;
+  if (!/\.pdf$/i.test(f.name) || (f.type && f.type !== 'application/pdf')) {
+    showNotice(`「${f.name}」不是 PDF 文件`, 'err'); return;
+  }
+  if (f.size > 100 * 1024 * 1024) { showNotice('文件超过 100MB，请先压缩后再签名', 'err'); return; }
+  try {
+    const buf = await f.arrayBuffer();
+    const bytes = buf.slice(0);          // pdf.js 会接管原 buffer，留副本给 pdf-lib
+    const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+    state.file = { name: f.name, bytes, doc, pageCount: doc.numPages };
+    state.cur = 0;
+    state.placements = {}; state.selId = null;
+    $('emptyHint').style.display = 'none';
+    $('pagenav').style.display = 'flex';
+    $('stampBtn').disabled = true;
+    updateNav();
+    await renderPage();
+    refreshStamps();
+    showNotice(`已加载「${f.name}」共 ${doc.numPages} 页，请选择签名后盖章`, 'ok');
+  } catch (e) {
+    showNotice('PDF 加载失败：文件可能已加密或已损坏，请先解密', 'err');
+  }
+}
+
+/* ── 页面渲染 ── */
+async function renderPage() {
+  if (!state.file) return;
+  const page = await state.file.doc.getPage(state.cur + 1);
+  state.vp1 = page.getViewport({ scale: 1 });
+  const avail = Math.max(320, $('pvOuter').clientWidth - 34);
+  const scale = Math.min(1.6, Math.max(0.3, avail / state.vp1.width));
+  const vp = page.getViewport({ scale });
+  pvCanvas.width = Math.round(vp.width);
+  pvCanvas.height = Math.round(vp.height);
+  await page.render({ canvasContext: pvCanvas.getContext('2d'), viewport: vp }).promise;
+  page.cleanup();
+  refreshStamps();
+}
+function updateNav() {
+  $('pageNo').textContent = `第 ${state.cur + 1} / ${state.file ? state.file.pageCount : 1} 页`;
+  $('prevBtn').disabled = !state.file || state.cur === 0;
+  $('nextBtn').disabled = !state.file || state.cur >= state.file.pageCount - 1;
+}
+$('prevBtn').onclick = () => { if (state.cur > 0) { state.cur--; state.selId = null; updateNav(); renderPage(); } };
+$('nextBtn').onclick = () => { if (state.file && state.cur < state.file.pageCount - 1) { state.cur++; state.selId = null; updateNav(); renderPage(); } };
+
+/* ── 签名管理 ── */
+function addSignature(uri, name, opts) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      if (state.sigs.length >= 3) {
+        const removed = state.sigs.shift();           // 满员时淘汰最旧
+        if (state.activeSig === removed.id) state.activeSig = null;
+        showNotice('签名管理已满（3 个），已自动替换最早的签名', 'warn');
+      }
+      const sig = { id: 's' + (++state.sigSeq), name: name || `签名${state.sigs.length + 1}`, uri, aspect: img.naturalHeight / img.naturalWidth };
+      state.sigs.push(sig);
+      state.activeSig = sig.id;
+      refreshSigList();
+      resolve(sig);
+    };
+    img.onerror = () => { showNotice('签名图片读取失败', 'err'); resolve(null); };
+    img.src = uri;
+  });
+}
+
+function refreshSigList() {
+  const box = $('sigList');
+  box.innerHTML = '';
+  if (!state.sigs.length) {
+    box.innerHTML = '<div class="sig-empty">暂无签名：可手写绘制或上传签名图片</div>';
+    updateButtons(); return;
+  }
+  state.sigs.forEach(sig => {
+    const d = document.createElement('div');
+    d.className = 'sig-item' + (sig.id === state.activeSig ? ' on' : '');
+    d.title = sig.name;
+    d.innerHTML = `<img src="${sig.uri}" alt="${sig.name}"><span class="name">${sig.name}</span><button class="del" title="删除签名">×</button>`;
+    d.onclick = () => { state.activeSig = sig.id; refreshSigList(); };
+    d.querySelector('.del').onclick = e => {
+      e.stopPropagation();
+      state.sigs = state.sigs.filter(s => s.id !== sig.id);
+      if (state.activeSig === sig.id) state.activeSig = state.sigs.length ? state.sigs[0].id : null;
+      // 同步删除所有页上的该签名盖片
+      for (const k of Object.keys(state.placements))
+        state.placements[k] = state.placements[k].filter(p => p.sigId !== sig.id);
+      if (state.selId && !findSel()) state.selId = null;
+      refreshSigList(); refreshStamps();
+    };
+    box.appendChild(d);
+  });
+  updateButtons();
+}
+
+/* ── 手写板（与 sign-pad 同款笔画引擎） ── */
+const miniPad = $('miniPad'), mctx = miniPad.getContext('2d');
+const miniStrokes = [];
+let penW = 3, penC = '#111827', drawing = false;
+
+function strokePath(c, pts) {
+  c.beginPath();
+  c.moveTo(pts[0].x, pts[0].y);
+  if (pts.length < 3) { c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y); }
+  else {
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+      c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    c.lineTo(last.x, last.y);
+  }
+  c.stroke();
+}
+function miniRedraw() {
+  mctx.clearRect(0, 0, miniPad.width, miniPad.height);
+  mctx.lineCap = 'round'; mctx.lineJoin = 'round';
+  for (const s of miniStrokes) {
+    mctx.strokeStyle = s.color; mctx.lineWidth = s.width * MDPR;
+    strokePath(mctx, s.points);
+  }
+}
+const MDPR = Math.min(window.devicePixelRatio || 1, 3);
+function sizeMiniPad() {
+  const w = miniPad.parentElement.clientWidth || 300;
+  miniPad.width = Math.round(w * MDPR);
+  miniPad.height = Math.round(150 * MDPR);
+  miniPad.style.height = '150px';
+  miniRedraw();
+}
+function toXY(e) {
+  const r = miniPad.getBoundingClientRect();
+  const k = miniPad.width / r.width;
+  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+}
+miniPad.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  miniPad.setPointerCapture(e.pointerId);
+  drawing = true;
+  miniStrokes.push({ color: penC, width: penW, points: [toXY(e)] });
+  miniRedraw();
+});
+miniPad.addEventListener('pointermove', e => {
+  if (!drawing) return;
+  const s = miniStrokes[miniStrokes.length - 1];
+  const p = toXY(e), last = s.points[s.points.length - 1];
+  if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > MDPR * 0.6) {
+    s.points.push(p);
+    miniRedraw();
+  }
+});
+function endMini() { drawing = false; }
+miniPad.addEventListener('pointerup', endMini);
+miniPad.addEventListener('pointercancel', endMini);
+miniPad.addEventListener('pointerleave', endMini);
+
+$('penWidth').oninput = () => { penW = +$('penWidth').value; $('penWidthV').textContent = penW + 'px'; };
+$('colorSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('colorSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); penC = b.dataset.c;
+});
+$('undoBtn').onclick = () => { miniStrokes.pop(); miniRedraw(); };
+$('clearBtn').onclick = () => { miniStrokes.length = 0; miniRedraw(); };
+
+$('saveSigBtn').onclick = () => {
+  if (!miniStrokes.length) { showNotice('请先在手写板上写好签名', 'warn'); return; }
+  // 自动裁切笔迹包围盒，导出透明底 PNG
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, maxW = 0;
+  for (const s of miniStrokes) {
+    maxW = Math.max(maxW, s.width * MDPR);
+    for (const p of s.points) {
+      if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x;
+      if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y;
+    }
+  }
+  const pad = maxW / 2 + 6 * MDPR;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(miniPad.width, x1 + pad); y1 = Math.min(miniPad.height, y1 + pad);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(x1 - x0)); c.height = Math.max(1, Math.ceil(y1 - y0));
+  const x = c.getContext('2d');
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  x.translate(-x0, -y0);
+  for (const s of miniStrokes) { x.strokeStyle = s.color; x.lineWidth = s.width * MDPR; strokePath(x, s.points); }
+  addSignature(c.toDataURL('image/png'), `手写签名${state.sigs.length + 1}`).then(sig => {
+    if (sig) showNotice(`「${sig.name}」已保存，点击「盖章到当前页」放置签名`, 'ok');
+  });
+};
+
+/* ── 上传签名图：转 PNG 前铺透明底 ── */
+$('sigFile').onchange = e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!f.type.startsWith('image/')) { showNotice('请选择图片文件（PNG / JPG / WebP）', 'err'); return; }
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    // 铺透明底统一转 PNG，保证 embedPng 导出的签名底色透明
+    const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    addSignature(c.toDataURL('image/png'), f.name.replace(/\.[^.]+$/, '')).then(sig => {
+      if (sig) showNotice(`「${sig.name}」已导入（透明底 PNG）`, 'ok');
+    });
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); showNotice('签名图片读取失败', 'err'); };
+  img.src = url;
+};
+
+/* ── 盖章：签名放置在当前页 ── */
+$('stampBtn').onclick = () => {
+  const sig = state.sigs.find(s => s.id === state.activeSig);
+  if (!state.file || !sig) return;
+  const pl = { id: 'p' + (++state.stampSeq), sigId: sig.id, nx: 0.32, ny: 0.42, nw: 0.25, opacity: 1 };
+  (state.placements[state.cur] = state.placements[state.cur] || []).push(pl);
+  state.selId = pl.id;
+  refreshStamps(); updateButtons();
+};
+
+/* ── 页面盖片渲染与交互 ── */
+function curPlacements() { return state.placements[state.cur] || []; }
+function findSel() {
+  for (const k of Object.keys(state.placements)) {
+    const p = state.placements[k].find(p => p.id === state.selId);
+    if (p) return p;
+  }
+  return null;
+}
+function refreshStamps() {
+  overlay.innerHTML = '';
+  const rect = overlay.getBoundingClientRect();
+  const W = rect.width || pvCanvas.clientWidth || 1, H = rect.height || pvCanvas.clientHeight || 1;
+  curPlacements().forEach(pl => {
+    const sig = state.sigs.find(s => s.id === pl.sigId);
+    if (!sig) return;
+    const el = document.createElement('div');
+    el.className = 'stamp' + (pl.id === state.selId ? ' sel' : '');
+    el.dataset.pid = pl.id;
+    el.style.left = (pl.nx * W) + 'px';
+    el.style.top = (pl.ny * H) + 'px';
+    el.style.width = (pl.nw * W) + 'px';
+    el.style.height = (pl.nw * W * sig.aspect) + 'px';
+    el.style.opacity = pl.opacity;
+    el.innerHTML = `<img src="${sig.uri}" alt="签名"><div class="handle"></div>`;
+    bindStampDrag(el, pl, W, H);
+    overlay.appendChild(el);
+  });
+  syncSelUI();
+}
+function syncSelUI() {
+  const pl = findSel();
+  $('delStampBtn').disabled = !pl;
+  if (pl) { $('opSlider').value = Math.round(pl.opacity * 100); $('opVal').textContent = Math.round(pl.opacity * 100) + '%'; }
+  else { $('opSlider').value = 100; $('opVal').textContent = '100%'; }
+}
+$('opSlider').oninput = () => {
+  const pl = findSel();
+  if (!pl) return;
+  pl.opacity = (+$('opSlider').value) / 100;
+  $('opVal').textContent = $('opSlider').value + '%';
+  refreshStamps();
+};
+$('delStampBtn').onclick = () => {
+  const list = state.placements[state.cur];
+  if (!list || !state.selId) return;
+  state.placements[state.cur] = list.filter(p => p.id !== state.selId);
+  state.selId = null;
+  refreshStamps(); updateButtons();
+};
+
+function bindStampDrag(el, pl, W, H) {
+  let mode = null, start = null;
+  const begin = (m, e) => {
+    mode = m;
+    start = { x: e.clientX, y: e.clientY, nx: pl.nx, ny: pl.ny, nw: pl.nw };
+    state.selId = pl.id;
+    // 不重建 DOM（重建会使 pointer capture 失效），只就地切换选中态
+    overlay.querySelectorAll('.stamp.sel').forEach(x => x.classList.remove('sel'));
+    el.classList.add('sel');
+    el.setPointerCapture(e.pointerId);
+    syncSelUI();
+    e.preventDefault(); e.stopPropagation();
+  };
+  const move = e => {
+    if (!mode || !start) return;
+    const r = overlay.getBoundingClientRect();
+    const dx = (e.clientX - start.x) / r.width, dy = (e.clientY - start.y) / r.height;
+    const sig = state.sigs.find(s => s.id === pl.sigId);
+    if (mode === 'move') {
+      const wFrac = start.nw, hFrac = start.nw * (sig ? sig.aspect : 0.4) * (state.vp1.width / state.vp1.height);
+      pl.nx = Math.min(Math.max(0, start.nx + dx), Math.max(0, 1 - wFrac));
+      pl.ny = Math.min(Math.max(0, start.ny + dy), Math.max(0, 1 - hFrac));
+    } else {
+      pl.nw = Math.min(Math.max(0.03, start.nw + dx), 1);
+    }
+    el.style.left = (pl.nx * r.width) + 'px';
+    el.style.top = (pl.ny * r.height) + 'px';
+    el.style.width = (pl.nw * r.width) + 'px';
+    el.style.height = (pl.nw * r.width * (sig ? sig.aspect : 0.4)) + 'px';
+  };
+  const end = () => { mode = null; start = null; };
+  el.addEventListener('pointerdown', e => begin('move', e));
+  el.querySelector('.handle').addEventListener('pointerdown', e => begin('resize', e));
+  el.addEventListener('pointermove', move);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+overlay.addEventListener('pointerdown', e => {
+  if (e.target === overlay) { state.selId = null; refreshStamps(); }
+});
+
+function updateButtons() {
+  $('stampBtn').disabled = !state.file || !state.sigs.length;
+  $('resetBtn').disabled = !state.file || !Object.keys(state.placements).some(k => state.placements[k].length);
+  $('exportBtn').disabled = !state.file || Object.keys(state.placements).every(k => !state.placements[k].length);
+}
+
+$('resetBtn').onclick = () => { state.placements = {}; state.selId = null; refreshStamps(); updateButtons(); };
+
+/* ── 导出：pdf-lib embedPng 合成 _已签署.pdf ── */
+/* 归一化坐标（基于 scale=1 视口，含旋转）→ PDF 用户空间矩形（考虑 /Rotate 0/90/180/270） */
+function placementToUser(pl, aspect, pw, ph, vpW, vpH, rot) {
+  const dl = pl.nx * vpW, dt = pl.ny * vpH;
+  const w = pl.nw * vpW, h = w * aspect;
+  const R = ((rot % 360) + 360) % 360;
+  if (R === 90)  return { x: dt,        y: dl,            width: h, height: w };
+  if (R === 180) return { x: pw - dl - w, y: ph - dt - h, width: w, height: h };
+  if (R === 270) return { x: ph - dl - w, y: pw - dt - h, width: h, height: w };
+  return { x: dl, y: ph - dt - h, width: w, height: h };
+}
+function dataURItoBytes(uri) {
+  const b64 = uri.split(',')[1];
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function baseName(name) { const d = name.lastIndexOf('.'); return d > 0 ? name.slice(0, d) : name; }
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+$('exportBtn').onclick = async () => {
+  const btn = $('exportBtn');
+  if (!state.file) return;
+  const allPages = $('allPages').checked;
+  const srcPage = state.placements[state.cur] || [];
+  if (!allPages && Object.keys(state.placements).every(k => !state.placements[k].length)) {
+    showNotice('还没有签名盖章：请先选择签名并「盖章到当前页」', 'warn'); return;
+  }
+  btn.disabled = true; btn.textContent = '处理中…';
+  try {
+    const pdf = await PDFDocument.load(state.file.bytes, { ignoreEncryption: true });
+    const pages = pdf.getPages();
+    const embedded = new Map();   // sigId → pdf-lib embedded image
+    for (const sig of state.sigs) {
+      const img = await pdf.embedPng(dataURItoBytes(sig.uri));
+      embedded.set(sig.id, img);
+    }
+    let stamped = 0;
+    for (let i = 0; i < pages.length; i++) {
+      const list = allPages ? srcPage : (state.placements[i] || []);
+      if (!list.length) continue;
+      const page = pages[i];
+      const { width: pw, height: ph } = page.getSize();
+      const rot = page.getRotation().angle;
+      const vpW = state.vp1.width, vpH = state.vp1.height;
+      for (const pl of list) {
+        const img = embedded.get(pl.sigId);
+        if (!img) continue;
+        const sig = state.sigs.find(s => s.id === pl.sigId);
+        const r = placementToUser(pl, sig.aspect, pw, ph, vpW, vpH, rot);
+        page.drawImage(img, { x: r.x, y: r.y, width: r.width, height: r.height, opacity: pl.opacity });
+        stamped++;
+      }
+    }
+    if (!stamped) throw new Error('没有可盖章的签名');
+    const bytes = await pdf.save();
+    saveBlob(new Blob([bytes], { type: 'application/pdf' }), baseName(state.file.name) + '_已签署.pdf');
+    showNotice(`签署完成：共盖章 ${stamped} 处，已开始下载 _已签署.pdf`, 'ok');
+  } catch (e) {
+    showNotice('导出失败：' + (e.message || '文件可能已加密'), 'err');
+  }
+  btn.disabled = false; btn.textContent = '⬇ 导出已签署 PDF';
+};
+
+/* ── 来自「电子签名板」的跨页签名传递（docs/16-batch3-design.md §3） ── */
+async function readSignTmp() {
+  try {
+    const raw = localStorage.getItem('aidg_sign_tmp');
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data && data.png) {
+      await addSignature(data.png, '来自签名板');
+      showNotice('已自动导入来自「电子签名板」的签名，点击「盖章到当前页」即可放置', 'ok');
+    }
+    localStorage.removeItem('aidg_sign_tmp');
+  } catch (e) { /* localStorage 不可用时静默跳过 */ }
+}
+
+/* ── 初始化 ── */
+sizeMiniPad();
+let rsT;
+window.addEventListener('resize', () => {
+  clearTimeout(rsT);
+  rsT = setTimeout(() => { sizeMiniPad(); if (state.file) renderPage(); }, 250);
+});
+readSignTmp().then(() => {});
+</script>
+
+<!-- SEO：WebApplication 结构化数据（docs/10-seo.md §2） -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"PDF电子签名工具","url":"https://aidagongren.com/pdf-sign/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线PDF电子签名工具，上传 PDF 后可手写签名或导入签名图片，拖动定位、角部缩放、透明度可调，支持多页同位置批量盖章，浏览器本地合成导出 _已签署.pdf。文件不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["手写签名或上传签名图片","拖动定位、角部缩放、透明度可调","多页同位置批量盖章","导出 _已签署.pdf，签名嵌入为图片资源","浏览器本地处理，文件不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<!-- SEO：FAQPage 结构化数据 -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文件上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，文件不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"支持哪些签名来源？能把签名盖到 PDF 的每一页吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持页内手写板书写与上传 PNG/JPG/WebP 签名图片两种来源，本页可保存 3 个常用签名。签名可拖动定位、角部缩放、调整透明度；勾选「全部页同位置盖章」即可批量盖到每一页，导出为 _已签署.pdf，签名以图片资源嵌入。"}},
+ {"@type":"Question","name":"用这个工具给 PDF 签字要收费吗？需要注册吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+</body>
+</html>

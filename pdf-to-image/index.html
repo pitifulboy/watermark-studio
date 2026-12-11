@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<!--
+  PDF转图片工具（G-011）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    PDF 按页导出为 PNG/JPEG 图片，支持 DPI 档位、勾选范围、
+           逐张下载与 zip 打包；全部在浏览器本地处理，文件不上传
+  架构:    pdf.js 3.11.174 渲染 + JSZip 3.10.1 打包（均自托管）
+           规格见 docs/11-batch2-plan.md §G-011、docs/12-batch2-design.md §3/§4
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages/
+           （scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- TDK -->
+<title>PDF转图片 - 免费PDF转JPG/PNG按页导出 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线PDF转图片工具，浏览器本地处理，PDF文件不上传服务器。支持PDF转JPG、PDF转PNG，按页勾选导出范围，72~300DPI高清分辨率可选，逐张下载或zip打包，隐私安全无需注册。">
+<meta name="keywords" content="PDF转图片,PDF转JPG,PDF转PNG,PDF导出图片,pdf to image,pdf to jpg">
+<!-- 百度移动适配声明 -->
+<meta name="applicable-device" content="pc,mobile">
+<!-- 规范地址 -->
+<link rel="canonical" href="https://aidagongren.com/pdf-to-image/">
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="PDF转图片 - 免费PDF转JPG/PNG按页导出 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线PDF转图片工具，浏览器本地处理，PDF文件不上传服务器。支持PDF转JPG、PDF转PNG，按页勾选导出范围，72~300DPI高清分辨率可选，逐张下载或zip打包。">
+<meta property="og:url" content="https://aidagongren.com/pdf-to-image/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232563eb'/><text x='16' y='21' font-size='14' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>AI</text></svg>">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* 上传区 */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+
+  /* 行内提示 */
+  .msg{display:none;margin-top:10px;font-size:13px;border-radius:6px;padding:9px 12px;line-height:1.5}
+  .msg.err{display:block;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .msg.warn{display:block;background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .msg.info{display:block;background:var(--primary-soft);color:var(--primary-dark);border:1px solid #bfdbfe}
+
+  /* >50 页行内确认面板 */
+  #bigDocPanel{display:none;margin-top:12px;border:1px solid #fde68a;background:#fffbeb;border-radius:8px;padding:14px}
+  #bigDocPanel p{font-size:13px;color:#92400e;line-height:1.6;margin-bottom:10px}
+
+  /* 页面缩略图网格 */
+  #pagesWrap{display:none;margin-top:14px}
+  .pages-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .pages-bar .cnt{font-size:13px;color:var(--muted)}
+  .pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+  .pg{border:1px solid var(--line);border-radius:8px;background:#f8fafc;padding:8px;text-align:center;
+    cursor:pointer;transition:.12s;position:relative}
+  .pg:hover{border-color:var(--primary)}
+  .pg.checked{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 2px var(--primary-soft)}
+  .pg canvas{max-width:100%;height:120px;object-fit:contain;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(15,23,42,.15)}
+  .pg .meta{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .pg .meta b{color:var(--ink);font-weight:600}
+  .pg .tick{position:absolute;top:6px;left:6px;width:16px;height:16px;cursor:pointer;accent-color:var(--primary)}
+  .rendering{font-size:12px;color:var(--muted);padding:6px 0}
+
+  /* 控件 */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .pxinfo{font-size:12px;color:var(--primary-dark);background:var(--primary-soft);border:1px solid #bfdbfe;
+    border-radius:6px;padding:7px 10px;line-height:1.5}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 20px;font-size:12px;color:var(--muted)}
+
+  /* SEO 说明区（正常排版，不隐藏） */
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.9}
+  .seo-note h2{font-size:14px;color:var(--ink);margin-bottom:6px;font-weight:700}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>PDF转图片</h1>
+  <span class="tagline">PDF转JPG / PDF转PNG · 按页导出 · 支持zip打包</span>
+  <div class="privacy"><span class="dot"></span>本地处理，PDF不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：上传 + 页面列表 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽 PDF 到此处</div>
+      <div class="small">支持 PDF 转 JPG / PNG 图片，单文件 ≤ 100MB，逐页勾选导出范围</div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+    </div>
+    <div class="msg" id="msg"></div>
+
+    <!-- >50 页行内确认面板（不用 confirm） -->
+    <div id="bigDocPanel">
+      <p>该 PDF 共 <b id="bigDocN">0</b> 页，逐页渲染缩略图与导出图片耗时较长，可能出现卡顿。是否继续？</p>
+      <button class="btn" id="bigDocYes">继续渲染</button>
+      <button class="btn ghost" id="bigDocNo">取消</button>
+    </div>
+
+    <div id="pagesWrap">
+      <div class="pages-bar">
+        <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer">
+          <input type="checkbox" id="selAll" checked style="accent-color:var(--primary)"> 全选
+        </label>
+        <span class="cnt" id="selCnt"></span>
+        <button class="btn ghost" id="clearBtn" style="margin-left:auto">清空</button>
+      </div>
+      <div class="pages" id="pages"></div>
+      <div class="rendering" id="rendering"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="dlBtn" disabled>⬇ 逐张下载所选页</button>
+      <button class="btn" id="zipBtn" disabled>📦 打包下载 zip</button>
+    </div>
+  </section>
+
+  <!-- 右：导出设置 -->
+  <aside class="card">
+    <div class="group">
+      <h3>图片格式</h3>
+      <div class="seg" id="fmtSeg">
+        <button data-v="png" class="on">PNG（无损）</button>
+        <button data-v="jpeg">JPEG（体积小）</button>
+      </div>
+      <div style="height:12px"></div>
+      <div class="row" id="qRow" style="display:none">
+        <label>画质</label><input type="range" id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>分辨率 DPI</h3>
+      <div class="seg" id="dpiSeg">
+        <button data-v="72">72</button>
+        <button data-v="96">96</button>
+        <button data-v="150" class="on">150</button>
+        <button data-v="300">300</button>
+      </div>
+      <div style="height:12px"></div>
+      <div class="pxinfo" id="pxInfo">上传 PDF 后显示预计像素尺寸</div>
+      <div class="hint" style="margin-left:0;margin-top:8px">72DPI 适合网页预览，150DPI 适合文档插图，300DPI 适合高清打印</div>
+    </div>
+
+    <div class="group">
+      <h3>导出进度</h3>
+      <div class="pxinfo" id="progress">就绪</div>
+    </div>
+  </aside>
+</main>
+
+<!-- SEO 功能说明区 -->
+<section class="seo-note">
+  <h2>关于 PDF 转图片</h2>
+  <p>这是一款免费在线 PDF 转图片工具，支持 PDF 转 JPG 和 PDF 转 PNG，按页勾选导出范围，提供 72 / 96 / 150 / 300 DPI 分辨率档位并可逐张下载或打包为 zip。所有转换均在浏览器本地完成，PDF 文件不会上传服务器，适合导出合同、简历、报告等敏感文档页面，打开即用无需注册。</p>
+</section>
+
+<footer>© AI 打工人工具箱 · PDF导出图片，所有处理均在浏览器本地完成，文件不出设备。</footer>
+
+<!-- 结构化数据 1：WebApplication -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"PDF转图片","url":"https://aidagongren.com/pdf-to-image/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线PDF转图片工具，浏览器本地处理，PDF文件不上传服务器。支持PDF转JPG、PDF转PNG，按页勾选导出范围，72~300DPI高清分辨率可选，逐张下载或zip打包。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["PDF转JPG / PDF转PNG","按页勾选导出范围","72~300DPI 分辨率可选","逐张下载或 zip 打包","浏览器本地处理，文件不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<!-- 结构化数据 2：FAQPage -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文件上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，文件不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"PDF转图片支持哪些格式和分辨率？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持导出 PNG（无损）和 JPEG（可调画质 50~100），分辨率可选 72 / 96 / 150 / 300 DPI，界面会实时显示每页的预计像素尺寸。"}},
+ {"@type":"Question","name":"这个工具免费吗？要不要注册？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<script src="./pdf.min.js"></script>
+<script src="./pdf.worker.min.js"></script>
+<script src="./jszip.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ── 状态 ── */
+const state = {
+  file: null, baseName: '',
+  doc: null,          // pdf.js 文档对象
+  pages: [],          // {n, w, h, thumbURL, checked}
+  fmt: 'png',         // png | jpeg
+  dpi: 150,
+  aborted: false,     // 清空时终止缩略图渲染队列
+};
+
+/* ── 行内消息 ── */
+function showMsg(text, kind){ const m = $('msg'); m.textContent = text; m.className = 'msg ' + kind; }
+function hideMsg(){ $('msg').className = 'msg'; }
+
+/* ── 上传区 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) loadPDF(e.dataTransfer.files[0]); };
+fileInput.onchange = () => { if (fileInput.files[0]) loadPDF(fileInput.files[0]); fileInput.value = ''; };
+
+/* ── 加载 PDF（pdf.js）── */
+// pdf.worker.min.js 已用 <script> 引入，真实 Worker 受限（file:// 等）时
+// pdf.js 会通过 globalThis.pdfjsWorker 自动降级为 fake worker。
+async function loadPDF(file){
+  hideMsg();
+  if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)){
+    showMsg('请选择 PDF 文件（仅支持 .pdf 格式）', 'err'); return;
+  }
+  if (file.size > 100 * 1024 * 1024){
+    showMsg('文件超过 100MB，请先拆分后再转换', 'err'); return;
+  }
+  showMsg('正在解析 PDF…', 'info');
+  try{
+    const data = new Uint8Array(await file.arrayBuffer());
+    // 先渲染占位，渲染队列由 renderThumbs 分批推进
+    await reset();
+    const doc = await pdfjsLib.getDocument({ data }).promise;
+    state.file = file;
+    state.baseName = file.name.replace(/\.pdf$/i, '');
+    state.doc = doc;
+    const n = doc.numPages;
+    // >50 页：行内确认面板
+    if (n > 50){
+      hideMsg();
+      $('bigDocN').textContent = n;
+      $('bigDocPanel').style.display = 'block';
+      state.pendingDoc = doc;
+      return;
+    }
+    await startPages(doc);
+  }catch(err){
+    console.error(err);
+    if (err && (err.name === 'PasswordException' || /password/i.test(String(err))))
+      showMsg('该 PDF 已加密，请先解密后再转换', 'err');
+    else
+      showMsg('解析失败：' + (err && err.message ? err.message : '文件可能损坏'), 'err');
+  }
+}
+
+$('bigDocYes').onclick = async () => {
+  $('bigDocPanel').style.display = 'none';
+  const doc = state.pendingDoc; state.pendingDoc = null;
+  if (doc) await startPages(doc);
+};
+$('bigDocNo').onclick = async () => {
+  $('bigDocPanel').style.display = 'none';
+  state.pendingDoc = null;
+  showMsg('已取消。可更换为 50 页以内的 PDF，或拆分后再上传。', 'warn');
+  await reset();
+};
+
+/* ── 建立页面列表并分批渲染缩略图 ── */
+async function startPages(doc){
+  const n = doc.numPages;
+  const pages = [];
+  for (let i = 0; i < n; i++) pages.push({ n: i + 1, w: 0, h: 0, thumbURL: '', checked: true });
+  state.pages = pages;
+  $('pagesWrap').style.display = 'block';
+  $('drop').style.display = 'none';
+  renderPageGrid();
+  updateSelCnt();
+  updatePxInfo();
+  showMsg('共 ' + n + ' 页，缩略图分批渲染中…', 'info');
+  renderThumbQueue();
+}
+
+// 缩略图渲染队列：每批 6 页，批间让出主线程，避免大文档一次性全渲染
+let thumbBusy = false;
+async function renderThumbQueue(){
+  if (thumbBusy) return;
+  thumbBusy = true;
+  const BATCH = 6;
+  for (let i = 0; i < state.pages.length; i += BATCH){
+    if (state.aborted){ thumbBusy = false; return; }
+    const end = Math.min(i + BATCH, state.pages.length);
+    for (let j = i; j < end; j++){
+      if (state.aborted || !state.doc){ thumbBusy = false; return; }
+      const p = state.pages[j];
+      if (p.thumbURL) continue;
+      try{
+        const page = await state.doc.getPage(p.n);
+        const vp1 = page.getViewport({ scale: 1 });
+        p.w = Math.round(vp1.width); p.h = Math.round(vp1.height);
+        // 统一缩略图宽 120px
+        const scale = 120 / vp1.width;
+        const vp = page.getViewport({ scale });
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        p.thumbURL = URL.createObjectURL(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.7)));
+        // 位图及时置 null，释放内存
+        c.width = 0; c.height = 0;
+        const cell = $('pages').children[j];
+        if (cell) fillCell(cell, p, j);
+      }catch(e){ console.warn('第' + p.n + '页渲染失败', e); }
+    }
+    $('rendering').textContent = '缩略图渲染中… ' + Math.min(end, state.pages.length) + ' / ' + state.pages.length;
+    updatePxInfo();
+    await new Promise(r => setTimeout(r, 0));
+  }
+  $('rendering').textContent = '';
+  showMsg('渲染完成，共 ' + state.pages.length + ' 页。勾选页面后在右侧选择格式与 DPI 导出。', 'info');
+  thumbBusy = false;
+}
+
+function renderPageGrid(){
+  const box = $('pages'); box.innerHTML = '';
+  state.pages.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'pg checked';
+    fillCell(d, p, i);
+    box.appendChild(d);
+  });
+}
+
+function fillCell(cell, p, i){
+  cell.innerHTML =
+    '<input type="checkbox" class="tick" ' + (p.checked ? 'checked' : '') + ' aria-label="选择第' + p.n + '页">' +
+    (p.thumbURL ? '<img src="' + p.thumbURL + '" alt="第' + p.n + '页缩略图">' : '<div style="height:120px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#94a3b8">渲染中…</div>') +
+    '<div class="meta"><b>第 ' + p.n + ' 页</b><br>' + (p.w ? p.w + '×' + p.h : '') + '</div>';
+  cell.querySelector('.tick').onclick = e => { e.stopPropagation(); };
+  cell.querySelector('.tick').onchange = e => { p.checked = e.target.checked; syncChecked(); };
+  cell.onclick = () => {
+    p.checked = !p.checked;
+    cell.querySelector('.tick').checked = p.checked;
+    syncChecked();
+  };
+}
+
+function syncChecked(){
+  state.pages.forEach((p, i) => {
+    const cell = $('pages').children[i];
+    cell.classList.toggle('checked', p.checked);
+    cell.querySelector('.tick').checked = p.checked;
+  });
+  updateSelCnt(); updatePxInfo();
+}
+
+function updateSelCnt(){
+  const sel = state.pages.filter(p => p.checked).length;
+  $('selCnt').textContent = state.pages.length ? '已选 ' + sel + ' / ' + state.pages.length + ' 页' : '';
+  $('dlBtn').disabled = !sel; $('zipBtn').disabled = !sel;
+  $('selAll').checked = sel === state.pages.length && sel > 0;
+}
+
+$('selAll').onchange = e => {
+  state.pages.forEach(p => p.checked = e.target.checked);
+  syncChecked();
+};
+
+/* ── 预计像素尺寸 ── */
+function updatePxInfo(){
+  const dpi = state.dpi;
+  const first = state.pages.find(p => p.checked && p.w) || state.pages[0];
+  if (!first || !first.w){ $('pxInfo').textContent = '上传 PDF 后显示预计像素尺寸'; return; }
+  const w = Math.round(first.w * dpi / 72), h = Math.round(first.h * dpi / 72);
+  const sizes = new Set(state.pages.filter(p => p.checked && p.w).map(p => Math.round(p.w * dpi / 72) + '×' + Math.round(p.h * dpi / 72)));
+  $('pxInfo').textContent = '预计像素（第 ' + first.n + ' 页 @' + dpi + 'DPI）：' + w + ' × ' + h + ' px' +
+    (sizes.size > 1 ? '（各页尺寸不同，以各页实际为准）' : '');
+}
+
+/* ── 设置控件 ── */
+function segBind(id, cb){
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    $(id).querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); cb(b.dataset.v);
+  });
+}
+segBind('fmtSeg', v => {
+  state.fmt = v;
+  $('qRow').style.display = v === 'jpeg' ? '' : 'none';
+});
+segBind('dpiSeg', v => { state.dpi = +v; updatePxInfo(); });
+$('quality').oninput = () => { $('qualityV').textContent = $('quality').value + '%'; };
+
+/* ── 渲染单页高分辨率并转 Blob ── */
+async function renderPageBlob(page, dpi, fmt, quality){
+  const vp = page.getViewport({ scale: dpi / 72 });
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; // JPEG 无透明通道，铺白底防黑图
+  ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  const blob = await new Promise(r => c.toBlob(r, fmt === 'png' ? 'image/png' : 'image/jpeg', quality));
+  c.width = 0; c.height = 0; // 位图置 null 释放内存
+  return blob;
+}
+
+function outName(n, fmt){
+  return state.baseName + '_第' + n + '页.' + (fmt === 'png' ? 'png' : 'jpg');
+}
+
+function saveBlob(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ── 导出：逐张下载 ── */
+$('dlBtn').onclick = async () => {
+  const sel = state.pages.filter(p => p.checked);
+  if (!sel.length) return;
+  const fmt = state.fmt, dpi = state.dpi;
+  const quality = (+$('quality').value) / 100;
+  $('dlBtn').disabled = $('zipBtn').disabled = true;
+  for (let i = 0; i < sel.length; i++){
+    $('progress').textContent = '导出中 ' + (i + 1) + ' / ' + sel.length + '（第 ' + sel[i].n + ' 页）…';
+    try{
+      const page = await state.doc.getPage(sel[i].n);
+      const blob = await renderPageBlob(page, dpi, fmt, quality);
+      saveBlob(blob, outName(sel[i].n, fmt));
+    }catch(e){ console.warn(e); showMsg('第 ' + sel[i].n + ' 页导出失败：' + e.message, 'err'); }
+    await new Promise(r => setTimeout(r, 300)); // 间隔触发，避免浏览器拦截连续下载
+  }
+  $('progress').textContent = '完成：已逐张下载 ' + sel.length + ' 张图片';
+  updateSelCnt();
+};
+
+/* ── 导出：zip 打包（JSZip）── */
+$('zipBtn').onclick = async () => {
+  const sel = state.pages.filter(p => p.checked);
+  if (!sel.length) return;
+  const fmt = state.fmt, dpi = state.dpi;
+  const quality = (+$('quality').value) / 100;
+  $('dlBtn').disabled = $('zipBtn').disabled = true;
+  try{
+    const zip = new JSZip();
+    for (let i = 0; i < sel.length; i++){
+      $('progress').textContent = '打包中 ' + (i + 1) + ' / ' + sel.length + '（第 ' + sel[i].n + ' 页）…';
+      const page = await state.doc.getPage(sel[i].n);
+      const blob = await renderPageBlob(page, dpi, fmt, quality);
+      zip.file(outName(sel[i].n, fmt), blob);
+      await new Promise(r => setTimeout(r, 0)); // 让出主线程刷新进度
+    }
+    $('progress').textContent = '生成 zip 文件…';
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    saveBlob(zipBlob, state.baseName + '_图片.zip');
+    $('progress').textContent = '完成：' + sel.length + ' 张图片已打包（' + (zipBlob.size / 1024 / 1024).toFixed(2) + 'MB）';
+  }catch(e){ console.error(e); showMsg('打包失败：' + e.message, 'err'); }
+  updateSelCnt();
+};
+
+/* ── 清空 ── */
+async function reset(){
+  state.aborted = true;
+  state.pages.forEach(p => p.thumbURL && URL.revokeObjectURL(p.thumbURL));
+  state.pages = [];
+  if (state.doc){ try{ await state.doc.destroy(); }catch(e){} }
+  state.doc = null; state.file = null; state.baseName = '';
+  $('pagesWrap').style.display = 'none';
+  $('pages').innerHTML = ''; $('rendering').textContent = '';
+  $('bigDocPanel').style.display = 'none';
+  $('progress').textContent = '就绪';
+  $('drop').style.display = 'block';
+  $('dlBtn').disabled = $('zipBtn').disabled = true;
+  state.aborted = false;
+}
+$('clearBtn').onclick = () => { reset(); hideMsg(); };
+</script>
+</body>
+</html>

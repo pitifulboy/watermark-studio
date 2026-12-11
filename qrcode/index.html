@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<!--
+  二维码生成器（G-019）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    二维码生成（文本/网址、尺寸、容错、颜色、边距）+ 二维码识别解析
+           （上传/拖拽/粘贴图片，jsQR 本地解码，批量 ≤20 张导出 txt）
+  架构:    单页 + 自托管 vendor（qrcode.min.js 矩阵生成 / jsqr.min.js 解码）；
+           规格见 docs/11-batch2-plan.md §G-019，模板见 docs/12-batch2-design.md §3
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages（scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>二维码生成器 - 二维码识别解析工具 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线二维码生成与识别工具，支持网址二维码一键生成、上传图片识别解析二维码内容。浏览器本地处理，文本与图片不上传服务器，可自定义颜色尺寸容错等级，隐私安全，无需注册打开即用。">
+<meta name="keywords" content="二维码生成,二维码识别,二维码解析,网址二维码,qr code generator,qr code scanner">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/qrcode/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="二维码生成器 - 二维码识别解析工具 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线二维码生成与识别工具，支持网址二维码一键生成、上传图片识别解析二维码内容。浏览器本地处理，文本与图片不上传服务器，可自定义颜色尺寸容错等级，隐私安全，无需注册打开即用。">
+<meta property="og:url" content="https://aidagongren.com/qrcode/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3EAI%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1080px;margin:0 auto;padding:24px}
+  @media(max-width:720px){main{padding:14px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* 顶部页签 */
+  .tabs{display:flex;gap:10px;margin-bottom:16px}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 26px;
+    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .tabs button:hover{border-color:var(--primary);color:var(--primary)}
+  .tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  /* 上传区（识别） */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:34px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+
+  /* 控件 */
+  .group{margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:60px;flex-shrink:0}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row .val{font-size:12px;font-weight:600;width:56px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#fff;padding:2px}
+  textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;
+    background:#fff;color:var(--ink);outline:none;transition:.15s;resize:vertical;line-height:1.6}
+  textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  .notice{font-size:12px;border-radius:6px;padding:8px 12px;margin-top:10px;display:none}
+  .notice.err{display:block;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .notice.ok{display:block;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
+
+  /* 生成预览 */
+  #genGrid{display:grid;grid-template-columns:1fr 340px;gap:20px}
+  @media(max-width:900px){#genGrid{grid-template-columns:1fr}}
+  .preview-wrap{display:flex;align-items:center;justify-content:center;min-height:320px;
+    background:#f1f5f9;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .preview-wrap canvas{max-width:100%;max-height:420px;box-shadow:0 2px 12px rgba(15,23,42,.18);
+    border-radius:4px;background:#fff}
+  .empty-hint{font-size:14px;color:var(--muted);padding:40px;text-align:center}
+
+  /* 识别结果 */
+  .result-item{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;
+    padding:10px 12px;margin-top:10px;background:#fff}
+  .result-item img{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex-shrink:0}
+  .result-item .info{flex:1;min-width:0}
+  .result-item .fname{font-size:12px;color:var(--muted);margin-bottom:4px;word-break:break-all}
+  .result-item .content{font-size:14px;word-break:break-all;line-height:1.5;color:var(--ink)}
+  .result-item .content a{color:var(--primary);word-break:break-all}
+  .result-item.fail .content{color:#b91c1c}
+  .result-item .copy{flex-shrink:0}
+  .stat-line{font-size:13px;color:var(--muted);margin-top:10px}
+  footer{max-width:1080px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .hidden{display:none!important}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>二维码生成器</h1>
+  <span class="tagline">二维码生成 · 识别 · 解析 · 网址二维码</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片与文本不会上传服务器</div>
+</header>
+
+<main>
+  <div class="tabs" role="tablist">
+    <button id="tabGen" class="on" role="tab">二维码生成</button>
+    <button id="tabScan" role="tab">二维码识别</button>
+  </div>
+
+  <!-- ── 生成面板 ── -->
+  <div id="genPanel">
+    <div id="genGrid">
+      <section class="card">
+        <div class="group">
+          <h3>二维码内容（网址或文本）</h3>
+          <textarea id="qrText" rows="5" placeholder="输入网址或任意文本，如 https://example.com ，生成后可下载 PNG / SVG"></textarea>
+          <div class="hint"><span id="charCount">0</span> 个字符 · 内容过长时请调低容错等级</div>
+          <div class="notice err" id="genErr"></div>
+        </div>
+        <div class="preview-wrap" id="genPreviewWrap">
+          <div class="empty-hint" id="genEmpty">输入内容后自动生成二维码预览</div>
+          <canvas id="qrCanvas" class="hidden"></canvas>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="dlPng" disabled>⬇ 下载 PNG</button>
+          <button class="btn" id="dlSvg" disabled>⬇ 下载 SVG</button>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="group">
+          <h3>尺寸</h3>
+          <div class="row"><label>边长</label><input type="range" id="qrSize" min="256" max="1024" step="32" value="512"><span class="val" id="qrSizeV">512px</span></div>
+        </div>
+        <div class="group">
+          <h3>容错等级（越高越抗遮挡）</h3>
+          <div class="seg" id="ecLevel">
+            <button data-v="L">L · 7%</button>
+            <button data-v="M" class="on">M · 15%</button>
+            <button data-v="Q">Q · 25%</button>
+            <button data-v="H">H · 30%</button>
+          </div>
+        </div>
+        <div class="group">
+          <h3>颜色与边距</h3>
+          <div class="row"><label>前景色</label><input type="color" id="fgColor" value="#000000"></div>
+          <div class="row"><label>背景色</label><input type="color" id="bgColor" value="#ffffff"></div>
+          <div class="row"><label>边距</label><input type="range" id="quiet" min="0" max="80" value="20"><span class="val" id="quietV">20px</span></div>
+          <div class="hint">边距为二维码四周留白，建议 ≥10px 以便手机扫描</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ── 识别面板 ── -->
+  <div id="scanPanel" class="hidden">
+    <section class="card">
+      <div id="drop">
+        <div class="big">点击上传 / 拖拽 / Ctrl+V 粘贴二维码图片</div>
+        <div class="small">支持 PNG / JPG / WebP，可批量（最多 20 张），全部在浏览器本地解码</div>
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+      </div>
+      <div class="notice err" id="scanErr"></div>
+      <div class="stat-line" id="scanStat"></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="clearScan">清空结果</button>
+        <button class="btn" id="exportTxt" disabled>⬇ 导出全部结果 txt</button>
+      </div>
+      <div id="resultList"></div>
+      <div class="empty-hint hidden" id="scanEmpty" style="padding:20px"></div>
+    </section>
+  </div>
+
+  <!-- SEO 功能说明区 -->
+  <section class="seo-note" style="margin-top:20px">
+    <h2 style="font-size:14px;color:var(--ink);margin-bottom:6px">关于这个二维码工具</h2>
+    <p style="font-size:13px;color:var(--muted);line-height:1.7">
+      这是一个免费在线<strong>二维码生成</strong>与<strong>二维码识别</strong>工具：输入网址或文本即可生成网址二维码，
+      自定义尺寸、颜色、容错等级与边距，支持下载 PNG 和 SVG 高清图；上传或粘贴含二维码的图片即可在浏览器本地完成
+      <strong>二维码解析</strong>，识别出的网址可直接点击打开。所有生成与解码均在本地处理，图片与文本不上传服务器，无需注册登录。
+    </p>
+  </section>
+</main>
+
+<footer>© AI 打工人工具箱 · 二维码生成与识别均在浏览器本地完成，适合对链接、名片、WiFi 等内容做码。</footer>
+
+<!-- JSON-LD：WebApplication -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"二维码生成器","url":"https://aidagongren.com/qrcode/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线二维码生成与识别工具，支持网址二维码一键生成、上传图片识别解析二维码内容。浏览器本地处理，文本与图片不上传服务器，可自定义颜色尺寸容错等级，隐私安全，无需注册打开即用。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["网址/文本生成二维码","自定义尺寸颜色容错边距","下载 PNG / SVG","上传图片批量识别解析（≤20张）","浏览器本地处理，内容不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<!-- JSON-LD：FAQPage -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文件上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。二维码生成与图片识别解码全部在浏览器本地完成，文本与图片不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"二维码识别支持哪些图片格式？一次能识别多少张？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持 PNG、JPG、WebP 等常见图片格式，可点击上传、拖拽或 Ctrl+V 粘贴，一次最多 20 张批量识别，识别结果可一键导出 txt。"}},
+ {"@type":"Question","name":"这个二维码工具收费吗？需要注册吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<!-- vendor：自托管，禁止 CDN -->
+<script src="./qrcode.min.js"></script>
+<script src="./jsqr.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+/* ── 页签切换 ── */
+function bindTabs(){
+  $('tabGen').onclick = () => switchTab(true);
+  $('tabScan').onclick = () => switchTab(false);
+}
+function switchTab(gen){
+  $('tabGen').classList.toggle('on', gen);
+  $('tabScan').classList.toggle('on', !gen);
+  $('genPanel').classList.toggle('hidden', !gen);
+  $('scanPanel').classList.toggle('hidden', gen);
+}
+bindTabs();
+
+/* ── 生成：基于 qrcodejs 矩阵自绘 canvas/SVG（可精确控制边距与配色）── */
+const gen = {
+  qrLib: null,        // 隐藏实例，仅用于计算矩阵
+  matrix: null,       // 当前矩阵 {getModuleCount, isDark}
+  ec: 'M',
+};
+gen.qrLib = new QRCode(document.createElement('div'), { width: 64, height: 64 });
+
+function renderQr(){
+  const text = $('qrText').value;
+  $('charCount').textContent = text.length;
+  const canvas = $('qrCanvas');
+  const showErr = msg => { $('genErr').textContent = msg; canvas.classList.add('hidden'); $('genEmpty').classList.remove('hidden'); disableDl(true); };
+  disableDl(true);
+  if (!text){ canvas.classList.add('hidden'); $('genEmpty').classList.remove('hidden'); $('genErr').className = 'notice'; return; }
+  try {
+    gen.qrLib._htOption.correctLevel = QRCode.CorrectLevel[gen.ec];   // 容错等级即时生效
+    gen.qrLib.makeCode(text);                 // 计算矩阵（隐藏元素内绘制，无副作用）
+    gen.matrix = gen.qrLib._oQRCode;
+  } catch(e){
+    showErr('内容过长，当前容错等级放不下，请缩短内容或调低容错等级');
+    return;
+  }
+  $('genErr').className = 'notice';
+  const size = +$('qrSize').value, margin = +$('quiet').value;
+  const fg = $('fgColor').value, bg = $('bgColor').value;
+  const cnt = gen.matrix.getModuleCount();
+  const area = Math.max(size - margin * 2, cnt);   // 有效绘图区
+  const cell = area / cnt;
+  canvas.classList.remove('hidden'); $('genEmpty').classList.add('hidden');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = fg;
+  for (let r = 0; r < cnt; r++)
+    for (let c = 0; c < cnt; c++)
+      if (gen.matrix.isDark(r, c))
+        // +1 补齐浮点取整缝隙；宽度截断到绘图区右边界，避免渗入边距留白
+        ctx.fillRect(Math.floor(margin + c * cell), Math.floor(margin + r * cell),
+          Math.min(Math.ceil(cell) + 1, Math.ceil(area - c * cell)),
+          Math.min(Math.ceil(cell) + 1, Math.ceil(area - r * cell)));
+  disableDl(false);
+}
+
+function disableDl(v){
+  $('dlPng').disabled = v;
+  $('dlSvg').disabled = v;
+}
+
+/* SVG 导出：按行合并连续暗模块为矩形，减少节点数 */
+function buildSvg(){
+  const size = +$('qrSize').value, margin = +$('quiet').value;
+  const fg = $('fgColor').value, bg = $('bgColor').value;
+  const cnt = gen.matrix.getModuleCount();
+  const cell = Math.max(size - margin * 2, cnt) / cnt;
+  const f = n => +n.toFixed(2);
+  let rects = '';
+  for (let r = 0; r < cnt; r++){
+    let c = 0;
+    while (c < cnt){
+      if (!gen.matrix.isDark(r, c)) { c++; continue; }
+      let run = 1;
+      while (c + run < cnt && gen.matrix.isDark(r, c + run)) run++;
+      rects += `<rect x="${f(margin + c * cell)}" y="${f(margin + r * cell)}" width="${f(run * cell)}" height="${f(cell)}"/>`;
+      c += run;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
+    `<rect width="${size}" height="${size}" fill="${bg}"/>` +
+    `<g fill="${fg}">${rects}</g></svg>`;
+}
+
+function saveBlob(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+$('dlPng').onclick = () => $('qrCanvas').toBlob(b => saveBlob(b, `二维码_${$('qrSize').value}px.png`), 'image/png');
+$('dlSvg').onclick = () => saveBlob(new Blob([buildSvg()], { type: 'image/svg+xml' }), `二维码_${$('qrSize').value}px.svg`);
+
+/* 控件绑定 */
+$('qrText').oninput = renderQr;
+$('qrSize').oninput = () => { $('qrSizeV').textContent = $('qrSize').value + 'px'; renderQr(); };
+$('quiet').oninput = () => { $('quietV').textContent = $('quiet').value + 'px'; renderQr(); };
+$('fgColor').oninput = renderQr;
+$('bgColor').oninput = renderQr;
+$('ecLevel').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('ecLevel').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); gen.ec = b.dataset.v; renderQr();
+});
+
+/* ── 识别：jsQR 本地解码 ── */
+const scan = { items: [] };   // {name, thumbURL, status:'ok'|'fail', text}
+
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+// 粘贴图片（识别页签激活时生效）
+document.addEventListener('paste', e => {
+  if ($('scanPanel').classList.contains('hidden')) return;
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (files.length) addFiles(files);
+});
+
+function addFiles(files){
+  const list = [...files].filter(f => f.type.startsWith('image/'));
+  const room = 20 - scan.items.length;
+  if (list.length > room) setScanErr(`批量识别最多 20 张，已保留前 ${room} 张，多出的 ${list.length - room} 张未加入`);
+  else setScanErr('');
+  list.slice(0, room).forEach(decodeFile);
+}
+
+function setScanErr(msg){ $('scanErr').textContent = msg || ''; $('scanErr').className = 'notice' + (msg ? ' err' : ''); }
+
+async function decodeFile(file){
+  const item = { name: file.name || '剪贴板图片', thumbURL: URL.createObjectURL(file), status: 'fail', text: '' };
+  try {
+    // 大图缩小可显著提速；jsQR 对缩小后的二维码仍有较好识别率
+    let bitmap;
+    try { bitmap = await createImageBitmap(file); }
+    catch(_) { bitmap = await loadImgFallback(file); }
+    const MAX = 2000;
+    const scale = Math.min(1, MAX / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    if ('close' in bitmap) bitmap.close();
+    const data = ctx.getImageData(0, 0, w, h);
+    const code = jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' });
+    if (code && code.data){
+      item.status = 'ok'; item.text = code.data;
+    } else {
+      item.status = 'fail'; item.text = '未能识别出二维码';
+    }
+  } catch(e){
+    item.status = 'fail'; item.text = '图片加载失败';
+  }
+  scan.items.push(item);
+  renderResults();
+}
+
+function loadImgFallback(file){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img load fail')); };
+    img.src = url;
+  });
+}
+
+function isUrl(s){ return /^https?:\/\/\S+$/i.test(s.trim()); }
+
+function renderResults(){
+  const box = $('resultList'); box.innerHTML = '';
+  let ok = 0;
+  scan.items.forEach(it => {
+    if (it.status === 'ok') ok++;
+    const div = document.createElement('div');
+    div.className = 'result-item' + (it.status === 'fail' ? ' fail' : '');
+    const fname = document.createElement('div');
+    fname.className = 'fname'; fname.textContent = it.name;
+    const content = document.createElement('div');
+    content.className = 'content';
+    if (it.status === 'ok' && isUrl(it.text)){
+      const a = document.createElement('a');
+      a.href = it.text.trim(); a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = it.text;
+      content.appendChild(a);
+    } else {
+      content.textContent = it.text;
+    }
+    const info = document.createElement('div');
+    info.className = 'info';
+    info.appendChild(fname); info.appendChild(content);
+    div.appendChild(Object.assign(document.createElement('img'), { src: it.thumbURL, alt: '' }));
+    div.appendChild(info);
+    if (it.status === 'ok'){
+      const btn = document.createElement('button');
+      btn.className = 'btn ghost copy';
+      btn.textContent = '复制';
+      btn.onclick = () => copyText(it.text, btn);
+      div.appendChild(btn);
+    }
+    box.appendChild(div);
+  });
+  const fail = scan.items.length - ok;
+  $('scanStat').textContent = scan.items.length
+    ? `共 ${scan.items.length} 张 · 成功 ${ok} 张 · 失败 ${fail} 张`
+    : '';
+  $('exportTxt').disabled = !ok;
+  $('clearScan').disabled = !scan.items.length;
+}
+
+function copyText(text, btn){
+  const done = () => { btn.textContent = '已复制'; setTimeout(() => { btn.textContent = '复制'; }, 1200); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch(_){}
+  ta.remove();
+}
+
+/* 导出 txt：文件名 + 解码内容，逐张列出 */
+$('exportTxt').onclick = () => {
+  const lines = ['二维码识别结果', '生成时间: ' + new Date().toLocaleString('zh-CN'), ''];
+  scan.items.forEach((it, i) => {
+    lines.push(`${i + 1}. ${it.name}`);
+    lines.push(`   结果: ${it.status === 'ok' ? it.text : '（识别失败）'}`);
+    lines.push('');
+  });
+  saveBlob(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }), '二维码识别结果.txt');
+};
+
+$('clearScan').onclick = () => {
+  scan.items.forEach(it => URL.revokeObjectURL(it.thumbURL));
+  scan.items = [];
+  renderResults();
+  setScanErr('');
+};
+</script>
+</body>
+</html>

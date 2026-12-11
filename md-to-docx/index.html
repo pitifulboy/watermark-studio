@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<!--
+  Markdown 转 Word 生成器 Markdown → Word
+  ─────────────────────────────────────────────────────────
+  工单:    G-033 · 版本 v1.0.0 (2026-12-11)
+  职责:    Markdown 粘贴/拖入 → markdown-it 实时预览 → docx 库生成 .docx。
+           支持 H1~H4、粗斜体、列表、表格、引用、代码块、链接、内嵌图片
+           （data-URI / 本地上传图 → ImageRun）；样式选项：字号/中文字体/行距/页边距。
+  依赖:    markdown-it.min.js + docx.umd.js（均自托管）
+  降级:    脚注/任务列表等 markdown-it 扩展语法转普通段落渲染（界面注明）
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages（scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown转Word工具 - MD转docx免费在线 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线 Markdown 转 Word 工具，MD 一键导出 docx，支持标题层级、粗斜体、列表、表格、引用、代码块、链接与内嵌图片，字号字体行距页边距可调。全部浏览器本地转换，内容不上传服务器，打开即用无需注册。">
+<meta name="keywords" content="Markdown转Word,MD转docx,markdown to word,md to docx,markdown导出Word,MD转Word">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/md-to-docx/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Markdown转Word工具 - MD转docx免费在线 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线 Markdown 转 Word 工具，MD 一键导出 docx，支持标题层级、粗斜体、列表、表格、引用、代码块、链接与内嵌图片，字号字体行距页边距可调。全部浏览器本地转换，内容不上传服务器，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/md-to-docx/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px;display:flex;flex-direction:column}
+  .card h2{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+  .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+
+  #drop{border:1.5px dashed #cbd5e1;border-radius:8px;padding:14px;text-align:center;font-size:13px;
+    color:var(--muted);cursor:pointer;transition:.15s;background:#f8fafc;margin-bottom:10px}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #mdInput{width:100%;height:420px;border:1px solid var(--line);border-radius:8px;padding:12px;
+    font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--ink);resize:vertical;outline:none}
+  #mdInput:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+
+  #preview{width:100%;height:460px;border:1px solid var(--line);border-radius:8px;padding:16px 20px;
+    overflow:auto;background:#fff;line-height:1.75;font-size:14px}
+  #preview h1{font-size:24px;margin:14px 0 10px} #preview h2{font-size:20px;margin:14px 0 8px}
+  #preview h3{font-size:17px;margin:12px 0 6px} #preview h4{font-size:15px;margin:10px 0 6px}
+  #preview p{margin:8px 0} #preview ul,#preview ol{margin:8px 0 8px 22px}
+  #preview blockquote{border-left:3px solid var(--primary);background:#f8fafc;padding:6px 12px;margin:10px 0;color:#475569}
+  #preview pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;font-family:var(--mono);font-size:12px}
+  #preview code{font-family:var(--mono);background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:13px}
+  #preview pre code{background:none;padding:0}
+  #preview table{border-collapse:collapse;margin:10px 0;width:100%}
+  #preview th,#preview td{border:1px solid var(--line);padding:6px 10px;font-size:13px}
+  #preview th{background:#f8fafc}
+  #preview img{max-width:100%}
+
+  .tip{font-size:12px;border-radius:6px;padding:7px 10px;margin-top:10px;display:none;line-height:1.6}
+  .tip.warn{display:block;background:#fefce8;border:1px solid #fde68a;color:#a16207}
+  .tip.err{display:block;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+  .tip.ok{display:block;background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  input[type=file]{color:var(--muted);font-size:12px}
+
+  aside .group{margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  aside .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:70px;flex-shrink:0}
+  .row select{flex:1;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none}
+  .hint{font-size:11px;color:var(--muted);line-height:1.7}
+  .stat{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">⇢</div>
+  <h1>Markdown 转 Word</h1>
+  <span class="tagline">MD 实时预览 · 一键导出 docx · 样式可调</span>
+  <div class="privacy"><span class="dot"></span>本地处理，内容不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：输入 -->
+  <section class="card">
+    <h2>Markdown 输入</h2>
+    <div id="drop">拖入 .md / .txt 文件（≤2MB）或点击选择</div>
+    <textarea id="mdInput" placeholder="# 粘贴或输入 Markdown&#10;&#10;支持：标题 H1~H4、**粗体**、*斜体*、有序/无序列表、表格、&gt; 引用、```代码块```、[链接](url)、![图片](data:URI 或本地上传的文件名)"></textarea>
+    <div class="tip" id="tip"></div>
+    <div class="btn-row">
+      <button class="btn ghost" id="sampleBtn">载入示例</button>
+      <button class="btn ghost" id="clearBtn">清空</button>
+      <span class="stat" id="stat" style="margin-left:auto;align-self:center">—</span>
+    </div>
+  </section>
+
+  <!-- 右：预览 + 设置 -->
+  <aside class="card">
+    <h2>实时预览（Word 导出效果近似）</h2>
+    <div id="preview"></div>
+
+    <div style="height:14px"></div>
+    <div class="group">
+      <h2 style="font-size:14px">Word 样式选项</h2>
+      <div class="row"><label>正文字号</label>
+        <select id="optSize">
+          <option value="24" selected>小四（12pt）</option>
+          <option value="21">五号（10.5pt）</option>
+        </select>
+      </div>
+      <div class="row"><label>中文字体</label>
+        <select id="optFont">
+          <option value="SimSun" selected>宋体</option>
+          <option value="Microsoft YaHei">微软雅黑</option>
+        </select>
+      </div>
+      <div class="row"><label>行距</label>
+        <select id="optLine">
+          <option value="276">1.15 倍</option>
+          <option value="360" selected>1.5 倍</option>
+          <option value="480">2 倍</option>
+        </select>
+      </div>
+      <div class="row"><label>页边距</label>
+        <select id="optMargin">
+          <option value="narrow">窄（1.27cm）</option>
+          <option value="normal" selected>普通（上下2.54 左右3.18cm）</option>
+          <option value="wide">宽（上下3.18 左右4.13cm）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2 style="font-size:14px">内嵌图片上传</h2>
+      <div class="hint" style="margin-bottom:8px">
+        Markdown 中的 <code style="font-family:var(--mono)">![说明](data:image/...)</code> 自动内嵌；
+        也可在此上传图片后，在 Markdown 里用文件名引用：<code style="font-family:var(--mono)">![图](photo.jpg)</code>。<b>外链图片无法嵌入</b>，导出时会提示。
+      </div>
+      <input type="file" id="imgInput" accept="image/*" multiple>
+      <div class="hint" id="imgList" style="margin-top:6px"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="exportBtn" disabled>⬇ 导出 Word（.docx）</button>
+    </div>
+  </aside>
+</main>
+
+<footer>© Markdown 转 Word · 所有转换均在浏览器本地完成，文档内容不出设备。</footer>
+
+<script src="markdown-it.min.js"></script>
+<script src="docx.umd.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const md = window.markdownit({ html: true, linkify: true, breaks: false });
+
+const state = {
+  uploaded: {},   // 文件名(小写) -> dataURL
+  externalWarned: new Set(),
+};
+const MAX_MD = 2 * 1024 * 1024;
+
+/* ---------- 提示条 ---------- */
+function tip(msg, kind){
+  const el = $('tip');
+  el.className = 'tip ' + (kind || 'warn');
+  el.textContent = msg;
+}
+
+/* ---------- 输入与实时预览 ---------- */
+function updatePreview(){
+  const src = $('mdInput').value;
+  $('stat').textContent = `${src.length} 字符 · ${src.split('\n').length} 行`;
+  $('exportBtn').disabled = !src.trim();
+  try {
+    $('preview').innerHTML = md.render(src);
+  } catch (e){
+    $('preview').innerHTML = '<p style="color:#b91c1c">渲染失败：' + e.message + '</p>';
+  }
+  // 外链图片提示（预览阶段即提醒）
+  const ext = collectImageTokens(src).filter(t => !isEmbeddableSrc(t.attrGet('src') || ''));
+  if (ext.length){
+    const names = [...new Set(ext.map(t => t.attrGet('src')))].join('、');
+    tip(`检测到 ${ext.length} 处外链图片（${names}）：外链图无法嵌入 Word，请改为上传本地图片后用文件名引用。`, 'warn');
+  }
+}
+let previewTimer = null;
+$('mdInput').addEventListener('input', () => {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(updatePreview, 200);
+});
+
+/* ---------- 文件拖入 / 选择 ---------- */
+const drop = $('drop');
+function readTextFile(f){
+  if (!/\.(md|markdown|txt)$/i.test(f.name) && f.type !== 'text/plain'){ tip('仅支持 .md / .txt 文本文件', 'err'); return; }
+  if (f.size > MAX_MD){ tip('文件超过 2MB 上限', 'err'); return; }
+  const r = new FileReader();
+  r.onload = () => { $('mdInput').value = r.result; updatePreview(); tip('已载入 ' + f.name, 'ok'); };
+  r.readAsText(f, 'UTF-8');
+}
+drop.onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.md,.txt,text/plain';
+  i.onchange = () => i.files[0] && readTextFile(i.files[0]); i.click(); };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); e.dataTransfer.files[0] && readTextFile(e.dataTransfer.files[0]); };
+$('mdInput').ondrop = e => {
+  if (e.dataTransfer.files.length){ e.preventDefault(); readTextFile(e.dataTransfer.files[0]); }
+};
+
+/* ---------- 图片上传 ---------- */
+$('imgInput').onchange = e => {
+  for (const f of e.target.files){
+    const r = new FileReader();
+    r.onload = () => {
+      state.uploaded[f.name.toLowerCase()] = r.result;
+      renderImgList();
+    };
+    r.readAsDataURL(f);
+  }
+  e.target.value = '';
+};
+function renderImgList(){
+  const names = Object.keys(state.uploaded);
+  $('imgList').textContent = names.length ? '已上传：' + names.join('、') : '';
+}
+
+/* ---------- 图片来源解析 ---------- */
+function isEmbeddableSrc(src){
+  return src.startsWith('data:image/') || !!state.uploaded[decodeURIComponent(src.split('/').pop().split('?')[0]).toLowerCase()];
+}
+function collectImageTokens(src){
+  const out = [];
+  try {
+    const tokens = md.parse(src, {});
+    (function walk(arr){
+      for (const t of arr){
+        if (t.type === 'image') out.push(t);
+        if (t.children) walk(t.children);
+      }
+    })(tokens);
+  } catch (e) { /* 渲染失败则不提示 */ }
+  return out;
+}
+function loadImageDims(dataURL){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = dataURL;
+  });
+}
+async function dataURLtoBuffer(dataURL){
+  const r = await fetch(dataURL);
+  return await r.arrayBuffer();
+}
+// docx ImageRun 需要 type（jpg/png/gif/bmp/svg）；webp 等先经 canvas 转 PNG
+function imageTypeOf(mime){
+  const m = { 'image/png':'png', 'image/jpeg':'jpg', 'image/gif':'gif', 'image/bmp':'bmp', 'image/svg+xml':'svg' };
+  return m[mime] || null;
+}
+function toPngDataURL(dataURL){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+      cv.getContext('2d').drawImage(img, 0, 0);
+      res(cv.toDataURL('image/png'));
+    };
+    img.onerror = rej;
+    img.src = dataURL;
+  });
+}
+// 预解析所有可嵌入图片：src -> {buffer, width, height}，供导出时同步使用
+async function preloadImages(src){
+  const map = {};
+  for (const t of collectImageTokens(src)){
+    let src0 = t.attrGet('src') || '';
+    if (map[src0]) continue;
+    let dataURL = null;
+    if (src0.startsWith('data:image/')) dataURL = src0;
+    else {
+      const key = decodeURIComponent(src0.split('/').pop().split('?')[0]).toLowerCase();
+      if (state.uploaded[key]) dataURL = state.uploaded[key];
+    }
+    if (!dataURL){ map[src0] = { external: true }; continue; }
+    try {
+      let type = imageTypeOf(dataURL.slice(5, dataURL.indexOf(';')));
+      if (!type) dataURL = await toPngDataURL(dataURL), type = 'png';   // webp 等转 PNG
+      const [buf, img] = await Promise.all([dataURLtoBuffer(dataURL), loadImageDims(dataURL)]);
+      map[src0] = { buffer: buf, width: img.naturalWidth, height: img.naturalHeight, type };
+    } catch (e){
+      map[src0] = { external: true };
+    }
+  }
+  return map;
+}
+
+/* ---------- Markdown tokens → docx 元素 ---------- */
+const HEADING_LEVELS = { h1: 'HEADING_1', h2: 'HEADING_2', h3: 'HEADING_3', h4: 'HEADING_4' };
+// 有序列表统一走 numbering 参考「md-ol」（多级 %1.%2. 前缀）；无序走内置 bullet
+function numberingConfig(){
+  const lv = n => ({
+    level: n, format: 'decimal', text: Array.from({length: n+1}, (_, k) => `%${k+1}.`).join(''),
+    alignment: 'start', style: { paragraph: { indent: { left: 720 * (n + 1), hanging: 360 } } },
+  });
+  return { config: [{ reference: 'md-ol', levels: [0,1,2,3,4,5].map(lv) }] };
+}
+// 行内 tokens → TextRun / ImageRun / ExternalHyperlink 数组（同步，图片来自预载 map）
+function inlineToRuns(children, imgMap, opts, fmt){
+  const runs = [];
+  let bold = false, italic = false, href = null, linkRuns = [];
+  const push = r => { if (href) linkRuns.push(r); else runs.push(r); };
+  for (const t of children || []){
+    if (t.type === 'text') push(new docx.TextRun({ text: t.content, bold, italics: italic, ...fmt }));
+    else if (t.type === 'code_inline') push(new docx.TextRun({ text: t.content, bold, italics: italic, font: 'Consolas', ...fmt, size: (fmt.size || 21) }));
+    else if (t.type === 'strong_open') bold = true;
+    else if (t.type === 'strong_close') bold = false;
+    else if (t.type === 'em_open') italic = true;
+    else if (t.type === 'em_close') italic = false;
+    else if (t.type === 'link_open') href = t.attrGet('href') || '';
+    else if (t.type === 'link_close'){
+      if (linkRuns.length) runs.push(new docx.ExternalHyperlink({ link: href, children: linkRuns }));
+      linkRuns = []; href = null;
+    }
+    else if (t.type === 'softbreak') push(new docx.TextRun({ text: '', break: 1 }));
+    else if (t.type === 'hardbreak') push(new docx.TextRun({ text: '', break: 1 }));
+    else if (t.type === 'image'){
+      const src0 = t.attrGet('src') || '';
+      const info = imgMap[src0];
+      if (info && info.buffer){
+        const maxW = 460, minW = 60;
+        let w = info.width, h = info.height;
+        if (w > maxW){ h = Math.round(h * maxW / w); w = maxW; }
+        if (w < minW){ h = Math.round(h * minW / w); w = minW; }
+        push(new docx.ImageRun({ data: info.buffer, type: info.type || 'png', transformation: { width: w, height: h } }));
+      }
+      // 外链图跳过：导出前已在提示中说明
+    }
+    else if (t.children) runs.push(...inlineToRuns(t.children, imgMap, opts, fmt));
+  }
+  return runs;
+}
+// 块级 tokens → Paragraph / Table 数组
+function blocksToChildren(tokens, imgMap, opts){
+  const out = [];
+  const fmt = { font: { ascii: opts.font, eastAsia: opts.font, hAnsi: opts.font }, size: opts.size };
+  const listStack = [];        // 'ul' | 'ol'
+  let inQuote = false;
+
+  for (let i = 0; i < tokens.length; i++){
+    const t = tokens[i];
+    switch (t.type){
+      case 'heading_open': {
+        const lvl = HEADING_LEVELS[t.tag] || 'HEADING_4';
+        const inline = tokens[++i];
+        // 标题只传字体不传字号，让 heading1~4 样式表的字号生效
+        out.push(new docx.Paragraph({ heading: docx.HeadingLevel[lvl],
+          children: inlineToRuns(inline.children, imgMap, opts, { font: fmt.font }) }));
+        break;
+      }
+      case 'paragraph_open': {
+        const inline = tokens[++i];
+        const runs = inlineToRuns(inline.children, imgMap, opts, fmt);
+        if (runs.length) out.push(new docx.Paragraph({
+          children: runs, spacing: { line: opts.line, before: 60, after: 120 },
+          indent: inQuote ? { left: 720 } : undefined, italics: inQuote || undefined,
+          ...(inQuote ? { color: '475569' } : {}),
+        }));
+        break;
+      }
+      case 'bullet_list_open': listStack.push('ul'); break;
+      case 'ordered_list_open': listStack.push('ol'); break;
+      case 'bullet_list_close': case 'ordered_list_close': listStack.pop(); break;
+      case 'list_item_open': {
+        // 收集到 list_item_close，其中每个段落带项目符号/编号
+        const depth = listStack.length - 1;
+        const isOl = listStack[listStack.length - 1] === 'ol';
+        const inner = [];
+        let lv = 1;
+        while (i < tokens.length && tokens[i].type !== 'list_item_close'){
+          const tk = tokens[i];
+          if (tk.type === 'paragraph_open'){
+            const inline = tokens[++i];
+            inner.push(new docx.Paragraph({
+              children: inlineToRuns(inline.children, imgMap, opts, fmt),
+              spacing: { line: opts.line, after: 60 },
+              ...(isOl ? { numbering: { reference: 'md-ol', level: Math.min(depth, 5) } }
+                       : { bullet: { level: Math.min(depth, 8) } }),
+            }));
+          } else if (tk.type === 'bullet_list_open' || tk.type === 'ordered_list_open'){ lv++; listStack.push(tk.type === 'ordered_list_open' ? 'ol' : 'ul'); }
+          else if (tk.type === 'bullet_list_close' || tk.type === 'ordered_list_close'){ listStack.pop(); }
+          i++;
+        }
+        out.push(...inner);
+        break;
+      }
+      case 'blockquote_open': inQuote = true; break;
+      case 'blockquote_close': inQuote = false; break;
+      case 'fence': case 'code_block': {
+        const lines = t.content.replace(/\n$/, '').split('\n');
+        lines.forEach(line => out.push(new docx.Paragraph({
+          children: [new docx.TextRun({ text: line || ' ', font: 'Consolas', size: 18 })],
+          shading: { fill: 'F3F4F6' }, spacing: { line: 240 },
+        })));
+        break;
+      }
+      case 'table_open': {
+        // 表格：thead/tbody → tr → th/td（内含 _open 段落 + inline）
+        const rows = [];
+        let cur = null, curCell = null;
+        const flushCell = () => { if (curCell){ cur.push(curCell); curCell = null; } };
+        for (; tokens[i].type !== 'table_close'; i++){
+          const tk = tokens[i];
+          if (tk.type === 'tr_open') { cur = []; }
+          else if (tk.type === 'tr_close'){ flushCell(); rows.push(cur); cur = null; }
+          else if (tk.type === 'th_open' || tk.type === 'td_open'){ flushCell(); curCell = { header: tk.type === 'th_open', text: '' }; }
+          else if (tk.type === 'inline' && curCell){ curCell.text = tk.content; curCell.children = tk.children; }
+        }
+        if (rows.length){
+          const trs = rows.map(r => new docx.TableRow({
+            children: r.map(c => new docx.TableCell({
+              shading: c.header ? { fill: 'E8EDF7' } : undefined,
+              children: [new docx.Paragraph({
+                children: inlineToRuns(c.children, imgMap, opts, fmt),
+                spacing: { line: 240 },
+              })],
+            })),
+          }));
+          out.push(new docx.Table({ rows: trs, width: { size: 100, type: 'pct' } }));
+          out.push(new docx.Paragraph({ text: '', spacing: { after: 120 } }));
+        }
+        break;
+      }
+      case 'hr': {
+        out.push(new docx.Paragraph({ border: { bottom: { style: 'single', size: 6, color: 'CBD5E1' } }, spacing: { before: 120, after: 120 } }));
+        break;
+      }
+      case 'html_block': case 'html_inline': {
+        // 降级：内嵌 HTML 不解析，转为纯文本段落
+        if (t.content && t.content.trim()) out.push(new docx.Paragraph({ children: [new docx.TextRun({ text: t.content.trim(), ...fmt, color: '94A3B8' })] }));
+        break;
+      }
+      default: break;
+    }
+  }
+  return out;
+}
+
+/* ---------- 导出 docx ---------- */
+$('exportBtn').onclick = async () => {
+  const src = $('mdInput').value;
+  if (!src.trim()){ tip('请先输入 Markdown 内容', 'err'); return; }
+  const btn = $('exportBtn'); btn.disabled = true; btn.textContent = '⏳ 正在生成…';
+  try {
+    const tokens = md.parse(src, {});
+    const imgMap = await preloadImages(src);
+    const extN = Object.values(imgMap).filter(v => v.external).length;
+    const opts = {
+      size: +$('optSize').value,
+      font: $('optFont').value,
+      line: +$('optLine').value,
+    };
+    const margins = {
+      narrow:  { top: 720, bottom: 720, left: 720, right: 720 },
+      normal:  { top: 1440, bottom: 1440, left: 1800, right: 1800 },
+      wide:    { top: 1800, bottom: 1800, left: 2340, right: 2340 },
+    }[$('optMargin').value];
+
+    const children = blocksToChildren(tokens, imgMap, opts);
+    if (!children.length){ tip('没有可导出的内容', 'err'); btn.disabled = false; btn.textContent = '⬇ 导出 Word（.docx）'; return; }
+
+    const doc = new docx.Document({
+      numbering: numberingConfig(),
+      styles: {
+        default: {
+          document: { run: { font: { ascii: opts.font, eastAsia: opts.font, hAnsi: opts.font }, size: opts.size } },
+          heading1: { run: { font: { ascii: opts.font, eastAsia: opts.font, hAnsi: opts.font }, size: 32, bold: true, color: '1E293B' } },
+          heading2: { run: { font: { ascii: opts.font, eastAsia: opts.font, hAnsi: opts.font }, size: 28, bold: true, color: '1E293B' } },
+          heading3: { run: { font: { ascii: opts.font, eastAsia: opts.font, hAnsi: opts.font }, size: 24, bold: true, color: '334155' } },
+          heading4: { run: { font: { ascii: opts.font, eastAsia: opts.font, hAnsi: opts.font }, size: 22, bold: true, color: '475569' } },
+        },
+      },
+      sections: [{
+        properties: { page: { margin: margins } },
+        children,
+      }],
+    });
+    const blob = await docx.Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = '文档_' + new Date().toISOString().slice(0, 10) + '.docx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    tip(extN ? `已导出 docx（${extN} 处外链图未嵌入：外链图无法嵌入 Word，请上传本地图片后用文件名引用）`
+             : '已导出 docx，可用 Word / WPS 打开', extN ? 'warn' : 'ok');
+  } catch (e){
+    tip('导出失败：' + (e && e.message || e), 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = '⬇ 导出 Word（.docx）';
+  }
+};
+
+/* ---------- 示例 / 清空 ---------- */
+$('sampleBtn').onclick = () => {
+  $('mdInput').value = [
+    '# 项目周报',
+    '',
+    '**状态**：正常推进  *更新*：2026-12-11',
+    '',
+    '## 本周进展',
+    '',
+    '1. 完成登录模块开发',
+    '2. 修复 3 个线上问题',
+    '    1. 空指针修复',
+    '    2. 样式修复',
+    '3. 输出接口文档',
+    '',
+    '## 待办事项',
+    '',
+    '- [ ] 数据同步（任务列表按普通列表处理）',
+    '- 联调环境部署',
+    '- 代码评审',
+    '',
+    '> 引用：本周风险已见底，下周进入集成测试。',
+    '',
+    '| 模块 | 负责人 | 进度 |',
+    '| --- | --- | --- |',
+    '| 登录 | 张三 | 100% |',
+    '| 支付 | 李四 | 80% |',
+    '',
+    '```js',
+    'console.log("hello, word");',
+    '```',
+    '',
+    '详情见 [项目看板](https://example.com/board)，截图：![截图](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFklEQVR4nGP8//8/AzGAiShVowoJAgCWhQP+3cwnUgAAAABJRU5ErkJggg==)',
+    '',
+    '---',
+    '',
+    '脚注等扩展语法将转为普通段落。',
+  ].join('\n');
+  updatePreview();
+};
+$('clearBtn').onclick = () => { $('mdInput').value = ''; updatePreview(); };
+
+updatePreview();
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"Markdown转Word工具","url":"https://aidagongren.com/md-to-docx/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线 Markdown 转 Word 工具，MD 一键导出 docx，支持标题层级、粗斜体、列表、表格、引用、代码块、链接与内嵌图片，字号字体行距页边距可调。全部浏览器本地转换，内容不上传服务器，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["Markdown 实时 HTML 预览","导出 .docx：标题/粗斜体/列表/表格/引用/代码块/链接/图片","字号、中文字体（宋体/微软雅黑）、行距、页边距可调","内嵌图片转 ImageRun，外链图提示需上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的文档内容上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部转换在浏览器本地完成，内容不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"Markdown 转 Word 支持哪些语法和图片？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持 H1~H4 标题、粗斜体、有序/无序列表、表格、引用、代码块（等宽字体）、链接与内嵌图片（data-URI 或上传的本地图片自动转 docx 内嵌图）；脚注、任务列表等扩展语法按普通段落降级处理，外链图片无法嵌入，提示改为上传本地图片。"}},
+ {"@type":"Question","name":"MD 转 docx 要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>Markdown 转 Word · MD 转 docx 免费在线工具</h2>
+  <p>Markdown 转 Word 是一款免费在线 MD 转 docx 工具：粘贴或拖入 Markdown 文件即可实时预览，一键导出可在 Word / WPS 中打开的 .docx 文档，支持标题层级、粗斜体、有序与无序列表、表格、引用、代码块、链接与内嵌图片，并可调整正文字号（小四 / 五号）、中文字体（宋体 / 微软雅黑）、行距与页边距。全部转换在浏览器本地完成，文档内容不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# AI 打工人工具箱（aidagongren.com）
+
+> 工具都是 AI 开发的，打工人需要什么就做什么软件。所有工具为纯前端实现，文件在浏览器本地处理、不出设备，免费无需注册。
+
+核心卖点：零上传隐私安全 / 打开即用零安装 / 全部免费。
+
+## 图片工具
+
+- [图片加水印](https://aidagongren.com/watermark/)：文字/Logo 水印、平铺密度可调、批量导出
+- [图片压缩改尺寸](https://aidagongren.com/compress/)：压缩体积、改尺寸、JPEG/PNG/WebP 互转，导出前可见体积对比
+- [批量裁剪旋转](https://aidagongren.com/transform/)：拖框裁剪、旋转翻转、边框圆角背景板
+- [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、九宫格切图
+- [图片打码](https://aidagongren.com/mosaic/)：矩形选区马赛克/局部模糊，多选区可撤销
+- [EXIF 隐私清除](https://aidagongren.com/exif/)：查看照片拍摄参数与 GPS 定位，一键抹除导出
+- [网站图标生成](https://aidagongren.com/favicon/)：一张图生成全套 favicon 尺寸（含 ICO）zip 打包
+
+## PDF 工具
+
+- [PDF 合并拆分](https://aidagongren.com/pdf-merge/)：多文件合并、页面删除/旋转、按范围拆分
+- [PDF 加水印页码](https://aidagongren.com/pdf-stamp/)：文字水印平铺、页码、页眉页脚
+- [PDF 转图片](https://aidagongren.com/pdf-to-image/)：按页导出 PNG/JPG，DPI 可选
+- [图片转 PDF](https://aidagongren.com/image-to-pdf/)：批量图片合成 PDF，A4/自适应排版
+- [PDF 压缩](https://aidagongren.com/pdf-compress/)：扫描件重采样压缩，三档预设
+- [PDF 提取](https://aidagongren.com/pdf-extract/)：提取文字与内嵌图片
+
+## 其他工具
+
+- [二维码生成与识别](https://aidagongren.com/qrcode/)：文本/网址生成、图片批量解码
+- [文本差异比对](https://aidagongren.com/text-diff/)：双栏对照行级 diff，增删改高亮

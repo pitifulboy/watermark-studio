@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<!--
+  图片压缩/改尺寸/格式互转（工单 G-002）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-11)
+  职责:    批量压缩体积、改尺寸、转格式，导出前逐张显示前后体积对比
+  架构:    单文件零依赖；createImageBitmap 解码，OffscreenCanvas 优先、
+           Canvas 兜底；规格见 docs/08-p1-plan.md §G-002
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="免费在线图片压缩工具，支持批量压缩体积、修改尺寸、JPEG/PNG/WebP 格式互转，导出前逐张显示压缩前后体积对比。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<title>图片压缩工具 - 批量压缩图片改尺寸格式互转 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="keywords" content="图片压缩,压缩图片大小,批量压缩,图片改尺寸,图片格式转换,compress image">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/compress/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="图片压缩工具 - 批量压缩图片改尺寸格式互转 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线图片压缩工具，支持批量压缩体积、修改尺寸、JPEG/PNG/WebP 格式互转，导出前逐张显示压缩前后体积对比。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
+<meta property="og:url" content="https://aidagongren.com/compress/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  /* ── 顶栏（样式复制自 watermark 页）── */
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+
+  /* ── 上传区 ── */
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
+    cursor:pointer;transition:.15s;background:#f8fafc}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted)}
+  .inline-err{font-size:12px;color:#dc2626;margin-top:10px;display:none}
+  .inline-err.show{display:block}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .thumb{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;
+    overflow:hidden;background:#f1f5f9;transition:.12s}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .rm{position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(15,23,42,.65);
+    color:#fff;font-size:11px;border:none;cursor:pointer;line-height:18px;text-align:center;border-radius:0 0 0 6px}
+  .empty-hint{font-size:14px;color:var(--muted);padding:36px 12px;text-align:center}
+
+  /* ── 结果列表 ── */
+  .result-item{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:8px;
+    padding:10px 12px;margin-top:10px;background:#fff}
+  .result-item img{width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex-shrink:0}
+  .result-item .info{flex:1;min-width:0}
+  .result-item .name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .result-item .detail{font-size:12px;color:var(--muted);margin-top:3px}
+  .result-item .save{font-size:12px;font-weight:700;flex-shrink:0}
+  .save.pos{color:#16a34a}
+  .save.neg{color:#dc2626}
+  .big-warn{font-size:12px;color:#b45309;background:#fef9c3;border:1px solid #fde68a;
+    border-radius:6px;padding:6px 10px;margin-top:10px;display:none}
+  .big-warn.show{display:block}
+
+  /* ── 控件 ── */
+  .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+    margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
+  .row input[type=number]{flex:1;border:1px solid var(--line);border-radius:6px;
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+  .row input[type=number]:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+  .row select{flex:1;border:1px solid var(--line);border-radius:6px;
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+  .row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
+    background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
+  .row input[type=range]:disabled{accent-color:#94a3b8}
+  .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
+
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;font-size:13px;
+    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .seg button:disabled{opacity:.45;cursor:not-allowed}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .sm-dl{border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:6px;
+    font-size:12px;font-weight:600;padding:5px 12px;cursor:pointer;flex-shrink:0;transition:.15s}
+  .sm-dl:hover{background:var(--primary-dark)}
+  .sm-dl:disabled{opacity:.45;cursor:not-allowed}
+
+  /* ── 无障碍：键盘焦点可见 ── */
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+  /* 尊重减弱动效偏好 */
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">◆</div>
+  <h1>图片压缩</h1>
+  <span class="tagline">压体积 · 改尺寸 · 格式互转 · 批量处理</span>
+  <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
+</header>
+
+<main>
+  <!-- 左：文件列表与结果 -->
+  <section class="card">
+    <div id="drop">
+      <div class="big">点击上传 或 拖拽图片到此处</div>
+      <div class="small">支持 PNG / JPG / WebP 等格式，可一次选择多张（≤50 张，单张 ≤100MB）</div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+    <div class="inline-err" id="limitErr"></div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="empty-hint" id="emptyHint">还没有图片——先添加图片，再在右侧选好目标格式与尺寸，点「开始处理」即可看到每张节省了多少体积</div>
+
+    <div class="big-warn" id="bigWarn"></div>
+    <div id="results"></div>
+
+    <div class="btn-row">
+      <button class="btn" id="processBtn" disabled>▶ 开始处理</button>
+      <button class="btn" id="downloadAllBtn" disabled>⬇ 批量下载全部</button>
+      <button class="btn ghost" id="clearBtn">清空列表</button>
+    </div>
+  </section>
+
+  <!-- 右：参数设置 -->
+  <aside class="card">
+    <div class="group">
+      <h3>目标格式</h3>
+      <div class="row">
+        <label for="fmt">格式</label>
+        <select id="fmt">
+          <option value="keep">保持原格式</option>
+          <option value="image/jpeg">JPEG（体积小）</option>
+          <option value="image/png">PNG（无损）</option>
+          <option value="image/webp">WebP（更小）</option>
+        </select>
+      </div>
+      <div class="row" id="qRow">
+        <label for="quality">画质</label>
+        <input type="range" id="quality" min="10" max="100" value="80">
+        <span class="val" id="qualityV">80%</span>
+      </div>
+      <div class="hint" id="qHint"></div>
+    </div>
+
+    <div class="group">
+      <h3>目标尺寸</h3>
+      <div class="seg" id="sizeMode">
+        <button data-v="keep" class="on">保持原尺寸</button>
+        <button data-v="maxedge">按最大边</button>
+        <button data-v="percent">按百分比</button>
+      </div>
+      <div style="height:12px"></div>
+      <div class="row" id="maxEdgeRow" style="display:none">
+        <label for="maxEdge">最大边长</label>
+        <input type="number" id="maxEdge" min="16" max="20000" value="1920">
+        <span class="val">px</span>
+      </div>
+      <div class="row" id="percentRow" style="display:none">
+        <label for="percent">缩放比例</label>
+        <input type="range" id="percent" min="5" max="200" value="50">
+        <span class="val" id="percentV">50%</span>
+      </div>
+      <div class="hint" id="sizeHint">按最大边缩放：长边不超过输入值，等比缩放，不放大短边小图</div>
+    </div>
+  </aside>
+</main>
+
+<footer>© 图片压缩 · 所有处理均在浏览器本地完成，导出前逐张显示前后体积对比，涨了也会如实告诉你。</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const state = {
+  items: [],      // {file, name, bitmap|img, thumbURL, w, h}
+  results: [],    // 处理结果 {item, blob, w, h, url}
+};
+
+/* ── 上传区：点击 + 拖拽，复用 watermark 模式 ── */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+drop.ondragleave = () => drop.classList.remove('drag');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+function showErr(msg){
+  const el = $('limitErr');
+  if (msg){ el.textContent = msg; el.classList.add('show'); }
+  else el.classList.remove('show');
+}
+
+/* ── 添加文件：限制 100MB 单文件 / 50 张总量 ── */
+async function addFiles(files){
+  const errs = [];
+  let oversize = 0, overcount = 0, added = 0;
+  for (const f of files){
+    if (!f.type.startsWith('image/')) continue;
+    if (f.size > 100 * 1024 * 1024){ oversize++; continue; }
+    if (state.items.length + added >= 50){ overcount++; continue; }
+    try {
+      // ObjectURL 先建一次，解码降级时直接复用，避免重复创建
+      const thumbURL = URL.createObjectURL(f);
+      const bitmap = await decodeFile(f, thumbURL);
+      state.items.push({ file: f, name: f.name, bitmap, thumbURL,
+        w: bitmap.width, h: bitmap.height });
+      added++;
+    } catch (err) {
+      errs.push(f.name + '（解码失败）');
+    }
+  }
+  let msg = [];
+  if (oversize) msg.push(oversize + ' 张超过 100MB 已跳过');
+  if (overcount) msg.push('批量上限 50 张，多出的 ' + overcount + ' 张未添加');
+  if (errs.length) msg.push('无法解码：' + errs.join('、'));
+  showErr(msg.join('；') || '');
+  renderThumbs();
+}
+
+/* ── 解码：createImageBitmap 优先，Image+objectURL 降级（复用已有 URL）── */
+async function decodeFile(f, url){
+  if (window.createImageBitmap){
+    try { return await createImageBitmap(f); } catch (e) { /* 降级 */ }
+  }
+  return await new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode fail')); };
+    img.src = url;
+  });
+}
+
+/* ── 缩略图列表与单删/清空 ── */
+function renderThumbs(){
+  const box = $('thumbs'); box.innerHTML = '';
+  state.items.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.title = it.name;
+    d.innerHTML = `<img src="${it.thumbURL}" alt="${it.name}"><button class="rm" title="移除">×</button>`;
+    d.querySelector('.rm').onclick = e => {
+      e.stopPropagation();
+      URL.revokeObjectURL(it.thumbURL); // 释放 ObjectURL，避免内存泄漏
+      state.items.splice(i, 1);
+      renderThumbs();
+    };
+    box.appendChild(d);
+  });
+  const has = state.items.length > 0;
+  $('processBtn').disabled = !has;
+  $('clearBtn').disabled = !has;
+  $('emptyHint').style.display = has ? 'none' : '';
+  if (!has) clearResults();
+  updateBigWarn();
+  updateQualityUI(); // 新增/清空文件后刷新画质滑杆禁用状态（「保持原格式」+全 PNG 场景）
+}
+
+/* ── 参数控件 ── */
+function segBind(id, cb){
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    $(id).querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); cb(b.dataset.v);
+  });
+}
+let sizeMode = 'keep';
+segBind('sizeMode', v => {
+  sizeMode = v;
+  $('maxEdgeRow').style.display = v === 'maxedge' ? '' : 'none';
+  $('percentRow').style.display = v === 'percent' ? '' : 'none';
+  $('sizeHint').textContent = v === 'keep' ? '保持原尺寸导出，不做缩放'
+    : v === 'maxedge' ? '按最大边缩放：长边不超过输入值，等比缩放，小图不放大'
+    : '按百分比缩放：宽高等比缩放到原尺寸的百分比';
+});
+
+// 画质滑杆：PNG 无损无画质概念，自动禁用并说明
+function updateQualityUI(){
+  const fmt = $('fmt').value;
+  // 「保持原格式」时：若列表非空且全部是 PNG，同样禁用画质
+  const allPng = state.items.length > 0 && state.items.every(it => it.file.type === 'image/png');
+  $('quality').disabled = fmt === 'image/png' || (fmt === 'keep' && allPng);
+  $('qRow').style.opacity = $('quality').disabled ? '.5' : '';
+  $('qHint').textContent = $('quality').disabled
+    ? 'PNG 为无损格式，没有画质选项'
+    : (fmt === 'keep' ? '画质对 JPEG / WebP 生效；「保持原格式」时按各图实际格式生效' : '画质仅对 JPEG / WebP 生效');
+}
+$('fmt').onchange = updateQualityUI;
+$('quality').oninput = () => { $('qualityV').textContent = $('quality').value + '%'; };
+$('percent').oninput = () => { $('percentV').textContent = $('percent').value + '%'; updateBigWarn(); };
+$('maxEdge').oninput = updateBigWarn;
+
+/* ── 目标尺寸计算 ── */
+function targetSize(w, h){
+  if (sizeMode === 'keep') return [w, h];
+  if (sizeMode === 'maxedge'){
+    const max = +$('maxEdge').value || 1920;
+    if (Math.max(w, h) <= max) return [w, h]; // 小图不放大
+    const k = max / Math.max(w, h);
+    return [Math.round(w * k), Math.round(h * k)];
+  }
+  const p = (+$('percent').value) / 100;
+  return [Math.max(1, Math.round(w * p)), Math.max(1, Math.round(h * p))];
+}
+
+/* ── 目标格式与后缀 ── */
+function extOf(mime){ return { 'image/png':'png', 'image/jpeg':'jpg', 'image/webp':'webp' }[mime] || 'png'; }
+function mimeOf(item){
+  const sel = $('fmt').value;
+  if (sel !== 'keep') return sel;
+  const t = item.file.type;
+  return (t === 'image/jpeg' || t === 'image/png' || t === 'image/webp') ? t : 'image/png';
+}
+function outName(item, mime){
+  const dot = item.name.lastIndexOf('.');
+  const base = dot > 0 ? item.name.slice(0, dot) : item.name;
+  return base + '_压缩.' + extOf(mime);
+}
+
+/* ── 绘制：OffscreenCanvas 优先，普通 Canvas 兜底 ── */
+function drawToBlob(item, tw, th, mime, q){
+  const src = item.bitmap;
+  return new Promise((res, rej) => {
+    let canvas;
+    if (window.OffscreenCanvas){
+      try { canvas = new OffscreenCanvas(tw, th); }
+      catch (e) { canvas = null; }
+    }
+    if (canvas){
+      canvas.getContext('2d').drawImage(src, 0, 0, tw, th);
+      canvas.convertToBlob({ type: mime, quality: q }).then(res, rej);
+    } else {
+      canvas = document.createElement('canvas');
+      canvas.width = tw; canvas.height = th;
+      canvas.getContext('2d').drawImage(src, 0, 0, tw, th);
+      canvas.toBlob(b => b ? res(b) : rej(new Error('toBlob fail')), mime, q);
+    }
+  });
+}
+
+/* ── 大图警告：>4000px 长边 ── */
+function updateBigWarn(){
+  const max = +$('maxEdge').value || 1920;
+  const bigs = state.items.filter(it => Math.max(it.w, it.h) > 4000
+    || (sizeMode === 'percent' && Math.max(it.w, it.h) * (+$('percent').value) / 100 > 4000)
+    || (sizeMode === 'maxedge' && max > 4000));
+  const el = $('bigWarn');
+  if (bigs.length){
+    el.textContent = '⚠ 有 ' + bigs.length + ' 张图输出后长边超过 4000px，处理可能较慢、占用内存较大，请耐心等待。';
+    el.classList.add('show');
+  } else el.classList.remove('show');
+}
+
+/* ── 处理主流程 ── */
+let busy = false;
+$('processBtn').onclick = async () => {
+  if (busy || !state.items.length) return;
+  busy = true;
+  clearResults();
+  $('processBtn').disabled = true;
+  $('processBtn').textContent = '处理中…';
+  const q = (+$('quality').value) / 100;
+  for (const it of state.items){
+    const mime = mimeOf(it);
+    const [tw, th] = targetSize(it.w, it.h);
+    try {
+      const blob = await drawToBlob(it, tw, th, mime, q);
+      pushResult(it, blob, tw, th);
+    } catch (err) {
+      pushResultFail(it);
+    }
+  }
+  busy = false;
+  $('processBtn').disabled = false;
+  $('processBtn').textContent = '▶ 开始处理';
+  $('downloadAllBtn').disabled = !state.results.some(r => r.blob);
+};
+
+function pushResult(it, blob, tw, th){
+  const url = URL.createObjectURL(blob);
+  const oldKB = it.file.size / 1024, newKB = blob.size / 1024;
+  const pct = Math.round((oldKB - newKB) / oldKB * 1000) / 10; // 节省百分比，涨了为负
+  state.results.push({ item: it, blob, url });
+  const row = document.createElement('div');
+  row.className = 'result-item';
+  row.innerHTML = `
+    <img src="${it.thumbURL}" alt="">
+    <div class="info">
+      <div class="name">${it.name}</div>
+      <div class="detail">${it.w}×${it.h} · ${fmtKB(oldKB)} → ${tw}×${th} · ${fmtKB(newKB)}</div>
+    </div>
+    <span class="save ${pct >= 0 ? 'pos' : 'neg'}">${pct >= 0 ? '省 ' + pct + '%' : '涨 ' + (-pct) + '%'}</span>
+    <button class="sm-dl">下载</button>`;
+  row.querySelector('.sm-dl').onclick = () => downloadOne(state.results.find(r => r.item === it));
+  $('results').appendChild(row);
+}
+
+function pushResultFail(it){
+  state.results.push({ item: it, blob: null, url: null });
+  const row = document.createElement('div');
+  row.className = 'result-item';
+  row.innerHTML = `
+    <img src="${it.thumbURL}" alt="">
+    <div class="info">
+      <div class="name">${it.name}</div>
+      <div class="detail" style="color:#dc2626">处理失败：该格式或尺寸可能不被浏览器支持，可尝试换目标格式</div>
+    </div>`;
+  $('results').appendChild(row);
+}
+
+function fmtKB(kb){
+  return kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : kb.toFixed(1) + ' KB';
+}
+
+function clearResults(){
+  state.results.forEach(r => { if (r.url) URL.revokeObjectURL(r.url); }); // 释放结果 ObjectURL
+  state.results = [];
+  $('results').innerHTML = '';
+  $('downloadAllBtn').disabled = true;
+}
+
+/* ── 下载 ── */
+function downloadOne(r){
+  if (!r || !r.blob) return;
+  const a = document.createElement('a');
+  a.href = r.url;
+  a.download = outName(r.item, r.blob.type);
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$('downloadAllBtn').onclick = async () => {
+  const list = state.results.filter(r => r.blob);
+  for (const r of list){
+    downloadOne(r);
+    await new Promise(rs => setTimeout(rs, 300)); // 300ms 间隔触发，避免浏览器拦截
+  }
+};
+
+/* ── 清空 ── */
+$('clearBtn').onclick = () => {
+  state.items.forEach(it => URL.revokeObjectURL(it.thumbURL)); // 释放全部 ObjectURL
+  clearResults();
+  state.items = [];
+  renderThumbs();
+  showErr('');
+  updateQualityUI();
+};
+
+updateQualityUI();
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"图片压缩工具","url":"https://aidagongren.com/compress/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线图片压缩工具，支持批量压缩体积、修改尺寸、JPEG/PNG/WebP 格式互转，导出前逐张显示压缩前后体积对比。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["批量压缩图片体积","修改尺寸与 JPEG/PNG/WebP 格式互转","导出前逐张体积对比","浏览器本地处理，图片不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的图片上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部处理在浏览器本地完成，图片不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"图片压缩支持哪些格式，能控制压缩后的大小吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持 JPEG、PNG、WebP 输入与输出，可批量处理。通过质量参数与目标尺寸控制压缩程度，导出前逐张显示压缩前后体积对比；若个别图压缩后反而变大，也会如实标红提示。"}},
+ {"@type":"Question","name":"压缩图片要收费吗？需要注册账号吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>图片压缩 · 批量改尺寸格式互转</h2>
+  <p>图片压缩工具是一款免费在线批量压缩图片大小的工具，支持修改图片尺寸与 JPEG / PNG / WebP 格式互转，导出前逐张显示压缩前后体积对比，变大如实标红。全部压缩在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>
