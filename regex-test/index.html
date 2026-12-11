@@ -17,6 +17,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>正则表达式测试器 - 在线正则匹配高亮工具 | AI打工人工具箱</title>
 <meta name="description" content="免费在线正则表达式测试工具，实时匹配高亮、捕获组展示、flags 勾选、14 条常用正则速查（手机号/邮箱/身份证/URL/IP 等），带 1 秒超时保护防回溯爆炸，可一键复制 JS 代码。浏览器本地运行，打开即用。">
 <meta name="keywords" content="正则测试,正则表达式在线,正则匹配,正则调试,regex tester,regex online">
@@ -41,7 +43,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:14px;font-family:var(--mono);font-weight:700;flex-shrink:0}
@@ -56,11 +58,11 @@
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
   .group{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:10px}
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:10px}
   label.fl{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
 
   #pattern{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
-    font-family:var(--mono);font-size:15px;background:#f8fafc;color:var(--ink);outline:none;transition:.15s}
+    font-family:var(--mono);font-size:15px;background:#f8fafc;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   #pattern:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
   .flags{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}
   .flags label{display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none;
@@ -70,7 +72,7 @@
 
   textarea#testText{width:100%;height:200px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
     font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);
-    outline:none;resize:vertical;transition:.15s;white-space:pre;overflow:auto}
+    outline:none;resize:vertical;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;white-space:pre;overflow:auto}
   textarea#testText:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
 
   .status{margin-top:12px;border-radius:8px;padding:10px 14px;font-size:13px;display:none;line-height:1.7}
@@ -85,7 +87,7 @@
   #hl mark.dup{background:#fbbf24}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -93,7 +95,7 @@
 
   .preset{display:flex;flex-wrap:wrap;gap:8px}
   .preset button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;
-    font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .preset button:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
 
   #matchList{max-height:420px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.9}
@@ -107,9 +109,21 @@
   footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,
+  textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--primary,#2563eb);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;scroll-behavior:auto !important}
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -119,12 +133,12 @@
   <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：正则与测试文本 -->
   <section class="card">
     <div class="group">
       <label class="fl" for="pattern">正则表达式（直接写表达式本体，不需两端斜杠）</label>
-      <input type="text" id="pattern" spellcheck="false" placeholder="例如：1[3-9]\d{9}">
+      <input type="text" id="pattern" spellcheck="false" placeholder="例如：1[3-9]\d{9}" autocomplete="off">
       <div class="flags">
         <label><input type="checkbox" data-f="g" checked>g <span class="fdesc">全局</span></label>
         <label><input type="checkbox" data-f="i">i <span class="fdesc">忽略大小写</span></label>
@@ -137,7 +151,7 @@
       <label class="fl" for="testText">测试文本</label>
       <textarea id="testText" spellcheck="false"></textarea>
     </div>
-    <div class="status" id="status"></div>
+    <div class="status" id="status" aria-live="polite"></div>
     <div class="group" style="margin-top:14px;padding-top:14px">
       <label class="fl">匹配高亮</label>
       <div id="hl"></div>
@@ -151,11 +165,11 @@
   <!-- 右：速查库 / 匹配列表 -->
   <section class="card">
     <div class="group">
-      <h3>常用正则速查（点击填入）</h3>
+      <h2>常用正则速查（点击填入）</h2>
       <div class="preset" id="presets"></div>
     </div>
     <div class="group">
-      <h3>匹配结果与捕获组</h3>
+      <h2>匹配结果与捕获组</h2>
       <div id="matchList"></div>
     </div>
   </section>
@@ -383,6 +397,7 @@ $('copyJsBtn').onclick = function(){
 
 /* ===== 清空 / 事件绑定 ===== */
 $('clearBtn').onclick = function(){
+  if (($('pattern').value || $('testText').value) && !confirm('清空正则与测试文本？清空后无法恢复。')) return;
   $('pattern').value = ''; $('testText').value = '';
   hideStatus(); $('hl').textContent = ''; $('matchList').innerHTML = '';
   if (worker){ worker.terminate(); worker = null; }
@@ -426,5 +441,17 @@ runMatch();
   <h2>正则测试 · 正则表达式在线工具</h2>
   <p>这是一款免费的正则表达式在线测试工具：输入正则与测试文本即可实时匹配高亮，逐条列出命中位置与捕获组内容，支持 g/i/m/s/u 五个 flags 勾选，内置手机号、邮箱、身份证、URL、IP、日期等 14 条常用正则速查一键填入，并可一键复制 new RegExp 形式的 JS 代码片段。内置 1 秒超时保护，灾难性回溯自动中断，页面不卡死；全部计算在浏览器本地完成，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(document.getElementById('pattern').value || document.getElementById('testText').value); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
 </body>
 </html>

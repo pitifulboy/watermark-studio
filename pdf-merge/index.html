@@ -15,6 +15,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <!-- SEO 三件套（docs/10-seo.md §1） -->
 <title>PDF合并工具 - 免费在线PDF拆分删页 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="description" content="免费在线PDF合并与拆分工具，浏览器本地处理，文件不上传服务器。支持批量合并PDF、删除PDF页面、旋转PDF页面、按页码范围拆分导出，隐私安全，打开即用无需注册。">
@@ -39,7 +41,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -55,7 +57,7 @@
 
   /* ── 上传区 ── */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -66,7 +68,7 @@
 
   /* ── 文件卡片（可拖动排序） ── */
   .file-list{margin-top:14px;display:flex;flex-direction:column;gap:12px}
-  .file-card{border:1px solid var(--line);border-radius:var(--radius);background:#f8fafc;transition:.12s}
+  .file-card{border:1px solid var(--line);border-radius:var(--radius);background:#f8fafc;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .file-card.dragging{opacity:.4}
   .file-head{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:grab;user-select:none}
   .file-head:active{cursor:grabbing}
@@ -76,11 +78,11 @@
   .file-head .fname{font-size:13px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .file-head .fmeta{font-size:12px;color:var(--muted);flex-shrink:0}
   .file-head .rm{border:1px solid var(--line);background:#fff;color:var(--muted);font-size:12px;
-    border-radius:6px;padding:4px 10px;cursor:pointer;transition:.12s;flex-shrink:0}
+    border-radius:6px;padding:4px 10px;cursor:pointer;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s;flex-shrink:0}
   .file-head .rm:hover{color:#dc2626;border-color:#fca5a5}
   .pages{display:flex;flex-wrap:wrap;gap:10px;padding:4px 14px 14px}
   .pg{position:relative;width:66px;background:#fff;border:1px solid var(--line);border-radius:6px;
-    overflow:hidden;text-align:center;transition:.12s}
+    overflow:hidden;text-align:center;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .pg img{width:100%;display:block;background:#fff;min-height:60px}
   .pg .del{position:absolute;top:0;left:0;right:0;height:20px;line-height:20px;font-size:11px;
     background:rgba(220,38,38,.85);color:#fff;display:none}
@@ -88,7 +90,7 @@
   .pg.deleted .del{display:block}
   .pg .tools{display:flex;gap:2px;padding:2px;justify-content:center}
   .pg .tools button{border:1px solid var(--line);background:#fff;border-radius:4px;font-size:11px;
-    padding:2px 4px;cursor:pointer;color:var(--muted);transition:.12s}
+    padding:2px 4px;cursor:pointer;color:var(--muted);transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .pg .tools button:hover{border-color:var(--primary);color:var(--primary)}
   .pg .tools button.on{background:var(--primary);border-color:var(--primary);color:#fff}
   .pg .pno{font-size:10px;color:var(--muted);padding-bottom:3px}
@@ -97,23 +99,23 @@
   /* ── 控件 ── */
   .group{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row select,.row input[type=text]{flex:1;border:1px solid var(--line);border-radius:6px;
-    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row select:focus,.row input[type=text]:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -123,9 +125,17 @@
   .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
   @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  /* 大列表虚拟化：屏幕外条目跳过渲染 */
+  .pg{content-visibility:auto;contain-intrinsic-size:auto 110px}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -135,7 +145,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，文件不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：文件与页面视图 -->
   <section class="card">
     <div id="drop">
@@ -143,7 +153,7 @@
       <div class="small">支持一次选择多个 PDF（最多 20 个），先上传的排在前面，可拖动卡片重新排序</div>
       <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple hidden>
     </div>
-    <div class="notice" id="notice"></div>
+    <div class="notice" id="notice" aria-live="polite"></div>
     <div class="file-list" id="fileList">
       <div class="empty-hint" id="emptyHint">请先上传 PDF，再在右侧选择「合并」或「拆分」</div>
     </div>
@@ -157,7 +167,7 @@
   <!-- 右：模式与参数 -->
   <aside class="card">
     <div class="group">
-      <h3>工作模式</h3>
+      <h2>工作模式</h2>
       <div class="seg" id="modeSeg">
         <button data-v="merge" class="on">合并</button>
         <button data-v="split">拆分</button>
@@ -165,10 +175,10 @@
     </div>
 
     <div class="group">
-      <h3>页面操作</h3>
+      <h2>页面操作</h2>
       <div class="hint" style="margin-left:0">每个缩略图下方：「×删页」勾选删除该页，「⟳旋转」单页旋转 90°（顺时针）。文件卡片标题栏可拖动排序。</div>
-      <div class="row"><label>批量旋转</label>
-        <select id="bulkRotate">
+      <div class="row"><label for="bulkRotate">批量旋转</label>
+        <select  id="bulkRotate">
           <option value="">（选择后应用于全部未删页）</option>
           <option value="90">全部顺时针 90°</option>
           <option value="180">全部 180°</option>
@@ -181,22 +191,22 @@
     <!-- 拆分设置 -->
     <div id="splitPanel" style="display:none">
       <div class="group">
-        <h3>拆分设置</h3>
-        <div class="row"><label>拆分对象</label><select id="splitFile"></select></div>
+        <h2>拆分设置</h2>
+        <div class="row"><label for="splitFile">拆分对象</label><select  id="splitFile"></select></div>
         <div class="seg" id="splitMode">
           <button data-v="single" class="on">全部拆为单页</button>
           <button data-v="range">按页码范围拆</button>
         </div>
         <div style="height:10px"></div>
-        <div class="row" id="rangeRow" style="display:none"><label>页码范围</label>
-          <input type="text" id="rangeInput" placeholder="如 1-3,4,5-8" value="1-3,4,5-8"></div>
+        <div class="row" id="rangeRow" style="display:none"><label for="rangeInput">页码范围</label>
+          <input type="text"  id="rangeInput" placeholder="如 1-3,4,5-8" value="1-3,4,5-8" autocomplete="off"></div>
         <div class="hint" id="rangeHint" style="display:none">范围格式：逗号分隔多段，每段「起-止」或单页号，超出总页数的页将被忽略</div>
       </div>
     </div>
 
     <div class="group">
-      <h3>状态</h3>
-      <div class="hint" id="statHint" style="margin-left:0">尚未上传文件。所有处理均在浏览器本地完成。</div>
+      <h2>状态</h2>
+      <div class="hint" id="statHint" style="margin-left:0" aria-live="polite">尚未上传文件。所有处理均在浏览器本地完成。</div>
       <button class="btn ghost" id="resumeRender" style="display:none">继续渲染剩余缩略图</button>
     </div>
   </aside>
@@ -215,6 +225,8 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+/* 文件名等用户输入拼入 HTML 前必须转义，避免破版与脚本注入 */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const { PDFDocument, degrees } = PDFLib;
 
 /* ── 状态 ── */
@@ -354,7 +366,7 @@ function refreshUI() {
     const head = document.createElement('div');
     head.className = 'file-head';
     head.innerHTML = `<span class="handle">⠿</span><span class="idx">${i + 1}</span>
-      <span class="fname" title="${f.name}">${f.name}</span>
+      <span class="fname" title="${esc(f.name)}">${esc(f.name)}</span>
       <span class="fmeta">${f.pages.length} 页</span>
       <button class="rm" title="移除此文件">移除</button>`;
     head.querySelector('.rm').onclick = e => { e.stopPropagation(); state.files.splice(i, 1); refreshUI(); scheduleThumbs(); };
@@ -518,7 +530,10 @@ function saveBlob(blob, name) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000); // 点击后及时释放
 }
-$('clearBtn').onclick = () => { state.files = []; state.renderPaused = false; $('resumeRender').style.display = 'none'; refreshUI(); };
+$('clearBtn').onclick = () => {
+  if (state.files.length && !confirm('清空全部 PDF 与删页/旋转设置？清空后无法恢复。')) return;
+  state.files = []; state.renderPaused = false; $('resumeRender').style.display = 'none'; refreshUI();
+};
 </script>
 <!-- SEO：WebApplication 结构化数据（docs/10-seo.md §2） -->
 <script type="application/ld+json">
@@ -539,6 +554,34 @@ $('clearBtn').onclick = () => { state.files = []; state.renderPaused = false; $(
   "acceptedAnswer":{"@type":"Answer","text":"最多支持 20 个 PDF 一次合并，单个文件不超过 100MB。合并前可拖动排序、删除任意页面、单页旋转 90°；也支持把一份 PDF 全部拆为单页打包 zip，或按 1-3,4,5-8 这样的页码范围拆分。"}},
  {"@type":"Question","name":"这个 PDF 合并工具要收费吗？需要注册吗？",
   "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(state.files.length); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
 </script>
 </body>
 </html>

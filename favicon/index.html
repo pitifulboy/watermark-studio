@@ -15,6 +15,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <meta name="description" content="免费在线 favicon 图标生成工具，一张图片生成全套网站图标尺寸（多尺寸 PNG + favicon.ico），圆角背景可调，zip 打包下载并附引用代码。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
 <title>favicon图标生成器 - 一张图出全套网站图标ICO · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="keywords" content="favicon生成,网站图标,favicon.ico,图标转换,ico生成器,favicon generator">
@@ -46,7 +48,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -62,7 +64,7 @@
 
   /* ── 上传区 ── */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -89,9 +91,9 @@
   /* ── 控件 ── */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
@@ -100,14 +102,14 @@
   input[type=color]{width:40px;height:30px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#fff;padding:2px}
   .sizes{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
   .sizes label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;
-    border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fff;transition:.12s}
+    border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fff;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .sizes label:hover{border-color:var(--primary)}
   .sizes input{accent-color:var(--primary)}
   .note{font-size:11px;color:var(--muted);margin-top:6px}
   .chk-row{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:10px;cursor:pointer}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -121,7 +123,7 @@
   pre{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:14px;font-size:12px;line-height:1.7;
     overflow-x:auto;font-family:Consolas,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
   .copy-btn{position:absolute;top:8px;right:8px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;
-    border-radius:6px;font-size:12px;padding:4px 12px;cursor:pointer;transition:.15s}
+    border-radius:6px;font-size:12px;padding:4px 12px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .copy-btn:hover{color:#fff;border-color:var(--primary)}
   .copy-ok{font-size:12px;color:#16a34a;margin-top:6px;display:none}
   .copy-ok.show{display:block}
@@ -139,9 +141,15 @@
   footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -151,7 +159,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：裁剪预览与生成结果 -->
   <section class="card">
     <div id="drop">
@@ -159,8 +167,8 @@
       <div class="small">建议使用正方形 Logo（PNG / JPG / WebP）；非正方形会自动居中裁正方形</div>
       <input type="file" id="fileInput" accept="image/*" hidden>
     </div>
-    <div class="inline-err" id="uploadErr"></div>
-    <div class="tip" id="tip"></div>
+    <div class="inline-err" id="uploadErr" aria-live="polite"></div>
+    <div class="tip" id="tip" aria-live="polite"></div>
     <div class="preview-wrap" id="previewWrap">
       <div class="empty-hint" id="emptyHint">还没有图片——先添加一张 Logo，右侧选好尺寸集即可生成全套图标</div>
       <div id="cropStage">
@@ -179,20 +187,20 @@
   <!-- 右：设置 -->
   <aside class="card">
     <div class="group">
-      <h3>尺寸集</h3>
+      <h2>尺寸集</h2>
       <div class="sizes" id="sizeList"></div>
       <div class="note">180px 为 apple-touch-icon；favicon.ico 内固定包含 16 / 32 / 48 三档</div>
     </div>
 
     <div class="group">
-      <h3>样式</h3>
-      <div class="row"><label>圆角</label><input type="range" id="radius" min="0" max="50" value="0"><span class="val" id="radiusV">0%</span></div>
+      <h2>样式</h2>
+      <div class="row"><label for="radius">圆角</label><input type="range"  id="radius" min="0" max="50" value="0"><span class="val" id="radiusV">0%</span></div>
       <label class="chk-row"><input type="checkbox" id="bgOn"> 背景色填充（透明 Logo 可垫底色）</label>
-      <div class="row" id="bgRow" style="display:none"><label>背景色</label><input type="color" id="bgColor" value="#ffffff"></div>
+      <div class="row" id="bgRow" style="display:none"><label for="bgColor">背景色</label><input type="color"  id="bgColor" value="#ffffff"></div>
     </div>
 
     <div class="group">
-      <h3>HTML 引用代码</h3>
+      <h2>HTML 引用代码</h2>
       <div class="code-wrap">
         <pre id="codeBlock">先上传图片并生成，引用代码会出现在这里</pre>
         <button class="copy-btn" id="copyBtn" disabled>复制</button>
@@ -600,5 +608,21 @@ updateZipBtnLabel();
   <h2>favicon 生成 · 网站图标转换</h2>
   <p>favicon 图标生成器是一款免费在线网站图标工具，上传一张图片即可生成全套 favicon 尺寸（多尺寸 PNG 与 favicon.ico），圆角、背景可调，zip 打包下载并附引用代码，放入网站根目录即可使用。全部生成在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

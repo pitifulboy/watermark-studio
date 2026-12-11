@@ -13,6 +13,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <meta name="description" content="免费在线照片 EXIF 查看与清除工具，批量读取拍摄参数与 GPS 定位等隐私信息，确认后一键抹除再导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
 <title>EXIF查看清除工具 - 照片GPS定位隐私抹除 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="keywords" content="EXIF查看,EXIF清除,照片隐私,GPS定位抹除,照片信息查看,exif remover">
@@ -43,7 +45,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -59,7 +61,7 @@
 
   /* ── 上传区 ── */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -74,7 +76,7 @@
   .file-card .side{width:96px;flex-shrink:0}
   .file-card .side img{width:96px;height:96px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}
   .file-card .side .rm{margin-top:8px;width:100%;font-size:12px;border:1px solid var(--line);background:#fff;
-    border-radius:6px;padding:5px 0;cursor:pointer;color:var(--muted);transition:.15s}
+    border-radius:6px;padding:5px 0;cursor:pointer;color:var(--muted);transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .file-card .side .rm:hover{border-color:#cbd5e1;background:#f8fafc}
   .file-card .body{flex:1;min-width:220px}
   .file-card .fname{font-size:13px;font-weight:600;margin-bottom:2px;word-break:break-all}
@@ -91,9 +93,9 @@
   /* ── 控件 ── */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
@@ -102,7 +104,7 @@
   .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
 
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s;width:100%}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;width:100%}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -113,7 +115,7 @@
 
   /* ── 清除前确认面板（替代弹窗） ── */
   #confirmPanel{display:none;border:1px solid #fecaca;background:#fef2f2;border-radius:8px;padding:14px;margin-top:14px}
-  #confirmPanel h4{font-size:13px;color:#dc2626;margin-bottom:8px}
+  #confirmPanel h4, #confirmPanel h2 {font-size:13px;color:#dc2626;margin-bottom:8px}
   #confirmPanel ul{font-size:12px;color:var(--ink);margin:0 0 12px 18px;line-height:1.9}
   #confirmPanel .acts{display:flex;gap:10px}
   #confirmPanel .btn.danger{border-color:#dc2626;background:#dc2626}
@@ -127,9 +129,15 @@
   }
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -139,7 +147,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：上传 + 逐张 EXIF -->
   <section class="card">
     <div id="drop">
@@ -147,7 +155,7 @@
       <div class="small">支持 JPEG（含 EXIF 元信息）· PNG/WebP 通常不含 EXIF · 可批量</div>
       <input type="file" id="fileInput" accept="image/*" multiple hidden>
     </div>
-    <div class="inline-tip red" id="limitTip" style="display:none"></div>
+    <div class="inline-tip red" id="limitTip" style="display:none" aria-live="polite"></div>
     <div id="list">
       <div class="empty-hint" id="emptyHint">先添加 JPEG 照片，查看它们藏了哪些元信息（拍摄时间、设备、GPS 定位……）</div>
     </div>
@@ -156,8 +164,8 @@
   <!-- 右：清除导出 -->
   <aside class="card">
     <div class="group">
-      <h3>清除并导出</h3>
-      <div class="row"><label>画质</label><input type="range" id="quality" min="50" max="100" value="92"><span class="val" id="qualityV">92%</span></div>
+      <h2>清除并导出</h2>
+      <div class="row"><label for="quality">画质</label><input type="range"  id="quality" min="50" max="100" value="92"><span class="val" id="qualityV">92%</span></div>
       <div class="hint">JPEG 重编码默认画质 92，可调；元信息随重编码全部抹除</div>
       <button class="btn" id="cleanBtn" disabled>🧹 清除并导出全部</button>
       <div class="inline-tip yellow" id="procTip" style="display:none"></div>
@@ -166,7 +174,7 @@
       </div>
     </div>
     <div class="group">
-      <h3>说明</h3>
+      <h2>说明</h2>
       <div style="font-size:12px;color:var(--muted);line-height:1.9">
         清除原理：Canvas 重编码为全新 JPEG（画质默认 92 可调），原文件的 EXIF / GPS 等元信息不会写入导出件。<br>
         导出文件名自动追加「_已清除EXIF」。导出后可重新上传本页验证，EXIF 表应为空。
@@ -174,7 +182,7 @@
     </div>
     <!-- 清除前确认：将移除的信息清单 -->
     <div id="confirmPanel" role="dialog" aria-label="清除确认">
-      <h4>⚠️ 即将抹除以下隐私信息</h4>
+      <h2>⚠️ 即将抹除以下隐私信息</h2>
       <ul id="removeList"></ul>
       <div class="acts">
         <button class="btn danger" id="confirmYes">确认清除并导出</button>
@@ -189,6 +197,8 @@
 <script src="./exif.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+/* 文件名等用户输入拼入 HTML 前必须转义，避免破版与脚本注入 */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const state = { items: [] }; // {id, file, name, size, thumbURL, tags, hasExif, kind}
 
 /* ── 上传区 ── */
@@ -320,8 +330,8 @@ function renderList(){
     card.className = 'file-card';
     const side = document.createElement('div');
     side.className = 'side';
-    side.innerHTML = `<img src="${item.thumbURL}" alt="${item.name}">
-      <button class="rm" aria-label="移除 ${item.name}">移除</button>`;
+    side.innerHTML = `<img src="${item.thumbURL}" alt="${esc(item.name)}">
+      <button class="rm" aria-label="移除 ${esc(item.name)}">移除</button>`;
     side.querySelector('.rm').onclick = () => removeItem(item.id);
 
     const body = document.createElement('div');
@@ -389,6 +399,7 @@ function removeItem(id){
   renderList();
 }
 $('clearBtn').onclick = () => {
+  if (state.items.length && !confirm('清空全部照片？清空后无法恢复。')) return;
   state.items.forEach(it => URL.revokeObjectURL(it.thumbURL));
   state.items = [];
   $('confirmPanel').style.display = 'none';
@@ -510,5 +521,33 @@ $('confirmYes').onclick = async () => {
   <h2>EXIF 查看 · 照片隐私清除</h2>
   <p>EXIF 查看与清除工具是一款免费在线照片隐私检查工具，可批量读取照片隐藏的拍摄参数、设备型号与 GPS 定位等 EXIF 元信息，确认后一键抹除再导出，发朋友圈、微博前先抹掉敏感信息。全部解析与重编码均在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(state.items.length); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

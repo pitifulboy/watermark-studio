@@ -14,6 +14,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>PDF提取文字图片 - PDF转文本 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="description" content="免费在线PDF提取工具，一键提取PDF文字和内嵌图片。PDF转文本支持按页分隔、复制与下载txt，图片按原始分辨率导出PNG并打包zip。浏览器本地处理不上传服务器，隐私安全，打开即用无需注册。">
 <meta name="keywords" content="PDF提取文字,PDF提取图片,PDF转文本,pdf text extract,extract images from pdf,PDF文字复制">
@@ -37,7 +39,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -53,7 +55,7 @@
 
   /* 上传区 */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -65,7 +67,7 @@
   /* 模式切换 */
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 18px;font-size:14px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
@@ -102,13 +104,13 @@
   /* 控件 */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .hint{font-size:11px;color:var(--muted);margin-top:10px;line-height:1.7}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -122,9 +124,15 @@
   /* 底部 SEO 说明区 */
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.9}
   .seo-note h2{font-size:15px;color:var(--ink);margin-bottom:6px;font-weight:700}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -134,7 +142,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，文件不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：上传与结果 -->
   <section class="card">
     <div class="seg" style="margin-bottom:16px">
@@ -152,18 +160,18 @@
       <button class="rm" id="removeBtn" title="移除文件">×</button>
     </div>
 
-    <div class="notice err" id="errBox"></div>
+    <div class="notice err" id="errBox" aria-live="polite"></div>
     <!-- P15-03：扫描件无文本层提示 -->
-    <div class="notice warn" id="scanWarn">
+    <div class="notice warn" id="scanWarn" aria-live="polite">
       该 PDF <b>没有文本层</b>（多为扫描件），无法提取文字。建议使用
       <a href="../pdf-to-image/" style="color:var(--primary)">「PDF 转图片」</a>
       工具先把每页导出为图片，再配合 OCR 软件识别文字；或切换到「提取图片」模式导出内嵌图片。
     </div>
     <div class="notice info" id="noImgWarn">该 PDF 中未发现内嵌图片资源。</div>
 
-    <div class="progress" id="progress">
+    <div class="progress" id="progress" aria-live="polite">
       <div class="bar"><i id="progressBar"></i></div>
-      <div class="txt" id="progressTxt">准备中…</div>
+      <div class="txt" id="progressTxt" aria-live="polite">准备中…</div>
     </div>
 
     <!-- 文本提取结果（P15-01 / P15-04） -->
@@ -172,7 +180,7 @@
       <div class="txt-meta">
         <span>字符数 <b id="charCount">0</b></span>
         <span>提取页数 <b id="pageCount">0</b></span>
-        <span id="copyTip"></span>
+        <span id="copyTip" aria-live="polite"></span>
       </div>
       <div class="btn-row">
         <button class="btn" id="copyBtn">📋 一键复制全文</button>
@@ -182,7 +190,7 @@
 
     <!-- 图片提取结果（P15-02） -->
     <div id="imgResult" style="display:none">
-      <div class="img-stat" id="imgStat"></div>
+      <div class="img-stat" id="imgStat" aria-live="polite"></div>
       <div class="img-grid" id="imgGrid"></div>
       <div class="btn-row">
         <button class="btn" id="zipDownloadBtn">⬇ 全部打包下载 _图片.zip</button>
@@ -193,7 +201,7 @@
   <!-- 右：说明与操作 -->
   <aside class="card">
     <div class="group">
-      <h3>开始提取</h3>
+      <h2>开始提取</h2>
       <div class="btn-row" style="margin-top:0">
         <button class="btn" id="extractBtn" disabled>🧲 提取文字</button>
         <button class="btn ghost" id="clearBtn">清空</button>
@@ -201,7 +209,7 @@
       <div class="hint">文字提取：pdf.js 逐页解析文本流，按页拼接并加分隔标记；图片提取：遍历每页内嵌图片资源，按原始分辨率导出 PNG，zip 内命名「第{n}页_图{k}.png」。全程浏览器本地完成，文件不上传。</div>
     </div>
     <div class="group">
-      <h3>小贴士</h3>
+      <h2>小贴士</h2>
       <div class="hint" style="margin-top:0">
         · 文字型 PDF 用「提取文字」；扫描件请先转图片再 OCR。<br>
         · 「提取图片」导出的是 PDF 内嵌的原始图片资源（如插图、照片），不是整页截图——整页导图请用「PDF 转图片」工具。<br>
@@ -330,7 +338,10 @@ function clearAll(clearFile = true){
   }
 }
 $('removeBtn').onclick = () => clearAll();
-$('clearBtn').onclick = () => clearAll();
+$('clearBtn').onclick = () => {
+  if (state.file && !confirm('清空当前 PDF 与提取结果？清空后无法恢复。')) return;
+  clearAll();
+};
 
 function releaseImages(){
   state.images.forEach(it => URL.revokeObjectURL(it.url));
@@ -468,12 +479,15 @@ $('copyBtn').onclick = async () => {
     await navigator.clipboard.writeText(txt);
     $('copyTip').textContent = '✓ 已复制到剪贴板';
   }catch(e){
-    // clipboard API 受限降级：execCommand
+    // clipboard API 受限降级：execCommand（需检查返回值，失败时给出下一步操作）
     $('txtPreview').removeAttribute('readonly');
     $('txtPreview').select();
-    document.execCommand('copy');
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
     $('txtPreview').setAttribute('readonly', '');
-    $('copyTip').textContent = '✓ 已复制到剪贴板';
+    $('copyTip').textContent = ok
+      ? '✓ 已复制到剪贴板'
+      : '✗ 浏览器阻止了自动复制，请按 Ctrl+C 手动复制选中的文本';
   }
   setTimeout(() => { $('copyTip').textContent = ''; }, 2000);
 };
@@ -532,6 +546,22 @@ $('zipDownloadBtn').onclick = async () => {
   "acceptedAnswer":{"@type":"Answer","text":"扫描件 PDF 本质是图片、没有文本层，无法直接提取文字。工具检测到无文本层时会提示先用「PDF 转图片」工具导出页面图片，再用 OCR 软件识别；内嵌图片提取功能不受影响。"}},
  {"@type":"Question","name":"这个 PDF 提取工具免费吗？要注册吗？",
   "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
 </script>
 </body>
 </html>

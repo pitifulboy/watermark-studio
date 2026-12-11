@@ -15,6 +15,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>Markdown转Word工具 - MD转docx免费在线 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="description" content="免费在线 Markdown 转 Word 工具，MD 一键导出 docx，支持标题层级、粗斜体、列表、表格、引用、代码块、链接与内嵌图片，字号字体行距页边距可调。全部浏览器本地转换，内容不上传服务器，打开即用无需注册。">
 <meta name="keywords" content="Markdown转Word,MD转docx,markdown to word,md to docx,markdown导出Word,MD转Word">
@@ -38,7 +40,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -55,7 +57,7 @@
   .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
 
   #drop{border:1.5px dashed #cbd5e1;border-radius:8px;padding:14px;text-align:center;font-size:13px;
-    color:var(--muted);cursor:pointer;transition:.15s;background:#f8fafc;margin-bottom:10px}
+    color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc;margin-bottom:10px}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #mdInput{width:100%;height:420px;border:1px solid var(--line);border-radius:8px;padding:12px;
     font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--ink);resize:vertical;outline:none}
@@ -81,7 +83,7 @@
   .tip.ok{display:block;background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -99,9 +101,21 @@
   footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,
+  textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--primary,#2563eb);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;scroll-behavior:auto !important}
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -111,13 +125,13 @@
   <div class="privacy"><span class="dot"></span>本地处理，内容不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：输入 -->
   <section class="card">
     <h2>Markdown 输入</h2>
     <div id="drop">拖入 .md / .txt 文件（≤2MB）或点击选择</div>
     <textarea id="mdInput" placeholder="# 粘贴或输入 Markdown&#10;&#10;支持：标题 H1~H4、**粗体**、*斜体*、有序/无序列表、表格、&gt; 引用、```代码块```、[链接](url)、![图片](data:URI 或本地上传的文件名)"></textarea>
-    <div class="tip" id="tip"></div>
+    <div class="tip" id="tip" aria-live="polite"></div>
     <div class="btn-row">
       <button class="btn ghost" id="sampleBtn">载入示例</button>
       <button class="btn ghost" id="clearBtn">清空</button>
@@ -133,27 +147,27 @@
     <div style="height:14px"></div>
     <div class="group">
       <h2 style="font-size:14px">Word 样式选项</h2>
-      <div class="row"><label>正文字号</label>
-        <select id="optSize">
+      <div class="row"><label for="optSize">正文字号</label>
+        <select  id="optSize">
           <option value="24" selected>小四（12pt）</option>
           <option value="21">五号（10.5pt）</option>
         </select>
       </div>
-      <div class="row"><label>中文字体</label>
-        <select id="optFont">
+      <div class="row"><label for="optFont">中文字体</label>
+        <select  id="optFont">
           <option value="SimSun" selected>宋体</option>
           <option value="Microsoft YaHei">微软雅黑</option>
         </select>
       </div>
-      <div class="row"><label>行距</label>
-        <select id="optLine">
+      <div class="row"><label for="optLine">行距</label>
+        <select  id="optLine">
           <option value="276">1.15 倍</option>
           <option value="360" selected>1.5 倍</option>
           <option value="480">2 倍</option>
         </select>
       </div>
-      <div class="row"><label>页边距</label>
-        <select id="optMargin">
+      <div class="row"><label for="optMargin">页边距</label>
+        <select  id="optMargin">
           <option value="narrow">窄（1.27cm）</option>
           <option value="normal" selected>普通（上下2.54 左右3.18cm）</option>
           <option value="wide">宽（上下3.18 左右4.13cm）</option>
@@ -183,7 +197,8 @@
 <script src="docx.umd.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const md = window.markdownit({ html: true, linkify: true, breaks: false });
+// html:false —— 不解析 Markdown 中的原始 HTML，避免粘贴不可信内容导致脚本执行
+const md = window.markdownit({ html: false, linkify: true, breaks: false });
 
 const state = {
   uploaded: {},   // 文件名(小写) -> dataURL
@@ -573,7 +588,10 @@ $('sampleBtn').onclick = () => {
   ].join('\n');
   updatePreview();
 };
-$('clearBtn').onclick = () => { $('mdInput').value = ''; updatePreview(); };
+$('clearBtn').onclick = () => {
+  if ($('mdInput').value.trim() && !confirm('清空当前 Markdown 内容？清空后无法恢复。')) return;
+  $('mdInput').value = ''; updatePreview();
+};
 
 updatePreview();
 </script>
@@ -601,5 +619,33 @@ updatePreview();
   <h2>Markdown 转 Word · MD 转 docx 免费在线工具</h2>
   <p>Markdown 转 Word 是一款免费在线 MD 转 docx 工具：粘贴或拖入 Markdown 文件即可实时预览，一键导出可在 Word / WPS 中打开的 .docx 文档，支持标题层级、粗斜体、有序与无序列表、表格、引用、代码块、链接与内嵌图片，并可调整正文字号（小四 / 五号）、中文字体（宋体 / 微软雅黑）、行距与页边距。全部转换在浏览器本地完成，文档内容不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(document.getElementById('mdInput').value.trim()); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

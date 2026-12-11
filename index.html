@@ -14,6 +14,8 @@
 <head data-page-node-id="5qB96FXPo0NBL18Yzz7Q5s">
 <meta charset="UTF-8" data-page-node-id="G3lu0RfnAcGxgpMSjGfDKR">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="BPDbT3uPpbOskH3MuaA0rV">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4f5f7">
 <meta name="description" content="AI 打工人工具箱：打工人需要什么就做什么软件。免费在线图片加水印、压缩改尺寸、裁剪旋转、拼图切图、打码、EXIF 清除、PDF 合并拆分压缩转换、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
 <meta name="keywords" content="AI工具箱,在线图片工具,PDF工具,免费图片处理,图片加水印,图片压缩,PDF合并,PDF转图片,二维码生成,本地处理不上传" data-page-node-id="Db651DrDDVHVfw9yxZL0HD">
 <meta name="applicable-device" content="pc,mobile" data-page-node-id="8DSWrcsMDLgFS8iWBG4WIb">
@@ -91,7 +93,7 @@
   @media (prefers-reduced-motion: reduce){.tool{animation:none}}
   .tool .st{width:8px;height:8px;border-radius:50%;background:var(--ok);flex-shrink:0}
   .tool .arr{margin-left:auto;color:var(--primary);font-weight:400;opacity:0;transform:translateX(-4px);
-    transition:.15s}
+    transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .tool:hover{border-color:var(--primary);box-shadow:0 4px 12px rgba(37,99,235,.12);transform:translateY(-2px)}
   .tool:hover .arr{opacity:1;transform:none}
   .tool:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
@@ -115,6 +117,11 @@
     .seo-note{padding:8px 22px 30px}
     footer{padding:24px 22px 36px}
   }
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite",
@@ -153,6 +160,7 @@
 </script>
 </head>
 <body data-page-node-id="5JbZnC4yXvOcAr5uOZ9G5J">
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header data-page-node-id="8TK4qJrBZtR8yE1cyPwoJI">
   <div class="logo" data-page-node-id="M1BTV2luPgVjy7GMHh2K8O">AI</div>
@@ -167,7 +175,7 @@
   <div class="meta" data-page-node-id="YCcshIYXD6Ed2NFHnmESM8"><span data-page-node-id="wZBtjWtnTEn6frEttGMnfn">免费使用</span><span data-page-node-id="stzM2KCXdWJcDxPLuKM5F6">无需注册</span><span data-page-node-id="U8xHUUrasCfwnhPCshtOku">数据不出设备</span></div>
 </section>
 
-<main data-page-node-id="XGsKSUq9vSElp3rQ1NADw0">
+<main id="main" data-page-node-id="XGsKSUq9vSElp3rQ1NADw0">
   <section class="sec" data-page-node-id="AhiByrLd5h3w8jpx5oj5px">
     <div class="sec-head" data-page-node-id="Yx4LRMyQVDC125UzAD5hkA"><h3 data-page-node-id="kUdi4TPDcCaxJVQQWAMQiF">图片工具</h3><span class="count" data-page-node-id="mF6hnSU5huYQmvn7YjP20t">9</span></div>
     <div class="grid" data-page-node-id="krFYwLGeu8jJSFDvSywfNo">

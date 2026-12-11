@@ -21,6 +21,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>CSV转JSON工具 - JSON转YAML·格式互转 · 本地处理 | AI打工人工具箱</title>
 <meta name="description" content="免费在线 CSV、JSON、YAML 三格式两两互转工具，六方向转换，支持 CSV 表头开关、自定义分隔符、BOM 自动剥离与引号转义，JSON 与 YAML 缩进可调，嵌套结构扁平化为 a.b.c 列名。全部在浏览器本地处理，数据不上传服务器，打开即用无需注册。">
 <meta name="keywords" content="CSV转JSON,JSON转YAML,格式互转,CSV转YAML,JSON转CSV,csv to json,yaml converter">
@@ -52,7 +54,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -69,7 +71,7 @@
   .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
 
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:16px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc;margin-bottom:12px}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc;margin-bottom:12px}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:14px;font-weight:600;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted);margin-top:2px}
@@ -77,7 +79,7 @@
   .conv-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
   .conv-row label{font-size:13px;width:78px;flex-shrink:0}
   .conv-row select,.conv-row input[type=number]{border:1px solid var(--line);border-radius:6px;padding:7px 10px;
-    font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+    font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .conv-row select:focus,.conv-row input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .arrow{font-size:18px;color:var(--primary);font-weight:700}
   .chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink)}
@@ -86,13 +88,13 @@
 
   textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:12px;
     font-family:var(--mono);font-size:13px;line-height:1.6;resize:vertical;background:#fff;color:var(--ink);
-    outline:none;transition:.15s}
+    outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   #srcText{min-height:200px}
   #outText{min-height:200px;background:#f8fafc}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -106,9 +108,15 @@
   .seo-note{max-width:960px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
   @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -118,7 +126,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <section class="card">
     <h2>输入</h2>
     <div id="drop">
@@ -133,15 +141,15 @@
   <section class="card">
     <h2>转换</h2>
     <div class="conv-row">
-      <label>源格式</label>
-      <select id="srcFmt">
+      <label for="srcFmt">源格式</label>
+      <select  id="srcFmt">
         <option value="csv">CSV</option>
         <option value="json">JSON</option>
         <option value="yaml">YAML</option>
       </select>
       <span class="arrow">→</span>
-      <label style="width:auto">目标格式</label>
-      <select id="dstFmt">
+      <label style="width:auto" for="dstFmt">目标格式</label>
+      <select  id="dstFmt">
         <option value="json">JSON</option>
         <option value="yaml">YAML</option>
         <option value="csv">CSV</option>
@@ -181,7 +189,7 @@
   <section class="card">
     <h2>输出预览</h2>
     <textarea id="outText" class="mono" readonly placeholder="转换结果将显示在这里"></textarea>
-    <div class="tip" id="convTip"></div>
+    <div class="tip" id="convTip" aria-live="polite"></div>
     <div class="btn-row">
       <button class="btn" id="copyBtn" type="button" disabled>复制结果</button>
       <button class="btn" id="dlBtn" type="button" disabled>⬇ 下载结果文件</button>
@@ -455,5 +463,21 @@ $('dlBtn').onclick = () => {
   <h2>CSV转JSON · JSON转YAML · 格式互转</h2>
   <p>这是一款免费在线 CSV、JSON、YAML 三格式互转工具，支持 CSV转JSON、JSON转YAML 等六方向转换：CSV 解析完整实现 RFC4180（引号转义、多行单元格、自定义分隔符、BOM 自动剥离），JSON 与 YAML 缩进可调，嵌套结构按键路径扁平化为 a.b.c 列名并在界面注明规则。全部转换在浏览器本地完成，数据不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

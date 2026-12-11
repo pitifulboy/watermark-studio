@@ -12,6 +12,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <meta name="description" content="免费在线图片裁剪旋转工具，支持批量拖框裁剪、旋转翻转、添加边框圆角与纯色背景板，参数一次设置统一应用到全部图片。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
 <title>图片裁剪旋转工具 - 批量裁剪旋转翻转加边框 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="keywords" content="图片裁剪,批量裁剪,图片旋转,图片翻转,图片加边框,image crop">
@@ -42,7 +44,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -58,13 +60,13 @@
 
   /* ── 上传区 ── */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
   .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .thumb{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;
-    overflow:hidden;background:#f1f5f9;cursor:pointer;transition:.12s}
+    overflow:hidden;background:#f1f5f9;cursor:pointer;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block}
   .thumb .rm{position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(15,23,42,.65);
     color:#fff;font-size:11px;border:none;cursor:pointer;line-height:18px;text-align:center;border-radius:0 0 0 6px}
@@ -88,13 +90,13 @@
   /* ── 控件 ── */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row select{flex:1;border:1px solid var(--line);border-radius:6px;
-    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
   .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
@@ -104,12 +106,12 @@
 
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -127,9 +129,15 @@
   }
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -139,7 +147,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：上传 + 预览 -->
   <section class="card">
     <div id="drop">
@@ -147,8 +155,8 @@
       <div class="small">支持 PNG / JPG / WebP，可一次选多张；首张作为预览样张，参数全局统一应用</div>
       <input type="file" id="fileInput" accept="image/*" multiple hidden>
     </div>
-    <div class="inline-tip red" id="limitTip"></div>
-    <div class="inline-tip yellow" id="bigTip">检测到长边超过 4000px 的大图，处理可能稍慢，请耐心等待。</div>
+    <div class="inline-tip red" id="limitTip" aria-live="polite"></div>
+    <div class="inline-tip yellow" id="bigTip" style="display:none" aria-live="polite">检测到长边超过 4000px 的大图，处理可能稍慢，请耐心等待。</div>
     <div class="thumbs" id="thumbs"></div>
 
     <div class="stage-label">裁剪编辑（在样张上拖拽选框，四角 / 四边手柄可调整）</div>
@@ -156,14 +164,14 @@
       <div class="empty-hint" id="emptyHint">先添加图片，再在这里拖拽出裁剪选框</div>
       <canvas id="editCanvas" style="display:none" aria-label="裁剪编辑预览"></canvas>
     </div>
-    <div id="cropInfo">未设置裁剪（输出整图）</div>
+    <div id="cropInfo" aria-live="polite">未设置裁剪（输出整图）</div>
 
     <div class="stage-label">效果预览（含边框 / 圆角 / 背景板的最终效果）</div>
     <div class="preview-wrap" id="outWrap">
       <canvas id="outCanvas" style="display:none" aria-label="最终效果预览"></canvas>
     </div>
 
-    <div class="inline-tip ok" id="doneTip"></div>
+    <div class="inline-tip ok" id="doneTip" aria-live="polite"></div>
     <div class="btn-row">
       <button class="btn" id="downloadBtn" disabled>⬇ 下载当前样张</button>
       <button class="btn" id="downloadAllBtn" disabled>⬇ 批量下载全部</button>
@@ -174,7 +182,7 @@
   <!-- 右：参数（全局统一应用） -->
   <aside class="card">
     <div class="group">
-      <h3>旋转</h3>
+      <h2>旋转</h2>
       <div class="seg" id="rotSeg">
         <button data-v="0" class="on">0°</button>
         <button data-v="1">90°</button>
@@ -182,12 +190,12 @@
         <button data-v="3">270°</button>
       </div>
       <div style="height:12px"></div>
-      <div class="row"><label>微调角度</label><input type="range" id="fineRot" min="-45" max="45" value="0"><span class="val" id="fineRotV">0°</span></div>
+      <div class="row"><label for="fineRot">微调角度</label><input type="range"  id="fineRot" min="-45" max="45" value="0"><span class="val" id="fineRotV">0°</span></div>
       <div class="hint">-45° ~ 45° 微调，超出画布的部分会被裁掉</div>
     </div>
 
     <div class="group">
-      <h3>翻转</h3>
+      <h2>翻转</h2>
       <div class="seg" id="flipSeg">
         <button data-v="h" id="flipHBtn">⇋ 水平翻转</button>
         <button data-v="v" id="flipVBtn">⇵ 垂直翻转</button>
@@ -195,7 +203,7 @@
     </div>
 
     <div class="group">
-      <h3>裁剪比例</h3>
+      <h2>裁剪比例</h2>
       <div class="seg" id="ratioSeg">
         <button data-v="free" class="on">自由</button>
         <button data-v="1:1">1:1</button>
@@ -211,34 +219,34 @@
     </div>
 
     <div class="group">
-      <h3>边框</h3>
-      <div class="row"><label>宽度</label><input type="range" id="borderW" min="0" max="100" value="0"><span class="val" id="borderWV">0</span></div>
-      <div class="row"><label>颜色</label><input type="color" id="borderColor" value="#ffffff"><span class="hint" style="margin:0">默认白色边框</span></div>
+      <h2>边框</h2>
+      <div class="row"><label for="borderW">宽度</label><input type="range"  id="borderW" min="0" max="100" value="0"><span class="val" id="borderWV">0</span></div>
+      <div class="row"><label for="borderColor">颜色</label><input type="color"  id="borderColor" value="#ffffff"><span class="hint" style="margin:0">默认白色边框</span></div>
     </div>
 
     <div class="group">
-      <h3>圆角与背景板</h3>
-      <div class="row"><label>圆角</label><input type="range" id="radius" min="0" max="200" value="0"><span class="val" id="radiusV">0px</span></div>
-      <div class="row"><label>圆角处</label>
-        <select id="cornerMode">
+      <h2>圆角与背景板</h2>
+      <div class="row"><label for="radius">圆角</label><input type="range"  id="radius" min="0" max="200" value="0"><span class="val" id="radiusV">0px</span></div>
+      <div class="row"><label for="cornerMode">圆角处</label>
+        <select  id="cornerMode">
           <option value="bg">背景色填充</option>
           <option value="transparent">透明角（PNG/WebP 生效）</option>
         </select>
       </div>
-      <div class="row"><label>背景板色</label><input type="color" id="bgColor" value="#f1f5f9"></div>
+      <div class="row"><label for="bgColor">背景板色</label><input type="color"  id="bgColor" value="#f1f5f9"></div>
       <div class="hint">旋转微调露出的空隙、透明角都会显示背景板颜色</div>
     </div>
 
     <div class="group">
-      <h3>导出设置</h3>
-      <div class="row"><label>格式</label>
-        <select id="fmt">
+      <h2>导出设置</h2>
+      <div class="row"><label for="fmt">格式</label>
+        <select  id="fmt">
           <option value="image/jpeg">JPEG（体积小）</option>
           <option value="image/png">PNG（无损 / 支持透明角）</option>
           <option value="image/webp">WebP</option>
         </select>
       </div>
-      <div class="row" id="qRow"><label>画质</label><input type="range" id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
+      <div class="row" id="qRow"><label for="quality">画质</label><input type="range"  id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
     </div>
   </aside>
 </main>
@@ -325,6 +333,7 @@ function renderThumbs(){
 }
 
 $('clearBtn').onclick = () => {
+  if (S.images.length && !confirm('清空全部图片与裁剪设置？清空后无法恢复。')) return;
   S.images.forEach(it => URL.revokeObjectURL(it.thumbURL));
   S.images = []; S.current = 0; S.crop = null;
   renderThumbs(); render();
@@ -731,5 +740,33 @@ $('downloadAllBtn').onclick = async () => {
   <h2>图片裁剪旋转 · 批量处理工具</h2>
   <p>图片裁剪旋转工具是一款免费在线批量裁剪与旋转翻转工具，支持拖框裁剪、90° 旋转、水平 / 垂直翻转，并可添加边框、圆角与纯色背景板，参数一次设置统一应用到全部图片批量导出，适合统一处理社交配图、商品图、证件照。全部变换在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(S.images.length); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

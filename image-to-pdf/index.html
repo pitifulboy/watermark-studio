@@ -16,6 +16,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <!-- TDK -->
 <title>图片转PDF - 免费图片合成PDF/JPG转PDF · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="description" content="免费在线图片转PDF工具，浏览器本地处理，图片不上传服务器。支持JPG转PDF、批量图片合成一个PDF，可拖动调整页序，页面尺寸自适应/A4/正方形，边距与画质可调，隐私安全无需注册。">
@@ -43,7 +45,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -59,7 +61,7 @@
 
   /* 上传区 */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -73,7 +75,7 @@
   /* 图片列表（可拖动排序） */
   .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .thumb{position:relative;width:104px;border:1px solid var(--line);border-radius:8px;overflow:hidden;
-    background:#f1f5f9;cursor:grab;transition:.12s}
+    background:#f1f5f9;cursor:grab;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .thumb.dragging{opacity:.4}
   .thumb.over{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
   .thumb img{width:100%;height:78px;object-fit:cover;display:block;pointer-events:none}
@@ -87,9 +89,9 @@
   /* 控件 */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
@@ -98,12 +100,12 @@
   .hint{font-size:11px;color:var(--muted);margin:-4px 0 10px 82px}
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -118,9 +120,15 @@
   .seo-note h2{font-size:14px;color:var(--ink);margin-bottom:6px;font-weight:700}
   a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
   @media (prefers-reduced-motion: reduce){*{transition:none !important}}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -130,7 +138,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：上传 + 排序列表 -->
   <section class="card">
     <div id="drop">
@@ -138,7 +146,7 @@
       <div class="small">支持 JPG / PNG / WebP 批量合成 PDF（每图一页），可拖动缩略图调整顺序</div>
       <input type="file" id="fileInput" accept="image/*" multiple hidden>
     </div>
-    <div class="msg" id="msg"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
     <div class="thumbs" id="thumbs"></div>
     <div class="btn-row">
       <button class="btn" id="exportBtn" disabled>📄 合成 PDF 并下载</button>
@@ -149,7 +157,7 @@
   <!-- 右：页面设置 -->
   <aside class="card">
     <div class="group">
-      <h3>页面尺寸</h3>
+      <h2>页面尺寸</h2>
       <div class="seg" id="sizeSeg">
         <button data-v="auto" class="on">自适应图片</button>
         <button data-v="a4">A4</button>
@@ -162,20 +170,20 @@
     </div>
 
     <div class="group">
-      <h3>页边距</h3>
-      <div class="row"><label>边距</label><input type="range" id="margin" min="0" max="40" value="0"><span class="val" id="marginV">0 pt</span></div>
+      <h2>页边距</h2>
+      <div class="row"><label for="margin">边距</label><input type="range"  id="margin" min="0" max="40" value="0"><span class="val" id="marginV">0 pt</span></div>
       <div class="hint">0~40 pt，图片与页面四边留白</div>
     </div>
 
     <div class="group">
-      <h3>JPEG 画质</h3>
-      <div class="row"><label>画质</label><input type="range" id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
+      <h2>JPEG 画质</h2>
+      <div class="row"><label for="quality">画质</label><input type="range"  id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
       <div class="hint">合成时统一转码为 JPEG 压缩，画质越高 PDF 体积越大</div>
     </div>
 
     <div class="group">
-      <h3>导出进度</h3>
-      <div class="row"><span id="progress" style="font-size:12px;color:var(--muted)">就绪</span></div>
+      <h2>导出进度</h2>
+      <div class="row"><span id="progress" style="font-size:12px;color:var(--muted)" aria-live="polite">就绪</span></div>
     </div>
   </aside>
 </main>
@@ -394,6 +402,7 @@ $('exportBtn').onclick = async () => {
 
 /* ── 清空 ── */
 $('clearBtn').onclick = () => {
+  if (state.images.length && !confirm('清空全部图片？清空后无法恢复。')) return;
   state.images.forEach(it => {
     if (it.objURL) URL.revokeObjectURL(it.objURL);
     if (it.via === 'bitmap' && it.thumbURL !== it.objURL) URL.revokeObjectURL(it.thumbURL);
@@ -404,6 +413,34 @@ $('clearBtn').onclick = () => {
   $('progress').textContent = '就绪';
   hideMsg();
 };
+</script>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(state.images.length); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
 </script>
 </body>
 </html>

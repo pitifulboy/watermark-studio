@@ -14,6 +14,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>时间戳转换工具 - 日期计算器·工作日计算 · 本地处理 | AI打工人工具箱</title>
 <meta name="description" content="免费在线时间戳转换与日期计算器，支持秒/毫秒时间戳与日期双向转换、日期差计算、工作日计算（含中国法定节假日表）、日期加减与倒计时，多格式输出。全部在浏览器本地处理，数据不上传服务器，打开即用无需注册。">
 <meta name="keywords" content="时间戳转换,日期计算器,工作日计算,日期差,倒计时,unix timestamp,timestamp converter,date calculator">
@@ -45,7 +47,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -60,7 +62,7 @@
 
   .seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 16px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
   .seg button:focus-visible,.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
@@ -73,12 +75,12 @@
   .row label{font-size:13px;color:var(--ink);width:96px;flex-shrink:0}
   .row input[type=text],.row input[type=number],.row input[type=datetime-local],.row input[type=date],.row select{
     flex:1;min-width:160px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;
-    background:#fff;color:var(--ink);outline:none;transition:.15s}
+    background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row input:focus,.row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .hint{font-size:11.5px;color:var(--muted);margin:-6px 0 12px 106px;line-height:1.6}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -101,9 +103,15 @@
   .seo-note{max-width:960px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
   @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -113,7 +121,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <section class="card">
     <div class="seg" id="tabs">
       <button data-p="ts" class="on">时间戳 ⇄ 日期</button>
@@ -131,49 +139,49 @@
         <button class="btn ghost" id="copyNow" type="button">复制秒级时间戳</button>
       </div>
       <div class="row">
-        <label>时间戳输入</label>
-        <input type="text" id="tsIn" placeholder="如 1765430400 或 1765430400000，自动识别秒/毫秒" class="mono">
+        <label for="tsIn">时间戳输入</label>
+        <input type="text"  id="tsIn" placeholder="如 1765430400 或 1765430400000，自动识别秒/毫秒" class="mono" autocomplete="off">
       </div>
       <div class="hint">自动识别：≥ 12 位按毫秒，≤ 11 位按秒（秒级精度覆盖公元前后至公元 3 万余年的常用范围）</div>
       <div class="row">
-        <label>日期时间输入</label>
-        <input type="datetime-local" id="dateIn" step="1">
+        <label for="dateIn">日期时间输入</label>
+        <input type="datetime-local"  id="dateIn" step="1">
         <button class="btn ghost" id="fillNow" type="button">填入当前时间</button>
       </div>
       <div class="btn-row">
         <button class="btn" id="tsToD" type="button">时间戳 → 日期</button>
         <button class="btn ghost" id="dToTs" type="button">日期 → 时间戳</button>
       </div>
-      <div class="result" id="resTs"></div>
+      <div class="result" id="resTs" aria-live="polite"></div>
     </div>
 
     <!-- 日期差 / 工作日 -->
     <div class="panel" id="panel-diff">
       <div class="row">
-        <label>起始日期</label>
-        <input type="date" id="d1">
+        <label for="d1">起始日期</label>
+        <input type="date"  id="d1">
       </div>
       <div class="row">
-        <label>结束日期</label>
-        <input type="date" id="d2">
+        <label for="d2">结束日期</label>
+        <input type="date"  id="d2">
       </div>
       <div class="hint">仅比较日期（按天）。工作日计算已跳过周末与法定节假日，并计入调休上班日。</div>
       <div class="btn-row">
         <button class="btn" id="calcDiff" type="button">计算日期差</button>
       </div>
-      <div class="result" id="resDiff"></div>
+      <div class="result" id="resDiff" aria-live="polite"></div>
     </div>
 
     <!-- 日期加减 -->
     <div class="panel" id="panel-add">
       <div class="row">
-        <label>基准日期</label>
-        <input type="date" id="baseDate">
+        <label for="baseDate">基准日期</label>
+        <input type="date"  id="baseDate">
         <button class="btn ghost" id="fillBase" type="button">填入今天</button>
       </div>
       <div class="row">
-        <label>加减数量</label>
-        <input type="number" id="addN" value="30" step="1">
+        <label for="addN">加减数量</label>
+        <input type="number"  id="addN" value="30" step="1" autocomplete="off">
         <select id="addUnit" style="max-width:120px">
           <option value="d">天</option>
           <option value="w">周</option>
@@ -183,8 +191,8 @@
         <button class="btn ghost" id="addNeg" type="button" style="min-width:64px">切换 ±</button>
       </div>
       <div class="row">
-        <label>计算模式</label>
-        <select id="addMode" style="max-width:220px">
+        <label for="addMode">计算模式</label>
+        <select  id="addMode" style="max-width:220px">
           <option value="natural">自然日（含周末节假日）</option>
           <option value="workday">工作日（跳过周末与节假日）</option>
         </select>
@@ -193,24 +201,24 @@
       <div class="btn-row">
         <button class="btn" id="calcAdd" type="button">计算结果日期</button>
       </div>
-      <div class="result" id="resAdd"></div>
+      <div class="result" id="resAdd" aria-live="polite"></div>
     </div>
 
     <!-- 倒计时 -->
     <div class="panel" id="panel-cd">
       <div class="row">
-        <label>目标时间</label>
-        <input type="datetime-local" id="cdTarget" step="1">
+        <label for="cdTarget">目标时间</label>
+        <input type="datetime-local"  id="cdTarget" step="1">
       </div>
       <div class="btn-row">
         <button class="btn" id="startCd" type="button">开始倒计时</button>
         <button class="btn ghost" id="stopCd" type="button">停止</button>
       </div>
-      <div class="result" id="resCd"></div>
+      <div class="result" id="resCd" aria-live="polite"></div>
       <div class="tip">每秒实时刷新；同时给出按节假日表折算的剩余工作日。</div>
     </div>
 
-    <div class="tip" id="holidayInfo">节假日数据：加载中…</div>
+    <div class="tip" id="holidayInfo" aria-live="polite">节假日数据：加载中…</div>
   </section>
 </main>
 

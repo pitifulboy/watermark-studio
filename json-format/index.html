@@ -15,6 +15,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>JSON格式化工具 - 在线JSON校验解析·错误定位 | AI打工人工具箱</title>
 <meta name="description" content="免费在线JSON格式化与校验工具，支持JSON解析错误行列定位、一键压缩、树形折叠视图、键排序与体积统计。全部在浏览器本地处理，数据不上传服务器，隐私安全，打开即用无需注册。">
 <meta name="keywords" content="JSON格式化,JSON校验,JSON解析,JSON压缩,JSON美化,json formatter,json validator">
@@ -39,7 +41,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:15px;font-family:var(--mono);font-weight:700;flex-shrink:0}
@@ -56,7 +58,7 @@
   .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
   .chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none}
@@ -65,7 +67,7 @@
   .editor-wrap{position:relative}
   textarea#src{width:100%;height:340px;border:1.5px solid var(--line);border-radius:8px;padding:12px;
     font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);
-    outline:none;resize:vertical;transition:.15s;white-space:pre;overflow:auto}
+    outline:none;resize:vertical;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;white-space:pre;overflow:auto}
   textarea#src:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
   .editor-wrap.drag textarea#src{border-color:var(--primary);background:var(--primary-soft)}
   .drop-hint{font-size:12px;color:var(--muted);margin-top:8px}
@@ -76,7 +78,7 @@
   .status .mono{font-family:var(--mono)}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -88,7 +90,7 @@
   .tkids{margin-left:20px;border-left:1px dashed var(--line);padding-left:8px}
   .trow{display:flex;align-items:baseline;gap:6px;white-space:pre-wrap;word-break:break-all}
   .caret{border:none;background:none;cursor:pointer;color:var(--muted);font-size:11px;width:16px;
-    padding:0;flex-shrink:0;font-family:var(--mono);transition:.12s}
+    padding:0;flex-shrink:0;font-family:var(--mono);transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .caret:hover{color:var(--primary)}
   .caret.leaf{visibility:hidden}
   .tkey{color:#7c3aed;font-weight:600}
@@ -105,9 +107,23 @@
   footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,
+  textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--primary,#2563eb);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;scroll-behavior:auto !important}
+  }
+  /* 大列表虚拟化：屏幕外条目跳过渲染 */
+  .tnode{content-visibility:auto;contain-intrinsic-size:auto 26px}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -117,7 +133,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：输入与操作 -->
   <section class="card">
     <div class="toolbar">
@@ -132,7 +148,7 @@
       <textarea id="src" spellcheck="false" placeholder='在此粘贴 JSON，例如：{"name":"AI打工人","ok":true}'></textarea>
     </div>
     <div class="drop-hint">可直接粘贴 JSON 文本，或把 .json 文件拖进上方输入框（≤5MB）</div>
-    <div class="status" id="status"></div>
+    <div class="status" id="status" aria-live="polite"></div>
     <div class="btn-row">
       <button class="btn" id="fmtBtn">格式化</button>
       <button class="btn ghost" id="minBtn">压缩（去空白）</button>
@@ -428,6 +444,7 @@ function renderStats(st, bytes, chars){
 
 /* ===== 树形视图（可折叠，默认展开前 2 层，超量截断） ===== */
 var NODE_LIMIT = 4000;
+var budget = { left: NODE_LIMIT };   // 节点预算：buildNode 递归时需要共享，故置于函数外
 function renderEmpty(){
   $('tree').innerHTML = '<div style="font-size:13px;color:var(--muted);font-family:\'Segoe UI\',\'Microsoft YaHei\',sans-serif">左侧输入合法 JSON 后，这里显示可折叠的树形结构</div>';
   if ($('viewSeg').querySelector('.on').dataset.v === 'raw') $('rawView').value = '';
@@ -436,7 +453,7 @@ function renderTree(root){
   if ($('viewSeg').querySelector('.on').dataset.v === 'raw') return;
   var box = $('tree');
   box.innerHTML = '';
-  var budget = { left: NODE_LIMIT };
+  budget.left = NODE_LIMIT;
   box.appendChild(buildNode('', root, 1, true));
   if (budget.left <= 0){
     var more = document.createElement('div');
@@ -562,6 +579,7 @@ $('copyJsBtn').onclick = function(){
   copyText(toJsLiteral(maybeSort(state.parsed)), $('copyJsBtn'));
 };
 $('clearBtn').onclick = function(){
+  if ($('src').value && !confirm('清空已输入的 JSON？清空后无法恢复。')) return;
   $('src').value = ''; state.parsed = null; hideStatus(); renderStats(null, 0, 0); renderEmpty();
 };
 
@@ -604,5 +622,17 @@ editorWrap.addEventListener('drop', function(e){
   <h2>JSON 格式化 · JSON 校验与解析工具</h2>
   <p>这是一款免费在线 JSON 格式化工具，提供 JSON 校验与 JSON 解析能力：粘贴或拖入 JSON 后即可格式化（缩进 2/4 空格）、一键压缩、按行列号精确定位语法错误，并支持树形折叠视图、递归键排序、紧凑单行与 JS 对象字面量复制、层级深度与体积统计。全部处理在浏览器本地完成，数据不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(document.getElementById('src').value); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
 </body>
 </html>

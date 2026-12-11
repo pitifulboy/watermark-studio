@@ -14,6 +14,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>PDF压缩工具 - 免费在线压缩PDF大小 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="description" content="免费在线PDF压缩工具，一键压缩PDF大小，专为扫描件PDF优化。浏览器本地处理不上传服务器，支持轻度/标准/强力三档压缩与自定义DPI画质，隐私安全，打开即用无需注册。">
 <meta name="keywords" content="PDF压缩,压缩PDF大小,扫描件压缩,compress pdf,shrink pdf,PDF体积减小">
@@ -37,7 +39,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -53,7 +55,7 @@
 
   /* 上传区 */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -96,13 +98,13 @@
   /* 控件 */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row select{flex:1;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;
-    background:#fff;color:var(--ink);outline:none;transition:.15s}
+    background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
   .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
@@ -111,12 +113,12 @@
 
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -129,9 +131,15 @@
   /* 底部 SEO 说明区 */
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:13px;color:var(--muted);line-height:1.9}
   .seo-note h2{font-size:15px;color:var(--ink);margin-bottom:6px;font-weight:700}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -141,7 +149,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，文件不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：上传与结果 -->
   <section class="card">
     <div id="drop">
@@ -160,7 +168,7 @@
       若需保留文字，建议改用其他方式。仍要继续请勾选下方确认框。
       <label class="chk"><input type="checkbox" id="textAck"><span>我已了解压缩后文字将变为图片，仍要压缩</span></label>
     </div>
-    <div class="notice err" id="errBox"></div>
+    <div class="notice err" id="errBox" aria-live="polite"></div>
     <div class="notice info" id="bigDoc">
       该 PDF 页数较多（<span id="bigDocN"></span> 页），逐页渲染压缩耗时较长，请耐心等待。
       <button id="bigDocAckBtn">确认继续压缩</button>
@@ -168,14 +176,14 @@
     <div class="notice bad" id="biggerWarn">⚠ 该 PDF 已高度优化，本次压缩后体积不降反升，已保留原文件未覆盖，可改用「强力」档位再试。</div>
 
     <!-- 进度 -->
-    <div class="progress" id="progress">
+    <div class="progress" id="progress" aria-live="polite">
       <div class="bar"><i id="progressBar"></i></div>
-      <div class="txt" id="progressTxt">准备中…</div>
+      <div class="txt" id="progressTxt" aria-live="polite">准备中…</div>
     </div>
 
     <!-- 结果对比 -->
     <div class="result" id="result">
-      <h3 style="font-size:14px;margin-bottom:10px">压缩前后体积对比</h3>
+      <h2 style="font-size:14px;margin-bottom:10px">压缩前后体积对比</h2>
       <div class="size-compare">
         <div class="size-box"><div class="lb">原始体积</div><div class="num" id="sizeBefore">-</div></div>
         <div class="size-box"><div class="lb">压缩后体积</div><div class="num" id="sizeAfter">-</div></div>
@@ -191,7 +199,7 @@
   <!-- 右：压缩参数 -->
   <aside class="card">
     <div class="group">
-      <h3>压缩档位</h3>
+      <h2>压缩档位</h2>
       <div class="seg" id="presetSeg">
         <button data-v="light">轻度 150DPI/80</button>
         <button data-v="standard" class="on">标准 120DPI/70</button>
@@ -203,22 +211,22 @@
 
     <div id="customPanel" style="display:none">
       <div class="group">
-        <h3>自定义参数</h3>
-        <div class="row"><label>目标 DPI</label>
-          <select id="dpiSel">
+        <h2>自定义参数</h2>
+        <div class="row"><label for="dpiSel">目标 DPI</label>
+          <select  id="dpiSel">
             <option value="72">72 DPI（最小体积）</option>
             <option value="96">96 DPI</option>
             <option value="120">120 DPI（推荐）</option>
             <option value="150">150 DPI（较清晰）</option>
           </select>
         </div>
-        <div class="row"><label>JPEG 画质</label><input type="range" id="quality" min="40" max="95" value="70"><span class="val" id="qualityV">70</span></div>
+        <div class="row"><label for="quality">JPEG 画质</label><input type="range"  id="quality" min="40" max="95" value="70"><span class="val" id="qualityV">70</span></div>
         <div class="hint">文字型 PDF 请勿低于 120DPI/60，否则文字发虚。</div>
       </div>
     </div>
 
     <div class="group">
-      <h3>开始压缩</h3>
+      <h2>开始压缩</h2>
       <div class="btn-row" style="margin-top:0">
         <button class="btn" id="compressBtn" disabled>🗜️ 压缩 PDF</button>
         <button class="btn ghost" id="clearBtn">清空</button>
@@ -345,7 +353,10 @@ function updateButtons(){
 $('textAck').onchange = updateButtons;
 $('bigDocAckBtn').onclick = () => { state.bigAck = true; $('bigDoc').classList.remove('show'); updateButtons(); };
 $('removeBtn').onclick = () => clearAll();
-$('clearBtn').onclick = () => clearAll();
+$('clearBtn').onclick = () => {
+  if (state.file && !confirm('清空当前 PDF？清空后无法恢复。')) return;
+  clearAll();
+};
 
 function clearAll(){
   if (state.pdfDoc){ try{ state.pdfDoc.destroy(); }catch(e){} }
@@ -472,6 +483,22 @@ function resetResult(){
   "acceptedAnswer":{"@type":"Answer","text":"压缩原理是逐页重采样并重新编码为 JPEG，扫描件建议用「标准」档（120DPI/70）体积与清晰度较均衡。注意：若 PDF 本身含文本层，压缩后每页会转为位图图片，文字将无法再复制和检索，工具检测到文本层时会提前警示并要求确认。"}},
  {"@type":"Question","name":"这个 PDF 压缩工具免费吗？要注册吗？",
   "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
 </script>
 </body>
 </html>

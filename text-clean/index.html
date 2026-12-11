@@ -14,6 +14,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>字数统计工具 - 文本清洗·简繁转换 · 本地处理 | AI打工人工具箱</title>
 <meta name="description" content="免费在线字数统计与文本清洗工具，汉字、英文单词、行数、段落数与 UTF-8 字节分开统计，支持去空行、去重复行、去首尾空白、全角半角转换、去多余空格、行排序、去行号与简繁转换，操作可叠加可撤销。全部在浏览器本地处理，文本不上传服务器。">
 <meta name="keywords" content="字数统计,文本清洗,简繁转换,去重复行,全角半角转换,word counter,text cleaner">
@@ -45,7 +47,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -62,22 +64,22 @@
   .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
 
   #input{width:100%;min-height:220px;border:1px solid var(--line);border-radius:8px;padding:12px;
-    font-size:14px;line-height:1.7;resize:vertical;background:#fff;color:var(--ink);outline:none;transition:.15s}
+    font-size:14px;line-height:1.7;resize:vertical;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   #input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:18px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc;margin-bottom:12px}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc;margin-bottom:12px}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:14px;font-weight:600;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted);margin-top:2px}
 
   .ops{display:flex;flex-wrap:wrap;gap:8px}
   .ops button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 14px;font-size:13px;
-    font-weight:600;color:var(--ink);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--ink);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .ops button:hover{border-color:var(--primary);color:var(--primary)}
   .ops button:focus-visible,.btn:focus-visible,button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -99,9 +101,15 @@
   .seo-note{max-width:960px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
   @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -111,7 +119,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，文本不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <section class="card">
     <h2>输入文本</h2>
     <div id="drop">
@@ -122,7 +130,7 @@
     <textarea id="input" placeholder="在此粘贴或输入文本，右侧统计实时刷新；下方清洗操作可叠加、可撤销"></textarea>
     <div class="btn-row">
       <button class="btn ghost" id="clearBtn" type="button">清空文本</button>
-      <span class="tip" style="margin:0" id="sizeTip"></span>
+      <span class="tip" style="margin:0" id="sizeTip" aria-live="polite"></span>
     </div>
   </section>
 
@@ -153,14 +161,14 @@
     </div>
     <div class="btn-row">
       <button class="btn ghost" id="undoBtn" type="button" disabled>↩ 撤销上一步</button>
-      <span class="badge" id="opBadge">已执行 0 步</span>
+      <span class="badge" id="opBadge" aria-live="polite">已执行 0 步</span>
     </div>
     <div class="tip">每一步操作都会保留前一份文本快照，点「撤销」逐步回退；重复行按整行内容完全一致判定，保留首次出现。</div>
   </section>
 
   <section class="card">
     <h2>简繁转换</h2>
-    <div id="s2tTip" class="tip">正在检查简繁转换库…</div>
+    <div id="s2tTip" class="tip" aria-live="polite">正在检查简繁转换库…</div>
     <div class="ops">
       <button type="button" id="s2tBtn" disabled>简 → 繁</button>
       <button type="button" id="t2sBtn" disabled>繁 → 简</button>
@@ -255,7 +263,12 @@ function paintStats(){
   $('sizeTip').classList.toggle('warn', over);
   $('dlBtn').disabled = input.value === '';
 }
-input.addEventListener('input', paintStats);
+/* 按键防抖：全量统计（编码 + 多正则）对 5MB 级文本开销较大，合并到 120ms 一次 */
+let statsTimer = null;
+input.addEventListener('input', () => {
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(paintStats, 120);
+});
 
 /* ---------- 文件导入 ---------- */
 const drop = $('drop');
@@ -271,7 +284,10 @@ function readFile(f){
   r.onload = () => { input.value = String(r.result); paintStats(); };
   r.readAsText(f, 'utf-8');
 }
-$('clearBtn').onclick = () => { input.value = ''; paintStats(); };
+$('clearBtn').onclick = () => {
+  if (input.value && !confirm('清空已输入的文本？清空后无法恢复。')) return;
+  input.value = ''; paintStats();
+};
 
 /* ---------- 清洗命令栈（命令模式：每步保存前一份文本快照） ---------- */
 const history = []; // {label, prev}
@@ -390,5 +406,33 @@ $('dlBtn').onclick = () => {
   <h2>字数统计 · 文本清洗 · 简繁转换</h2>
   <p>这是一款免费在线字数统计与文本清洗工具：汉字数、英文单词数、行数、段落数与 UTF-8 字节数中英分开实时统计；清洗支持去空行、去重复行、去首尾空白、全角半角转换、去多余空格、行排序与去行号，操作可叠加可逐步撤销，并提供简繁双向转换。全部处理在浏览器本地完成，文本不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(document.getElementById('input').value); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

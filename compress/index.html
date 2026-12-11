@@ -12,6 +12,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <meta name="description" content="免费在线图片压缩工具，支持批量压缩体积、修改尺寸、JPEG/PNG/WebP 格式互转，导出前逐张显示压缩前后体积对比。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
 <title>图片压缩工具 - 批量压缩图片改尺寸格式互转 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="keywords" content="图片压缩,压缩图片大小,批量压缩,图片改尺寸,图片格式转换,compress image">
@@ -43,7 +45,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -59,7 +61,7 @@
 
   /* ── 上传区 ── */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -67,7 +69,7 @@
   .inline-err.show{display:block}
   .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .thumb{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;
-    overflow:hidden;background:#f1f5f9;transition:.12s}
+    overflow:hidden;background:#f1f5f9;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block}
   .thumb .rm{position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(15,23,42,.65);
     color:#fff;font-size:11px;border:none;cursor:pointer;line-height:18px;text-align:center;border-radius:0 0 0 6px}
@@ -90,17 +92,17 @@
   /* ── 控件 ── */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row input[type=number]{flex:1;border:1px solid var(--line);border-radius:6px;
-    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row input[type=number]:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
   .row select{flex:1;border:1px solid var(--line);border-radius:6px;
-    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
     background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
@@ -109,13 +111,13 @@
 
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
   .seg button:disabled{opacity:.45;cursor:not-allowed}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -124,7 +126,7 @@
   .btn.ghost:disabled:hover{background:#fff}
   .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .sm-dl{border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:6px;
-    font-size:12px;font-weight:600;padding:5px 12px;cursor:pointer;flex-shrink:0;transition:.15s}
+    font-size:12px;font-weight:600;padding:5px 12px;cursor:pointer;flex-shrink:0;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .sm-dl:hover{background:var(--primary-dark)}
   .sm-dl:disabled{opacity:.45;cursor:not-allowed}
 
@@ -138,9 +140,15 @@
   footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -150,7 +158,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：文件列表与结果 -->
   <section class="card">
     <div id="drop">
@@ -158,7 +166,7 @@
       <div class="small">支持 PNG / JPG / WebP 等格式，可一次选择多张（≤50 张，单张 ≤100MB）</div>
       <input type="file" id="fileInput" accept="image/*" multiple hidden>
     </div>
-    <div class="inline-err" id="limitErr"></div>
+    <div class="inline-err" id="limitErr" aria-live="polite"></div>
     <div class="thumbs" id="thumbs"></div>
     <div class="empty-hint" id="emptyHint">还没有图片——先添加图片，再在右侧选好目标格式与尺寸，点「开始处理」即可看到每张节省了多少体积</div>
 
@@ -175,7 +183,7 @@
   <!-- 右：参数设置 -->
   <aside class="card">
     <div class="group">
-      <h3>目标格式</h3>
+      <h2>目标格式</h2>
       <div class="row">
         <label for="fmt">格式</label>
         <select id="fmt">
@@ -194,7 +202,7 @@
     </div>
 
     <div class="group">
-      <h3>目标尺寸</h3>
+      <h2>目标尺寸</h2>
       <div class="seg" id="sizeMode">
         <button data-v="keep" class="on">保持原尺寸</button>
         <button data-v="maxedge">按最大边</button>
@@ -203,7 +211,7 @@
       <div style="height:12px"></div>
       <div class="row" id="maxEdgeRow" style="display:none">
         <label for="maxEdge">最大边长</label>
-        <input type="number" id="maxEdge" min="16" max="20000" value="1920">
+        <input type="number" id="maxEdge" min="16" max="20000" value="1920" autocomplete="off">
         <span class="val">px</span>
       </div>
       <div class="row" id="percentRow" style="display:none">
@@ -220,6 +228,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
+/* 文件名等用户输入拼入 HTML 前必须转义，避免破版与脚本注入 */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const state = {
   items: [],      // {file, name, bitmap|img, thumbURL, w, h}
   results: [],    // 处理结果 {item, blob, w, h, url}
@@ -286,7 +296,7 @@ function renderThumbs(){
     const d = document.createElement('div');
     d.className = 'thumb';
     d.title = it.name;
-    d.innerHTML = `<img src="${it.thumbURL}" alt="${it.name}"><button class="rm" title="移除">×</button>`;
+    d.innerHTML = `<img src="${it.thumbURL}" alt="${esc(it.name)}"><button class="rm" title="移除" aria-label="移除该图片">×</button>`;
     d.querySelector('.rm').onclick = e => {
       e.stopPropagation();
       URL.revokeObjectURL(it.thumbURL); // 释放 ObjectURL，避免内存泄漏
@@ -433,7 +443,7 @@ function pushResult(it, blob, tw, th){
   row.innerHTML = `
     <img src="${it.thumbURL}" alt="">
     <div class="info">
-      <div class="name">${it.name}</div>
+      <div class="name">${esc(it.name)}</div>
       <div class="detail">${it.w}×${it.h} · ${fmtKB(oldKB)} → ${tw}×${th} · ${fmtKB(newKB)}</div>
     </div>
     <span class="save ${pct >= 0 ? 'pos' : 'neg'}">${pct >= 0 ? '省 ' + pct + '%' : '涨 ' + (-pct) + '%'}</span>
@@ -449,7 +459,7 @@ function pushResultFail(it){
   row.innerHTML = `
     <img src="${it.thumbURL}" alt="">
     <div class="info">
-      <div class="name">${it.name}</div>
+      <div class="name">${esc(it.name)}</div>
       <div class="detail" style="color:#dc2626">处理失败：该格式或尺寸可能不被浏览器支持，可尝试换目标格式</div>
     </div>`;
   $('results').appendChild(row);
@@ -484,6 +494,7 @@ $('downloadAllBtn').onclick = async () => {
 
 /* ── 清空 ── */
 $('clearBtn').onclick = () => {
+  if (state.items.length && !confirm('清空全部图片与处理结果？清空后无法恢复。')) return;
   state.items.forEach(it => URL.revokeObjectURL(it.thumbURL)); // 释放全部 ObjectURL
   clearResults();
   state.items = [];
@@ -518,5 +529,33 @@ updateQualityUI();
   <h2>图片压缩 · 批量改尺寸格式互转</h2>
   <p>图片压缩工具是一款免费在线批量压缩图片大小的工具，支持修改图片尺寸与 JPEG / PNG / WebP 格式互转，导出前逐张显示压缩前后体积对比，变大如实标红。全部压缩在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(state.items.length); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

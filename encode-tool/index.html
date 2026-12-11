@@ -15,6 +15,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>编码转换工具箱 - Base64/URL/Unicode/进制/JWT | AI打工人工具箱</title>
 <meta name="description" content="免费在线编码转换工具箱：Base64 编码解码（UTF-8 中文无损）、URL 编码、Unicode \uXXXX 转义、HTML 实体、2/8/10/16 进制转换（支持小数）、JWT 只读解码。双向即输即转一键复制，浏览器本地处理不上传，打开即用。">
 <meta name="keywords" content="Base64编码转换,URL编码,进制转换,Unicode转义,HTML实体,JWT解码,base64 decode,url encode">
@@ -39,7 +41,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -54,14 +56,14 @@
 
   .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
   .tabs button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:9px 18px;
-    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .tabs button:hover{border-color:var(--primary);color:var(--primary)}
   .tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   .dir{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
   .dir .seg{display:flex;gap:8px}
   .dir .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;
-    font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .dir .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .dir .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
   .dir .note{font-size:12px;color:var(--muted)}
@@ -71,12 +73,12 @@
   .io label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
   .io textarea{width:100%;height:190px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
     font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);
-    outline:none;resize:vertical;transition:.15s;white-space:pre;overflow:auto}
+    outline:none;resize:vertical;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;white-space:pre;overflow:auto}
   .io textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
   .io textarea[readonly]{background:#fff;white-space:pre-wrap;word-break:break-all}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -95,12 +97,12 @@
   .brow .bname{font-family:var(--mono);font-size:13px;font-weight:700;width:72px;flex-shrink:0;color:var(--primary)}
   .brow .bval{flex:1;font-family:var(--mono);font-size:13px;word-break:break-all;color:var(--ink);min-height:18px}
   .brow .copy{border:1px solid var(--line);background:#fff;border-radius:5px;font-size:12px;
-    padding:4px 10px;cursor:pointer;color:var(--muted);flex-shrink:0;transition:.15s}
+    padding:4px 10px;cursor:pointer;color:var(--muted);flex-shrink:0;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .brow .copy:hover{border-color:var(--primary);color:var(--primary)}
   .hint{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
 
   .jwt-out{margin-top:14px;display:none}
-  .jwt-out h4{font-size:13px;color:var(--muted);margin:12px 0 6px}
+  .jwt-out h4, .jwt-out h2 {font-size:13px;color:var(--muted);margin:12px 0 6px}
   .jwt-out pre{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;
     font-family:var(--mono);font-size:13px;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-all;color:var(--ink)}
   .jwt-warn{margin-top:10px;font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;
@@ -109,9 +111,21 @@
   footer{max-width:1080px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
   .seo-note{max-width:1080px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,
+  textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--primary,#2563eb);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;scroll-behavior:auto !important}
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -121,7 +135,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，数据不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <div class="card">
     <div class="tabs" id="tabs">
       <button data-t="base64" class="on">Base64</button>
@@ -145,7 +159,7 @@
         <div><label for="b64in">输入</label><textarea id="b64in" spellcheck="false" placeholder="输入文本或 Base64 字符串"></textarea></div>
         <div><label for="b64out">输出</label><textarea id="b64out" readonly></textarea></div>
       </div>
-      <div class="err" id="b64err"></div>
+      <div class="err" id="b64err" aria-live="polite"></div>
       <div class="btn-row">
         <button class="btn ghost" id="b64copy">复制结果</button>
         <button class="btn ghost" id="b64swap">交换输入输出</button>
@@ -171,7 +185,7 @@
         <div><label for="urlin">输入</label><textarea id="urlin" spellcheck="false" placeholder="输入 URL 或含特殊字符的文本"></textarea></div>
         <div><label for="urlout">输出</label><textarea id="urlout" readonly></textarea></div>
       </div>
-      <div class="err" id="urlerr"></div>
+      <div class="err" id="urlerr" aria-live="polite"></div>
       <div class="btn-row">
         <button class="btn ghost" id="urlcopy">复制结果</button>
         <button class="btn ghost" id="urlswap">交换输入输出</button>
@@ -191,7 +205,7 @@
         <div><label for="unin">输入</label><textarea id="unin" spellcheck="false" placeholder="输入文本或 \uXXXX 序列"></textarea></div>
         <div><label for="unout">输出</label><textarea id="unout" readonly></textarea></div>
       </div>
-      <div class="err" id="unerr"></div>
+      <div class="err" id="unerr" aria-live="polite"></div>
       <div class="btn-row">
         <button class="btn ghost" id="uncopy">复制结果</button>
         <button class="btn ghost" id="unswap">交换输入输出</button>
@@ -211,7 +225,7 @@
         <div><label for="htin">输入</label><textarea id="htin" spellcheck="false" placeholder="输入 HTML 片段或实体串"></textarea></div>
         <div><label for="htout">输出</label><textarea id="htout" readonly></textarea></div>
       </div>
-      <div class="err" id="hterr"></div>
+      <div class="err" id="hterr" aria-live="polite"></div>
       <div class="btn-row">
         <button class="btn ghost" id="htcopy">复制结果</button>
         <button class="btn ghost" id="htswap">交换输入输出</button>
@@ -225,7 +239,7 @@
       </div>
       <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
         <input type="text" id="rxin" spellcheck="false" placeholder="例如：255、1010.1、-3.14"
-          style="flex:1;min-width:220px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;font-family:var(--mono);font-size:15px;background:#f8fafc;color:var(--ink);outline:none">
+          style="flex:1;min-width:220px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;font-family:var(--mono);font-size:15px;background:#f8fafc;color:var(--ink);outline:none" autocomplete="off">
         <select id="rxfrom" style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;background:#fff;color:var(--ink);outline:none">
           <option value="10">原进制：10（十进制）</option>
           <option value="2">原进制：2（二进制）</option>
@@ -233,7 +247,7 @@
           <option value="16">原进制：16（十六进制）</option>
         </select>
       </div>
-      <div class="err" id="rxerr"></div>
+      <div class="err" id="rxerr" aria-live="polite"></div>
       <div class="base-grid" id="rxgrid">
         <div class="brow"><span class="bname">二进制</span><span class="bval" id="rx2">-</span><button class="copy" data-r="2">复制</button></div>
         <div class="brow"><span class="bname">八进制</span><span class="bval" id="rx8">-</span><button class="copy" data-r="8">复制</button></div>
@@ -251,11 +265,11 @@
         <label for="jwtin">JWT Token</label>
         <textarea id="jwtin" spellcheck="false" placeholder="eyJhbGciOi..."></textarea>
       </div>
-      <div class="err" id="jwterr"></div>
+      <div class="err" id="jwterr" aria-live="polite"></div>
       <div class="jwt-out" id="jwtout">
-        <h4>Header（头部）</h4>
+        <h2>Header（头部）</h2>
         <pre id="jwtHeader"></pre>
-        <h4>Payload（负载）</h4>
+        <h2>Payload（负载）</h2>
         <pre id="jwtPayload"></pre>
         <div class="jwt-warn">⚠ 仅在前端解码显示，<b>不验证签名</b>，不校验 exp 过期时间；请勿粘贴含敏感信息的真实 token（虽然本页不上传任何数据）。</div>
       </div>

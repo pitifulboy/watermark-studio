@@ -14,6 +14,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <title>发票打印排版工具 - 图片A4排版批量打印 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="description" content="免费在线发票打印排版工具，多张发票证件图片自动 A4 排版，每页 2/4/6/9 张网格布局，间距边距裁切虚线可调，支持单图旋转与顺序调整，浏览器打印或导出多页 PDF。全部本地处理，图片不上传服务器，打开即用无需注册。">
 <meta name="keywords" content="发票打印排版,图片排版打印,A4排版,发票打印,图片拼版打印,photo print layout,invoice print">
@@ -32,12 +34,17 @@
     --mono:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
   }
   *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  /* 键盘焦点可见：全站可交互元素统一焦点环（替代 outline:none） */
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+  /* 移动端点击消除 300ms 双击缩放延迟 */
+  button,a,input,select,textarea,[role=button]{touch-action:manipulation}
   body{background:var(--bg);color:var(--ink);min-height:100vh}
 
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -52,14 +59,14 @@
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
 
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
 
   .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .thumb{position:relative;width:72px;border:1px solid var(--line);border-radius:8px;overflow:hidden;
-    background:#f1f5f9;cursor:grab;transition:.12s}
+    background:#f1f5f9;cursor:grab;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .thumb img{width:100%;height:60px;object-fit:cover;display:block;pointer-events:none}
   .thumb .meta{font-size:10px;color:var(--muted);text-align:center;padding:2px 0 3px;
     font-family:var(--mono);white-space:nowrap;overflow:hidden}
@@ -89,9 +96,9 @@
 
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
@@ -103,12 +110,12 @@
 
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 16px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -119,9 +126,19 @@
   .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
   .empty-hint{font-size:14px;color:var(--muted);padding:40px;text-align:center}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;scroll-behavior:auto !important}
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -131,7 +148,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：上传 + 排版预览 -->
   <section class="card">
     <div id="drop">
@@ -140,10 +157,10 @@
       <input type="file" id="fileInput" accept="image/*" multiple hidden>
     </div>
     <div class="thumbs" id="thumbs"></div>
-    <div class="tip" id="tip"></div>
+    <div class="tip" id="tip" aria-live="polite"></div>
 
     <div class="pages-bar">
-      <span class="count" id="pageCount">—</span>
+      <span class="count" id="pageCount" aria-live="polite">—</span>
       <span style="flex:1"></span>
       <span style="font-size:12px;color:var(--muted)">A4 竖版 · 210×297mm</span>
     </div>
@@ -161,7 +178,7 @@
   <!-- 右：排版设置 -->
   <aside class="card">
     <div class="group">
-      <h3>每页张数</h3>
+      <h2>每页张数</h2>
       <div class="seg" id="perPage">
         <button data-v="2">2 张</button>
         <button data-v="4" class="on">4 张</button>
@@ -171,16 +188,16 @@
     </div>
 
     <div class="group">
-      <h3>排版参数</h3>
-      <div class="row"><label>页边距</label><input type="range" id="margin" min="0" max="40" value="10"><span class="val" id="marginV">10 mm</span></div>
-      <div class="row"><label>图片间距</label><input type="range" id="gap" min="0" max="30" value="5"><span class="val" id="gapV">5 mm</span></div>
+      <h2>排版参数</h2>
+      <div class="row"><label for="margin">页边距</label><input type="range"  id="margin" min="0" max="40" value="10"><span class="val" id="marginV">10 mm</span></div>
+      <div class="row"><label for="gap">图片间距</label><input type="range"  id="gap" min="0" max="30" value="5"><span class="val" id="gapV">5 mm</span></div>
       <label class="chk"><input type="checkbox" id="guides"> 显示裁切辅助线（虚线，便于裁剪）</label>
     </div>
 
     <div class="group">
-      <h3>自动分类排序</h3>
-      <div class="row"><label>排序方式</label>
-        <select id="sortMode">
+      <h2>自动分类排序</h2>
+      <div class="row"><label for="sortMode">排序方式</label>
+        <select  id="sortMode">
           <option value="keep">保持上传顺序</option>
           <option value="portrait">竖版优先（宽高比 &lt; 1 在前）</option>
           <option value="landscape">横版优先（宽高比 &gt; 1 在前）</option>
@@ -194,7 +211,7 @@
     </div>
 
     <div class="group">
-      <h3>图片操作</h3>
+      <h2>图片操作</h2>
       <div style="font-size:12px;color:var(--muted);line-height:1.8">
         缩略图左上角 <b>⟳</b> 旋转 90°，右上角 <b>×</b> 删除；拖动缩略图调整打印顺序。排版预览实时同步。
       </div>
@@ -292,9 +309,9 @@ function renderThumbs(){
   state.items.forEach((it, i) => {
     const d = document.createElement('div');
     d.className = 'thumb'; d.draggable = true; d.dataset.idx = i; d.title = it.name;
-    d.innerHTML = `<img src="${it.img.src}">
-      <button class="rt" title="旋转 90°">⟳</button>
-      <button class="rm" title="删除">×</button>
+    d.innerHTML = `<img src="${it.img.src}" alt="第 ${i + 1} 张：${it.name}">
+      <button class="rt" title="旋转 90°" aria-label="旋转该图片 90°">⟳</button>
+      <button class="rm" title="删除" aria-label="删除该图片">×</button>
       <div class="meta">${orientTag(it)}${it.w}×${it.h}${it.rot ? ' ↻' + it.rot + '°' : ''}</div>`;
     d.querySelector('.rt').onclick = e => { e.stopPropagation(); it.rot = (it.rot + 90) % 360; renderAll(); };
     d.querySelector('.rm').onclick = e => {
@@ -385,6 +402,7 @@ $('gap').oninput = () => { state.gap = +$('gap').value; $('gapV').textContent = 
 $('guides').onchange = () => { state.guides = $('guides').checked; renderPages(); };
 
 $('clearBtn').onclick = () => {
+  if (state.items.length && !confirm('清空全部图片？清空后无法恢复。')) return;
   state.items.forEach(it => URL.revokeObjectURL(it.img.src));
   state.items = []; renderAll();
   tip('已清空图片列表', 'ok');
@@ -538,5 +556,33 @@ $('pdfBtn').onclick = async () => {
   <h2>发票打印排版 · 图片 A4 排版打印工具</h2>
   <p>发票排版打印是一款免费在线图片排版打印工具，专为报销发票、证件与截图设计：多张图片自动按尺寸分类并进行 A4 排版，每页可选 2 / 4 / 6 / 9 张网格布局，页边距与图片间距毫米级可调，可开启裁切辅助虚线方便裁剪；支持单图旋转 90°、删除与拖动调整顺序。排版结果可直接浏览器打印，也可用 pdf-lib 导出与打印版式完全一致的多页 PDF。全部排版在浏览器本地完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* UX：有未导出的内容时，离开页面给出提醒（浏览器显示通用文案） */
+(function () {
+  window.addEventListener('beforeunload', function (e) {
+    var dirty = false;
+    try { dirty = !!(state.items.length); } catch (_) {}
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();
+</script>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

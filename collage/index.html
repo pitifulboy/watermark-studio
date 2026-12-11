@@ -12,6 +12,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
 <meta name="description" content="免费在线图片拼图工具，宫格拼图、长图拼接、九宫格切图三合一，模板间距底色可调，缩略图拖动换位，一键导出。全部在浏览器本地处理，图片不上传服务器，隐私安全，打开即用无需注册。">
 <title>图片拼图工具 - 宫格拼图长图拼接九宫格切图 · 本地处理不上传 | AI打工人工具箱</title>
 <meta name="keywords" content="图片拼图,拼图工具,长图拼接,九宫格切图,在线拼图,photo collage">
@@ -36,7 +38,7 @@
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
     display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
   header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
-    border-radius:6px;padding:5px 12px;background:#fff;transition:.15s;flex-shrink:0}
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
   header .back:hover{color:var(--primary);border-color:var(--primary)}
   header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -53,13 +55,13 @@
   /* ── 模式 Tab ── */
   .tabs{display:flex;gap:8px;margin-bottom:14px}
   .tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 8px;
-    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .tabs button:hover{border-color:var(--primary);color:var(--primary)}
   .tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   /* ── 上传区 ── */
   #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:30px 20px;text-align:center;
-    cursor:pointer;transition:.15s;background:#f8fafc}
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop .big{font-size:15px;font-weight:600;margin-bottom:4px;color:var(--primary)}
   #drop .small{font-size:12px;color:var(--muted)}
@@ -70,7 +72,7 @@
   /* ── 缩略图（可拖动换位） ── */
   .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .thumb{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;
-    overflow:hidden;background:#f1f5f9;cursor:grab;transition:.12s}
+    overflow:hidden;background:#f1f5f9;cursor:grab;transition:opacity .12s,transform .12s,color .12s,background-color .12s,border-color .12s}
   .thumb:active{cursor:grabbing}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
   .thumb .rm{position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(15,23,42,.65);
@@ -92,13 +94,13 @@
   /* ── 控件 ── */
   .group{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .group h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
+  .group h3, .group h2 {font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;
     margin-bottom:12px;display:flex;align-items:center;gap:6px}
-  .group h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .group h3::before, .group h2::before {content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
   .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .row label{font-size:13px;color:var(--ink);width:72px;flex-shrink:0}
   .row select,.row input[type=number]{flex:1;border:1px solid var(--line);border-radius:6px;
-    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:.15s}
+    padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row select:focus,.row input[type=number]:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
   .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
@@ -108,19 +110,19 @@
 
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 14px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   /* 模板选择按钮 */
   .tpl{display:flex;flex-wrap:wrap;gap:8px}
   .tpl button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;font-size:13px;
-    font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+    font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .tpl button:hover{border-color:var(--primary);color:var(--primary)}
   .tpl button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
-    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:.15s}
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .btn:hover{background:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
@@ -138,9 +140,15 @@
   /* 无障碍：键盘焦点可见 + 尊重减少动效偏好 */
   :is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
   @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  /* ── 无障碍 / 移动端基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主内容</a>
 
 <header>
   <a class="back" href="../">&#8592; 返回首页</a>
@@ -150,7 +158,7 @@
   <div class="privacy"><span class="dot"></span>本地处理，图片不会上传服务器</div>
 </header>
 
-<main>
+<main id="main">
   <!-- 左：上传 + 预览 -->
   <section class="card">
     <div class="tabs" id="tabs" role="tablist" aria-label="处理模式">
@@ -164,7 +172,7 @@
       <div class="small" id="dropSmall">支持 PNG / JPG / WebP，宫格与长图模式可多选；切图模式只需 1 张</div>
       <input type="file" id="fileInput" accept="image/*" multiple hidden>
     </div>
-    <div class="warn" id="limitWarn"></div>
+    <div class="warn" id="limitWarn" aria-live="polite"></div>
 
     <div class="thumbs" id="thumbs"></div>
     <div class="thumb-hint" id="thumbHint" style="display:none">拖动缩略图可调整顺序（拼图按顺序填充格子，长图按顺序拼接）</div>
@@ -179,7 +187,7 @@
       <button class="btn" id="exportBtn" disabled>⬇ 导出</button>
       <button class="btn ghost" id="clearBtn">清空图片</button>
     </div>
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" aria-live="polite"></div>
   </section>
 
   <!-- 右：参数面板 -->
@@ -187,7 +195,7 @@
     <!-- 宫格拼图参数 -->
     <div id="panelGrid">
       <div class="group">
-        <h3>拼图模板</h3>
+        <h2>拼图模板</h2>
         <div class="tpl" id="tplGrid">
           <button data-t="1x2">1×2</button>
           <button data-t="2x1">2×1</button>
@@ -199,9 +207,9 @@
         <div class="hint">格式为「列×行」，图片按上传顺序填充</div>
       </div>
       <div class="group">
-        <h3>间距与底色</h3>
-        <div class="row"><label>间距</label><input type="range" id="gridGap" min="0" max="60" value="10"><span class="val" id="gridGapV">10</span></div>
-        <div class="row"><label>底色</label><input type="color" id="gridBg" value="#ffffff"></div>
+        <h2>间距与底色</h2>
+        <div class="row"><label for="gridGap">间距</label><input type="range"  id="gridGap" min="0" max="60" value="10"><span class="val" id="gridGapV">10</span></div>
+        <div class="row"><label for="gridBg">底色</label><input type="color"  id="gridBg" value="#ffffff"></div>
         <div class="hint">每格按「封面裁切」填满格子（居中裁剪不留白）</div>
       </div>
     </div>
@@ -209,14 +217,14 @@
     <!-- 长图拼接参数 -->
     <div id="panelLong" style="display:none">
       <div class="group">
-        <h3>拼接方向</h3>
+        <h2>拼接方向</h2>
         <div class="seg" id="longDir">
           <button data-v="v" class="on">纵向（上下接）</button>
           <button data-v="h">横向（左右接）</button>
         </div>
       </div>
       <div class="group">
-        <h3>对齐方式</h3>
+        <h2>对齐方式</h2>
         <div class="seg" id="longAlign">
           <button data-v="max" class="on">最大宽度对齐</button>
           <button data-v="center">居中</button>
@@ -225,21 +233,21 @@
         <div class="hint">「拉伸」会把窄图强行拉到统一宽度（可能变形）；「居中」保持原宽窄图两侧露底色</div>
       </div>
       <div class="group">
-        <h3>间距与底色</h3>
-        <div class="row"><label>间距</label><input type="range" id="longGap" min="0" max="60" value="0"><span class="val" id="longGapV">0</span></div>
-        <div class="row"><label>底色</label><input type="color" id="longBg" value="#ffffff"></div>
+        <h2>间距与底色</h2>
+        <div class="row"><label for="longGap">间距</label><input type="range"  id="longGap" min="0" max="60" value="0"><span class="val" id="longGapV">0</span></div>
+        <div class="row"><label for="longBg">底色</label><input type="color"  id="longBg" value="#ffffff"></div>
       </div>
     </div>
 
     <!-- 九宫格切图参数 -->
     <div id="panelCut" style="display:none">
       <div class="group">
-        <h3>切割行列</h3>
-        <div class="row"><label>列数</label>
-          <select id="cutCols"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+        <h2>切割行列</h2>
+        <div class="row"><label for="cutCols">列数</label>
+          <select  id="cutCols"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
         </div>
-        <div class="row"><label>行数</label>
-          <select id="cutRows"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+        <div class="row"><label for="cutRows">行数</label>
+          <select  id="cutRows"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
         </div>
         <div class="hint">非正方形图会先居中裁成正方形，再按行列等分切割</div>
       </div>
@@ -247,15 +255,15 @@
 
     <!-- 导出设置（三模式共用） -->
     <div class="group">
-      <h3>导出设置</h3>
-      <div class="row"><label>格式</label>
-        <select id="fmt">
+      <h2>导出设置</h2>
+      <div class="row"><label for="fmt">格式</label>
+        <select  id="fmt">
           <option value="image/png">PNG（无损）</option>
           <option value="image/jpeg">JPEG（体积小）</option>
           <option value="image/webp">WebP</option>
         </select>
       </div>
-      <div class="row" id="qRow" style="display:none"><label>画质</label><input type="range" id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
+      <div class="row" id="qRow" style="display:none"><label for="quality">画质</label><input type="range"  id="quality" min="50" max="100" value="90"><span class="val" id="qualityV">90%</span></div>
     </div>
   </aside>
 </main>
@@ -621,7 +629,10 @@ $('exportBtn').onclick = async () => {
   }
 };
 
-$('clearBtn').onclick = () => { clearImages(); renderThumbs(); render(); };
+$('clearBtn').onclick = () => {
+  if (state.images.length && !confirm('清空全部图片？清空后无法恢复。')) return;
+  clearImages(); renderThumbs(); render();
+};
 
 /* ── 启动 ── */
 render();
@@ -650,5 +661,21 @@ render();
   <h2>图片拼图 · 长图拼接 · 九宫格切图</h2>
   <p>图片拼图工具是一款免费在线三合一排版工具，支持宫格拼图、长图拼接与九宫格切图，模板、间距、底色均可调，缩略图可拖动换位，排版完成一键导出。全部排版在浏览器本地 Canvas 完成，图片不上传服务器，隐私安全，打开即用无需注册。</p>
 </section>
+<script>
+/* a11y：上传 / 拖拽区支持键盘操作（Enter / 空格 打开文件选择） */
+(function () {
+  document.querySelectorAll('#drop').forEach(function (el) {
+    el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var input = el.querySelector('input[type=file]');
+        if (input) input.click();
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>
