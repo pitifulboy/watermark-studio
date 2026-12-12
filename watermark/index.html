@@ -154,7 +154,7 @@
     </div>
     <div class="btn-row">
       <button class="btn" id="downloadBtn" disabled>⬇ 下载当前图片</button>
-      <button class="btn" id="downloadAllBtn" disabled>⬇ 批量下载全部</button>
+      <button class="btn" id="downloadAllBtn" aria-live="polite" disabled>⬇ 批量下载全部</button>
       <button class="btn ghost" id="clearBtn">清空列表</button>
     </div>
   </section>
@@ -514,16 +514,105 @@ $('downloadBtn').onclick = () => {
   triggerDownload(exportCurrent(), addSuffix(it.name));
 };
 $('downloadAllBtn').onclick = async () => {
-  for (let i = 0; i < state.images.length; i++){
-    state.current = i; render();
-    triggerDownload(exportCurrent(), addSuffix(state.images[i].name));
-    await new Promise(r => setTimeout(r, 350)); // 间隔触发，避免浏览器拦截连续下载
+  const btn = $('downloadAllBtn');
+  const total = state.images.length;
+  if (!total) return;
+  const cur = state.current;
+  const files = [], used = Object.create(null);
+  btn.disabled = true;
+  btn.textContent = '⏳ 打包中 0/' + total;
+  try {
+    for (let i = 0; i < total; i++){
+      state.current = i; render();
+      let name = addSuffix(state.images[i].name);
+      const dot = name.lastIndexOf('.');
+      const base = name.slice(0, dot), ext = name.slice(dot + 1);
+      used[name] = (used[name] || 0) + 1;
+      if (used[name] > 1) name = base + '_' + used[name] + '.' + ext; // 同名去重
+      files.push({ name, data: dataURLBytes(exportCurrent()) });
+      btn.textContent = '⏳ 打包中 ' + (i + 1) + '/' + total;
+      await new Promise(r => setTimeout(r, 0)); // 让进度有机会刷新
+    }
+    const url = URL.createObjectURL(zipStore(files));
+    const a = document.createElement('a');
+    a.href = url; a.download = '水印图片_' + total + '张.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } finally {
+    state.current = cur; render(); // 恢复原选中图
+    btn.disabled = false;
+    btn.textContent = '⬇ 批量下载全部';
   }
 };
 function addSuffix(name){
   const dot = name.lastIndexOf('.');
   const base = dot > 0 ? name.slice(0, dot) : name;
   return base + '_水印.' + extOf($('fmt').value);
+}
+function dataURLBytes(url){
+  const bin = atob(url.slice(url.indexOf(',') + 1));
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+
+/* ---------- ZIP 打包（STORE 不压缩：PNG/JPEG/WebP 已是压缩格式） ---------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++){
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c;
+  }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  const dosDate = ((2026 - 1980) << 9) | (12 << 5) | 13; // 固定打包日期 2026-12-13
+  let offset = 0;
+  for (const f of files){
+    const name = enc.encode(f.name);
+    const crc = crc32(f.data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true);   // 本地文件头
+    lh.setUint16(4, 20, true);
+    lh.setUint16(6, 0x0800, true);       // UTF-8 文件名（支持中文）
+    lh.setUint16(8, 0, true);            // STORE
+    lh.setUint32(14, crc, true);
+    lh.setUint32(18, f.data.length, true);
+    lh.setUint32(22, f.data.length, true);
+    lh.setUint16(26, name.length, true);
+    chunks.push(new Uint8Array(lh.buffer), name, f.data);
+
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true);   // 中央目录
+    ch.setUint16(4, 20, true);
+    ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true);
+    ch.setUint32(16, crc, true);
+    ch.setUint32(20, f.data.length, true);
+    ch.setUint32(24, f.data.length, true);
+    ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+
+    offset += 30 + name.length + f.data.length;
+  }
+  let cdSize = 0;
+  central.forEach(c => cdSize += c.length);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);    // EOCD
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
 }
 $('clearBtn').onclick = () => {
   if (state.images.length && !confirm('清空全部图片？清空后无法恢复。')) return;
