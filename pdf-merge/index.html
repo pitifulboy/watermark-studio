@@ -536,6 +536,18 @@ $('clearBtn').onclick = () => {
 };
 </script>
 <!-- SEO：WebApplication 结构化数据（docs/10-seo.md §2） -->
+
+<!-- 可见 FAQ 正文（由 FAQPage JSON-LD 生成，供百度等搜索引擎抓取） -->
+<section aria-label="常见问题" style="max-width:760px;margin:36px auto 8px;padding:0 16px">
+<h2 style="font-size:18px;font-weight:700;color:var(--ink,#1e293b);margin:0 0 14px">常见问题</h2>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个工具会把我的文件上传到服务器吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。全部处理在浏览器本地完成，文件不出设备，关闭页面即销毁。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">一次能合并多少个 PDF？能拆分或删除页面吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">最多支持 20 个 PDF 一次合并，单个文件不超过 100MB。合并前可拖动排序、删除任意页面、单页旋转 90°；也支持把一份 PDF 全部拆为单页打包 zip，或按 1-3,4,5-8 这样的页码范围拆分。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个 PDF 合并工具要收费吗？需要注册吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">完全免费，无需注册登录，打开即用。</p>
+</section>
+
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"PDF合并工具","url":"https://aidagongren.com/pdf-merge/",
@@ -583,5 +595,8 @@ $('clearBtn').onclick = () => {
   });
 })();
 </script>
+
+<!-- 百度自动推送：用户访问即向百度提交本页 URL -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
 </body>
 </html>
