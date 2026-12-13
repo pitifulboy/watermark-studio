@@ -90,6 +90,10 @@
   .row input[type=text],.row input[type=number],.row select{flex:1;border:1px solid var(--line);border-radius:6px;
     padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .row input[type=text]:focus,.row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .row textarea{flex:1;padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;
+    border:1px solid var(--line);border-radius:6px;resize:vertical;min-height:34px;max-height:200px;
+    font-family:inherit;line-height:1.5;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
+  .row textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
   .row input[type=range]{flex:1;accent-color:var(--primary);height:4px}
   .row .val{font-size:12px;font-weight:600;width:48px;text-align:right;color:var(--muted);
     background:#f8fafc;border:1px solid var(--line);border-radius:5px;padding:2px 5px;flex-shrink:0}
@@ -173,7 +177,8 @@
     <div id="textPanel">
       <div class="group">
         <h2>文字设置</h2>
-        <div class="row"><label for="wmText">水印文字</label><input type="text"  id="wmText" value="仅供示例使用" autocomplete="off"></div>
+        <div class="row"><label for="wmText">水印文字</label><textarea id="wmText" rows="2" autocomplete="off">仅供示例使用</textarea></div>
+        <div class="hint">支持多行，按 Enter 换行</div>
         <div class="row"><label for="wmSize">字号</label><input type="range"  id="wmSize" min="10" max="200" value="36"><span class="val" id="wmSizeV">36</span></div>
         <div class="row"><label for="wmColor">颜色</label><input type="color"  id="wmColor" value="#bfbfbf"></div>
         <div class="row"><label for="wmAlpha">不透明度</label><input type="range"  id="wmAlpha" min="5" max="100" value="60"><span class="val" id="wmAlphaV">60%</span></div>
@@ -356,7 +361,8 @@ function singleXY(W, H, w, h){
 
 function drawTextWM(ctx, canvas){
   const W = canvas.width, H = canvas.height;
-  const text = $('wmText').value || ' ';
+  const raw = $('wmText').value || ' ';
+  const lines = raw.split('\n');
   const size = +$('wmSize').value;
   const color = $('wmColor').value;
   const stroke = +$('wmStroke').value;
@@ -369,15 +375,21 @@ function drawTextWM(ctx, canvas){
   ctx.fillStyle = color;
   ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = stroke;
 
-  const m = ctx.measureText(text);
-  const tw = m.width, th = size * 1.15;
+  const lineH = size * 1.15;
+  const th = lineH * lines.length;
+  let tw = 0;
+  for (const l of lines) tw = Math.max(tw, ctx.measureText(l).width);
+  const offsetY = -((lines.length - 1) * lineH) / 2; // 多行垂直居中偏移
 
   const paint = (x, y) => {
     ctx.save();
     ctx.translate(x + tw/2, y + th/2);
     ctx.rotate(p.rotate);
-    if (stroke > 0) ctx.strokeText(text, 0, 0);
-    ctx.fillText(text, 0, 0);
+    lines.forEach((l, i) => {
+      const ly = offsetY + i * lineH;
+      if (stroke > 0) ctx.strokeText(l, 0, ly);
+      ctx.fillText(l, 0, ly);
+    });
     ctx.restore();
   };
 
@@ -393,7 +405,11 @@ function drawTextWM(ctx, canvas){
     const stepY = Math.max(th * 0.3, (th + p.gapY) * p.densityScale);
     for (let y = startY; y < diag/2 + th; y += stepY)
       for (let x = startX; x < diag/2 + tw; x += stepX)
-        ctx.fillText(text, x + tw/2, y + th/2);
+        lines.forEach((l, i) => {
+          const ly = offsetY + i * lineH;
+          if (stroke > 0) ctx.strokeText(l, x + tw/2, y + th/2 + ly);
+          ctx.fillText(l, x + tw/2, y + th/2 + ly);
+        });
   }
   ctx.restore();
 }
@@ -447,9 +463,12 @@ function wmBox(W){
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.font = `600 ${+$('wmSize').value}px "Segoe UI", "Microsoft YaHei", sans-serif`;
-    const w = ctx.measureText($('wmText').value || ' ').width;
+    const raw = $('wmText').value || ' ';
+    const lines = raw.split('\n');
+    let w = 0;
+    for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
     ctx.restore();
-    return [w, +$('wmSize').value * 1.15];
+    return [w, +$('wmSize').value * 1.15 * lines.length];
   }
   if (!state.logoImg) return null;
   const w = W * (+$('logoScale').value) / 100;
