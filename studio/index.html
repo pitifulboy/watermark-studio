@@ -1540,7 +1540,7 @@ function makePdf(pages){                  // pages: [{data,w,h,s,tx,ty,iw,ih}]
   pages.forEach((p, i) => {
     const pn = 3 + i * 3, cn = pn + 1, ino = pn + 2;
     mark(pn); push(`${pn} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Contents ${cn} 0 R /Resources << /XObject << /Im0 ${ino} 0 R >> >> >>\nendobj\n`);
-    const cs = `q ${r2(p.s)} 0 0 ${r2(p.s)} ${r2(p.tx)} ${r2(p.ty)} cm /Im0 Do Q\n`;
+    const cs = `q ${r2(p.iw * p.s)} 0 0 ${r2(p.ih * p.s)} ${r2(p.tx)} ${r2(p.ty)} cm /Im0 Do Q\n`;
     mark(cn); push(`${cn} 0 obj\n<< /Length ${cs.length} >>\nstream\n${cs}endstream\nendobj\n`);
     mark(ino); push(`${ino} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.iw} /Height ${p.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>\nstream\n`);
     push(p.data);
