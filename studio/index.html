@@ -162,6 +162,11 @@
   .thumb.add{display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--muted);
     border-style:dashed;background:#fff}
   .thumb.add:hover{color:var(--primary);border-color:var(--primary)}
+  .strip-sort{display:flex;align-items:center;gap:6px;padding:10px 14px 0;flex-wrap:wrap}
+  .strip-sort .ss-title{font-size:11px;color:var(--muted)}
+  .strip-sort .mini-btn{padding:4px 10px;min-height:28px}
+  .thumb.dragging{opacity:.45;transform:scale(.95)}
+  .thumb.drag-over{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
 
   #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
     font-size:13px;padding:10px 22px;border-radius:8px;opacity:0;pointer-events:none;
@@ -253,6 +258,14 @@
     </div>
     <div class="warn" id="limitWarn" aria-live="polite"></div>
     <div class="strip-wrap" id="stripWrap" style="display:none">
+      <div class="strip-sort" id="stripSort" role="group" aria-label="图片排序">
+        <span class="ss-title">排序：</span>
+        <button class="mini-btn" data-sort="name-asc" title="按文件名升序排列">名称↑</button>
+        <button class="mini-btn" data-sort="name-desc" title="按文件名降序排列">名称↓</button>
+        <button class="mini-btn" data-sort="time-asc" title="按图片时间（文件修改时间）升序排列">时间↑</button>
+        <button class="mini-btn" data-sort="time-desc" title="按图片时间（文件修改时间）降序排列">时间↓</button>
+        <span class="ss-title">或拖动缩略图手动调整顺序</span>
+      </div>
       <div class="strip" id="strip" role="list" aria-label="已添加的图片"></div>
     </div>
   </section>
@@ -509,7 +522,7 @@ async function addFiles(list){
     try {
       const pic = await decode(f);
       state.images.push({ id: ++imgSeq, name: pic.name, src: pic.src, img: pic.img,
-        w: pic.w, h: pic.h, sels: [], history: [], transformed: false });
+        w: pic.w, h: pic.h, sels: [], history: [], transformed: false, lastModified: f.lastModified || 0 });
       if (firstNew < 0) firstNew = state.images.length - 1;
     } catch(e){ failed++; }
   }
@@ -549,10 +562,39 @@ function removeImage(i){
   switchImage(next);
 }
 
+/* ── 多图排序：名称/时间升降序 + 拖拽手动排序（顺序决定 PDF 页序与 ZIP 打包序） ── */
+let dragSrc = -1;
+function sortImages(mode){
+  if (state.images.length < 2) return;
+  const curId = state.pic ? state.images[state.cur].id : null;
+  const dir = mode.endsWith('-desc') ? -1 : 1;
+  if (mode.startsWith('name')){
+    const coll = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' });
+    state.images.sort((a, b) => dir * coll.compare(a.name, b.name));
+  } else {
+    state.images.sort((a, b) => dir * ((a.lastModified || 0) - (b.lastModified || 0)));
+  }
+  state.cur = curId == null ? state.cur : state.images.findIndex(im => im.id === curId);
+  renderStrip();
+  toast(dir > 0 ? '已按升序排列' : '已按降序排列');
+}
+function moveImage(from, to){
+  if (from === to || from < 0 || to < 0 || from >= state.images.length || to >= state.images.length) return;
+  const curId = state.pic ? state.images[state.cur].id : null;
+  const [im] = state.images.splice(from, 1);
+  state.images.splice(to, 0, im);
+  state.cur = curId == null ? state.cur : state.images.findIndex(x => x.id === curId);
+  renderStrip();
+}
+document.querySelectorAll('#stripSort [data-sort]').forEach(b => {
+  b.onclick = () => sortImages(b.dataset.sort);
+});
+
 /* 缩略图条 */
 function renderStrip(){
   const box = $('strip');
   $('stripWrap').style.display = state.images.length ? '' : 'none';
+  $('stripSort').style.display = state.images.length > 1 ? '' : 'none';
   box.innerHTML = '';
   state.images.forEach((im, i) => {
     const src = (i === state.cur && state.pic) ? state.pic : im;
@@ -580,6 +622,20 @@ function renderStrip(){
     x.setAttribute('aria-label', `移除第 ${i + 1} 张`);
     x.onclick = e => { e.stopPropagation(); removeImage(i); };
     b.appendChild(x);
+    b.draggable = true;
+    b.ondragstart = e => {
+      dragSrc = i; b.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', String(i)); } catch(_){}
+    };
+    b.ondragend = () => { dragSrc = -1; b.classList.remove('dragging'); };
+    b.ondragover = e => {
+      if (dragSrc < 0 || dragSrc === i) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      b.classList.add('drag-over');
+    };
+    b.ondragleave = () => b.classList.remove('drag-over');
+    b.ondrop = e => { e.preventDefault(); b.classList.remove('drag-over'); moveImage(dragSrc, i); };
     b.onclick = () => switchImage(i);
     b.onkeydown = e => {
       if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); switchImage(i); }
