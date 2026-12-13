@@ -498,6 +498,18 @@ $('confirmYes').onclick = async () => {
 };
 </script>
 
+
+<!-- 可见 FAQ 正文（由 FAQPage JSON-LD 生成，供百度等搜索引擎抓取） -->
+<section aria-label="常见问题" style="max-width:760px;margin:36px auto 8px;padding:0 16px">
+<h2 style="font-size:18px;font-weight:700;color:var(--ink,#1e293b);margin:0 0 14px">常见问题</h2>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个工具会把我的照片上传到服务器吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。全部处理在浏览器本地完成，照片不出设备，关闭页面即销毁。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">哪些照片带 EXIF 信息，抹除后画质会变差吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">手机与相机拍摄的照片大多带 EXIF：拍摄时间、设备型号、GPS 定位等都可能藏在里面。工具先批量展示这些元信息，确认后通过 Canvas 重编码抹除再导出，画面内容不变，发朋友圈、微博前先抹掉 GPS 等敏感信息更安全。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">清除照片 EXIF 信息要收费吗？需要注册账号吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">完全免费，无需注册登录，打开即用。</p>
+</section>
+
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"EXIF 查看与清除工具","url":"https://aidagongren.com/exif/",
@@ -549,5 +561,8 @@ $('confirmYes').onclick = async () => {
   });
 })();
 </script>
+
+<!-- 百度自动推送：用户访问即向百度提交本页 URL -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
 </body>
 </html>
