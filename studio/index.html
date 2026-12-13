@@ -15,14 +15,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f1f4f9">
-<title>图片处理（加水印、打码、裁剪）- 批量处理 · 本地不上传 | AI打工人工具箱</title>
-<meta name="description" content="图片处理工具：PS 式三区图片编辑器，支持一次导入多张图片批量处理。左侧选功能、画布直接操作、右侧调参数：马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整，每张图独立编辑、水印全图共享，可一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
-<meta name="keywords" content="图片编辑器,在线打码,图片加水印,马赛克,裁剪旋转,图片压缩改尺寸,在线PS,photo editor">
+<title>图片处理（加水印、打码、裁剪、图片转PDF）- 批量处理 · 本地不上传 | AI打工人工具箱</title>
+<meta name="description" content="图片处理工具：PS 式三区图片编辑器，支持一次导入多张图片批量处理。左侧选功能、画布直接操作、右侧调参数：马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整、图片转 PDF（单图 1 页、多图逐页），每张图独立编辑、水印全图共享，可一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
+<meta name="keywords" content="图片编辑器,在线打码,图片加水印,马赛克,裁剪旋转,图片压缩改尺寸,图片转pdf,jpg转pdf,在线PS,photo editor">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/studio/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="图片处理（加水印、打码、裁剪）- 批量处理 · 本地不上传 | AI打工人工具箱">
-<meta property="og:description" content="图片处理工具：PS 式三区图片编辑器，左侧选功能、画布直接操作、右侧调参数。支持马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整，多选区叠加、撤销、特写聚焦。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
+<meta property="og:title" content="图片处理（加水印、打码、裁剪、图片转PDF）- 批量处理 · 本地不上传 | AI打工人工具箱">
+<meta property="og:description" content="图片处理工具：PS 式三区图片编辑器，左侧选功能、画布直接操作、右侧调参数。支持马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整、图片转 PDF（单图 1 页、多图逐页），多选区叠加、撤销、特写聚焦。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
 <meta property="og:url" content="https://aidagongren.com/studio/">
 <meta property="og:site_name" content="AI 打工人工具箱">
 <meta property="og:locale" content="zh_CN">
@@ -226,6 +226,9 @@
     <button class="tool-item" data-tool="resize">
       <span class="ico" aria-hidden="true">⤢</span>尺寸
     </button>
+    <button class="tool-item" data-tool="pdf">
+      <span class="ico" aria-hidden="true">📄</span>图片转PDF
+    </button>
   </nav>
 
   <!-- 中央：画布舞台 -->
@@ -364,6 +367,18 @@
       <div class="row"><label for="rsLock" style="width:auto;display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="rsLock" checked>等比缩放</label></div>
       <button class="btn" id="rsApplyBtn" style="width:100%">应用尺寸</button>
       <div class="hint" style="margin:10px 0 0">应用后导出分辨率即为新尺寸；已有选区时会先确认。</div>
+    </div>
+
+    <div class="group" id="pdfPanel" style="display:none">
+      <h2>图片转 PDF</h2>
+      <div class="row"><label for="pdfQ">画质</label>
+        <select id="pdfQ">
+          <option value="0.85">标准（体积小）</option>
+          <option value="0.92" selected>高清（推荐）</option>
+        </select>
+      </div>
+      <button class="btn" id="pdfBtn" disabled style="width:100%">📄 生成 PDF</button>
+      <div class="hint" style="margin:10px 0 0">单张图转 1 页 PDF；多张图按下方缩略图顺序每张 1 页，页面大小与图片一致。已应用的打码、水印、尺寸同样生效。</div>
     </div>
 
     <div class="group">
@@ -646,11 +661,12 @@ document.querySelectorAll('.tool-item').forEach(b => {
     state.activeTool = b.dataset.tool;
     state.dragging = null; wmDrag = null; state.crop = null;
     if (state.activeTool === 'watermark') state.wmEnabled = true;  // 首次启用水印层
-    const panels = { mosaic: 'mosaicPanel', watermark: 'watermarkPanel', crop: 'cropPanel', rotate: 'rotatePanel', resize: 'resizePanel' };
+    const panels = { mosaic: 'mosaicPanel', watermark: 'watermarkPanel', crop: 'cropPanel', rotate: 'rotatePanel', resize: 'resizePanel', pdf: 'pdfPanel' };
     for (const [tool, pid] of Object.entries(panels)) $(pid).style.display = tool === state.activeTool ? '' : 'none';
     if (state.activeTool === 'resize') syncResizeInputs();
     updateCropButtons();
-    canvas.style.cursor = state.activeTool === 'watermark' && state.wm.layout === 'single' ? 'move' : 'crosshair';
+    canvas.style.cursor = state.activeTool === 'pdf' ? 'default'
+      : state.activeTool === 'watermark' && state.wm.layout === 'single' ? 'move' : 'crosshair';
     resetView(false);     // 切换工具保持全图视图，不自动放大
     render();
   };
@@ -1256,6 +1272,7 @@ function updateButtons(){
   $('clearSelBtn').disabled = !state.sels.length;
   $('undoBtn').disabled = !state.history.length;
   $('batchBtn').disabled = state.images.length < 2 || !state.pic;
+  $('pdfBtn').disabled = !state.pic;
 }
 
 /* ── 导出：独立画布重绘（不含虚线/选中态/视图缩放） ── */
@@ -1391,6 +1408,73 @@ $('batchBtn').onclick = async () => {
   }
 };
 
+/* ── 图片转 PDF：零依赖生成，每张图 1 页（JPEG 直嵌 DCTDecode） ── */
+async function collectPdfPages(q){
+  syncCurrent();
+  const pages = [];
+  for (const im of state.images){
+    const cv = renderExportCanvas(im, im.sels);
+    const blob = await blobOf(cv, 'image/jpeg', q);
+    if (!blob) continue;
+    // PDF 单页尺寸上限 14400pt，超限等比缩小页面（像素仍按原图嵌入）
+    const k = Math.min(1, 14400 / Math.max(cv.width, cv.height));
+    pages.push({
+      data: new Uint8Array(await blob.arrayBuffer()),
+      w: Math.max(1, Math.round(cv.width * k)), h: Math.max(1, Math.round(cv.height * k)),
+      iw: cv.width, ih: cv.height,
+    });
+  }
+  return pages;
+}
+function makePdf(pages){                  // pages: [{data,w,h,iw,ih}]
+  const enc = new TextEncoder();
+  const parts = [], offs = [];
+  let offset = 0;
+  const push = s => {
+    const u = typeof s === 'string' ? enc.encode(s) : s;
+    parts.push(u); offset += u.length;
+  };
+  const mark = num => { offs[num] = offset; };   // 记录对象起始字节
+  const n = pages.length, total = 3 + n * 3;
+  push('%PDF-1.4\n');
+  mark(1); push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  const kids = Array.from({ length: n }, (_, i) => `${3 + i * 3} 0 R`).join(' ');
+  mark(2); push(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${n} >>\nendobj\n`);
+  pages.forEach((p, i) => {
+    const pn = 3 + i * 3, cn = pn + 1, ino = pn + 2;
+    mark(pn); push(`${pn} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Contents ${cn} 0 R /Resources << /XObject << /Im0 ${ino} 0 R >> >> >>\nendobj\n`);
+    const cs = `q ${p.w} 0 0 ${p.h} 0 0 cm /Im0 Do Q\n`;
+    mark(cn); push(`${cn} 0 obj\n<< /Length ${cs.length} >>\nstream\n${cs}endstream\nendobj\n`);
+    mark(ino); push(`${ino} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.iw} /Height ${p.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>\nstream\n`);
+    push(p.data);
+    push('\nendstream\nendobj\n');
+  });
+  const xref = offset;
+  let xr = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) xr += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  xr += `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  push(xr);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+$('pdfBtn').onclick = async () => {
+  if (!state.pic) return;
+  const btn = $('pdfBtn'), label = btn.textContent;
+  const q = parseFloat($('pdfQ').value);
+  btn.disabled = true;
+  try {
+    const pages = await collectPdfPages(q);
+    if (!pages.length){ toast('没有可转换的图片'); return; }
+    download(makePdf(pages),
+      pages.length === 1 ? `${baseName(state.images[0].name)}_编辑.pdf` : `图片处理_${pages.length}张.pdf`);
+    toast(`已生成 ${pages.length} 页 PDF`);
+  } catch(err){
+    toast('PDF 生成失败，请重试');
+  } finally {
+    btn.textContent = label;
+    btn.disabled = !state.pic;
+  }
+};
+
 let toastTimer;
 function toast(msg){
   const el = $('toast');
@@ -1434,7 +1518,7 @@ window.addEventListener('beforeunload', e => {
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个图片处理工具会把我的图片上传到服务器吗？</h3>
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。所有打码、加水印、裁剪、旋转等操作均在你的浏览器内完成，图片全程不上传，关闭页面即销毁。</p>
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">图片处理工具支持哪些功能？</h3>
-<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">支持马赛克与高斯模糊打码（多选区叠加）、文字/Logo 水印（多行文字、平铺密度、拖拽定位）、裁剪、旋转翻转、尺寸调整，并带撤销重做与特写聚焦。</p>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">支持马赛克与高斯模糊打码（多选区叠加）、文字/Logo 水印（多行文字、平铺密度、拖拽定位）、裁剪、旋转翻转、尺寸调整、图片转 PDF（单图 1 页、多图逐页），并带撤销重做与特写聚焦。</p>
 </section>
 
 <script type="application/ld+json">
@@ -1443,7 +1527,7 @@ window.addEventListener('beforeunload', e => {
  "applicationCategory":"UtilityApplication","operatingSystem":"Any",
  "description":"PS 式三区在线图片编辑器，支持多图批量处理：打码（马赛克/高斯模糊）、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整，一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
- "featureList":["马赛克与高斯模糊打码，多选区叠加","文字/Logo 水印：多行、平铺密度、拖拽定位","裁剪 / 旋转翻转 / 尺寸调整","多图连续编辑与批量 ZIP 导出","画布缩放控制（20%~400%）与撤销重做","浏览器本地处理，图片不上传"],
+ "featureList":["马赛克与高斯模糊打码，多选区叠加","文字/Logo 水印：多行、平铺密度、拖拽定位","裁剪 / 旋转翻转 / 尺寸调整","图片转 PDF：单图 1 页、多图逐页","多图连续编辑与批量 ZIP 导出","画布缩放控制（20%~400%）与撤销重做","浏览器本地处理，图片不上传"],
  "inLanguage":"zh-CN"}
 </script>
 <!-- JSON-LD：FAQPage -->
@@ -1452,10 +1536,14 @@ window.addEventListener('beforeunload', e => {
  {"@type":"Question","name":"这个图片处理工具会把我的图片上传到服务器吗？",
   "acceptedAnswer":{"@type":"Answer","text":"不会。所有打码、加水印、裁剪、旋转等操作均在你的浏览器内完成，图片全程不上传，关闭页面即销毁。"}},
  {"@type":"Question","name":"图片处理工具支持哪些功能？",
-  "acceptedAnswer":{"@type":"Answer","text":"支持马赛克与高斯模糊打码（多选区叠加）、文字/Logo 水印（多行文字、平铺密度、拖拽定位）、裁剪、旋转翻转、尺寸调整，并带撤销重做与特写聚焦。"}}]}
+  "acceptedAnswer":{"@type":"Answer","text":"支持马赛克与高斯模糊打码（多选区叠加）、文字/Logo 水印（多行文字、平铺密度、拖拽定位）、裁剪、旋转翻转、尺寸调整、图片转 PDF（单图 1 页、多图逐页），并带撤销重做与特写聚焦。"}}]}
 </script>
 
 <!-- 百度自动推送：用户访问即向百度提交本页 URL -->
 <script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
+<div style="text-align:center;padding:16px 0 22px;color:#9aa3b2;font:12px/1.6 ui-monospace,Consolas,monospace"><span id="busuanzi_container_page_pv" style="display:none">本页访问 <span id="busuanzi_value_page_pv"></span> 次</span></div>
+
+<!-- 不蒜子访问计数 -->
+<script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
 </body>
 </html>

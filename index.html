@@ -52,13 +52,6 @@
     display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
     font-family:var(--mono);letter-spacing:.5px;flex-shrink:0}
   header h1{font-size:17px;font-weight:700;letter-spacing:.5px}
-  header .shift{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;
-    font-family:var(--mono)}
-  header .shift .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
-  header .shift .dot::after{content:"";display:block;width:7px;height:7px;border-radius:50%;
-    background:var(--ok);animation:pulse 2.4s ease-out infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.35)}100%{box-shadow:0 0 0 8px rgba(22,163,74,0)}}
-  @media (prefers-reduced-motion: reduce){header .shift .dot::after{animation:none}}
 
   /* ── Hero ───────────────────────── */
   .hero{max-width:1080px;margin:0 auto;padding:88px 32px 48px}
@@ -97,19 +90,14 @@
   .hubM{display:grid;grid-template-columns:1.15fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:0;
     height:224px;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,.14)}
   .mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
-    color:#fff;text-decoration:none;transition:filter .15s}
+    color:#fff;text-decoration:none;background:#3b82f6;transition:filter .15s}
   .mt:hover{filter:brightness(1.14)}
   .mt svg{width:22px;height:22px;stroke:#fff}
   .mt b{font-size:12.5px;font-weight:600;letter-spacing:.04em}
-  .mt-core{grid-column:1;grid-row:1/4;background:#2563eb}
+  .mt-core{grid-column:1;grid-row:1/4;background:#1d4ed8}
   .mt-core svg{width:36px;height:36px}
   .mt-core b{font-size:17px;letter-spacing:.08em}
   .mt-core span{font-size:10.5px;font-weight:400;opacity:.82}
-  .mt-wm{background:#0891b2}
-  .mt-mo{background:#16a34a}
-  .mt-ro{background:#d97706}
-  .mt-cr{background:#7c3aed}
-  .mt-rs{grid-column:2/4;background:#db2777}
   .tool-hub a:focus-visible{outline:3px solid #fff;outline-offset:-3px}
   @media(max-width:600px){
     .hubM{height:192px}
@@ -186,7 +174,6 @@
 <header data-page-node-id="8TK4qJrBZtR8yE1cyPwoJI">
   <div class="logo" data-page-node-id="M1BTV2luPgVjy7GMHh2K8O">AI</div>
   <h1 data-page-node-id="xWIVH1Fi1DwxbdOSTahPUQ">AI 打工人工具箱</h1>
-  <div class="shift" data-page-node-id="qqkPyfuz7y4DaUWjrArANQ"><span class="dot" data-page-node-id="nHa4flmTmGnUaXmrpAQCA8"></span>在岗 · 接单中</div>
 </header>
 
 <section class="hero" data-page-node-id="mqx6dH1UdoIBD4FjpTTAFv">
@@ -198,7 +185,7 @@
   <section class="sec" data-page-node-id="AhiByrLd5h3w8jpx5oj5px">
     <div class="sec-head" data-page-node-id="Yx4LRMyQVDC125UzAD5hkA"><h3 data-page-node-id="kUdi4TPDcCaxJVQQWAMQiF">图片工具</h3><span class="count" data-page-node-id="mF6hnSU5huYQmvn7YjP20t">6</span></div>
     <div class="grid" data-page-node-id="krFYwLGeu8jJSFDvSywfNo">
-      <div class="tool-hub" role="group" aria-label="图片处理：大磁贴进入工作台，小磁贴直达加水印、打码、旋转、裁剪、尺寸功能">
+      <div class="tool-hub" role="group" aria-label="图片处理：大磁贴进入工作台，小磁贴直达加水印、打码、旋转、裁剪、尺寸、图片转PDF功能">
         <div class="hubM">
           <a class="mt mt-core" href="./studio/" title="进入图片处理工作台">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.8"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
@@ -208,7 +195,8 @@
           <a class="mt mt-mo" href="./studio/?tool=mosaic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><b>打码</b></a>
           <a class="mt mt-ro" href="./studio/?tool=rotate"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v4h-4"/></svg><b>旋转</b></a>
           <a class="mt mt-cr" href="./studio/?tool=crop"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2v15h15"/><path d="M2 7h15v15"/></svg><b>裁剪</b></a>
-          <a class="mt mt-rs" href="./studio/?tool=resize"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L9 11M3 17v-4M3 17h4M21 7l-6 6M21 7v4M21 7h-4"/></svg><b>尺寸调整</b></a>
+          <a class="mt mt-rs" href="./studio/?tool=resize"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L9 11M3 17v-4M3 17h4M21 7l-6 6M21 7v4M21 7h-4"/></svg><b>尺寸</b></a>
+          <a class="mt mt-pdf" href="./studio/?tool=pdf"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg><b>转PDF</b></a>
         </div>
       </div>
       <a class="tool" href="./collage/" data-page-node-id="mKivL9oIBvW90HcDBIjCKw"><span class="st" aria-hidden="true" data-page-node-id="aSCMbtAOoriRh3sRh326yd"></span>拼图与切图<span class="arr" aria-hidden="true" data-page-node-id="pcjPb9DcYaP1KA0va5qr5r">→</span></a>
@@ -262,10 +250,15 @@
 <footer data-page-node-id="luj4yV1AbK65kMQMVXFSRg">
   <span class="priv" data-page-node-id="eqAlgjLGgTimIRy698wq2s">所有工具均在浏览器本地运行，数据不出设备</span>
   <span class="cp" data-page-node-id="dCtwHxgGHibYjWybcVF0TR">© 2026 aidagongren.com</span>
+
+  <div style="margin-top:14px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted,#9aa3b2)"><span id="busuanzi_container_site_pv" style="display:none">本站总访问量 <span id="busuanzi_value_site_pv"></span> 次</span><span id="busuanzi_container_site_uv" style="display:none"> · <span id="busuanzi_value_site_uv"></span> 位访客</span></div>
 </footer>
 
 
 <!-- 百度自动推送：用户访问即向百度提交本页 URL -->
 <script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
+
+<!-- 不蒜子访问计数 -->
+<script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
 </body>
 </html>
