@@ -390,11 +390,33 @@
           <option value="0.92" selected>高清（推荐）</option>
         </select>
       </div>
+      <div class="row"><label for="pdfSize">页面大小</label>
+        <select id="pdfSize">
+          <option value="fit" selected>适配图片尺寸</option>
+          <option value="a4">A4</option>
+          <option value="a3">A3</option>
+          <option value="letter">Letter</option>
+        </select>
+      </div>
+      <div class="row" id="pdfOriRow" style="display:none"><label for="pdfOri">方向</label>
+        <select id="pdfOri">
+          <option value="auto" selected>自动（跟随图片）</option>
+          <option value="portrait">纵向</option>
+          <option value="landscape">横向</option>
+        </select>
+      </div>
+      <div class="row" id="pdfMarginRow" style="display:none"><label for="pdfMargin">页边距</label>
+        <select id="pdfMargin">
+          <option value="0" selected>无边距（铺满）</option>
+          <option value="10">10mm</option>
+          <option value="20">20mm</option>
+        </select>
+      </div>
       <button class="btn" id="pdfBtn" disabled style="width:100%">📄 生成 PDF</button>
-      <div class="hint" style="margin:10px 0 0">单张图转 1 页 PDF；多张图按下方缩略图顺序每张 1 页，页面大小与图片一致。已应用的打码、水印、尺寸同样生效。</div>
+      <div class="hint" style="margin:10px 0 0">单张图 1 页；多张图按下方缩略图顺序每张 1 页。页面大小选 A4/A3/Letter 时图片等比缩放并居中；适配图片尺寸时页面与图片同大。已应用的打码、水印、尺寸同样生效。</div>
     </div>
 
-    <div class="group">
+    <div class="group" id="exportGroup">
       <h2>导出</h2>
       <div class="row"><label for="fmt">格式</label>
         <select id="fmt">
@@ -719,6 +741,7 @@ document.querySelectorAll('.tool-item').forEach(b => {
     if (state.activeTool === 'watermark') state.wmEnabled = true;  // 首次启用水印层
     const panels = { mosaic: 'mosaicPanel', watermark: 'watermarkPanel', crop: 'cropPanel', rotate: 'rotatePanel', resize: 'resizePanel', pdf: 'pdfPanel' };
     for (const [tool, pid] of Object.entries(panels)) $(pid).style.display = tool === state.activeTool ? '' : 'none';
+    $('exportGroup').style.display = state.activeTool === 'pdf' ? 'none' : '';  // PDF 界面不展示图片导出
     if (state.activeTool === 'resize') syncResizeInputs();
     updateCropButtons();
     canvas.style.cursor = state.activeTool === 'pdf' ? 'default'
@@ -744,6 +767,11 @@ $('blockSize').oninput = () => { $('blockSizeV').textContent = $('blockSize').va
 $('blurAmt').oninput   = () => { $('blurAmtV').textContent   = $('blurAmt').value; };
 $('fmt').onchange = () => { $('qRow').style.display = $('fmt').value === 'image/png' ? 'none' : ''; };
 $('quality').oninput = () => { $('qualityV').textContent = $('quality').value + '%'; };
+$('pdfSize').onchange = () => {                  // 固定纸张才需要方向与页边距
+  const fixed = $('pdfSize').value !== 'fit';
+  $('pdfOriRow').style.display = fixed ? '' : 'none';
+  $('pdfMarginRow').style.display = fixed ? '' : 'none';
+};
 
 /* ── 坐标换算：getBoundingClientRect 已含视图变换，直接按比例映射 ── */
 let dragRect = null; // pointerdown 缓存，热路径禁布局读取
@@ -1465,24 +1493,37 @@ $('batchBtn').onclick = async () => {
 };
 
 /* ── 图片转 PDF：零依赖生成，每张图 1 页（JPEG 直嵌 DCTDecode） ── */
-async function collectPdfPages(q){
+const PDF_PAPERS = { a4: [595.28, 841.89], a3: [841.89, 1190.55], letter: [612, 792] };  // pt（纵向）
+const r2 = v => Math.round(v * 100) / 100;
+async function collectPdfPages(q, sizeMode, ori, marginPt){
   syncCurrent();
   const pages = [];
   for (const im of state.images){
     const cv = renderExportCanvas(im, im.sels);
     const blob = await blobOf(cv, 'image/jpeg', q);
     if (!blob) continue;
-    // PDF 单页尺寸上限 14400pt，超限等比缩小页面（像素仍按原图嵌入）
-    const k = Math.min(1, 14400 / Math.max(cv.width, cv.height));
-    pages.push({
-      data: new Uint8Array(await blob.arrayBuffer()),
-      w: Math.max(1, Math.round(cv.width * k)), h: Math.max(1, Math.round(cv.height * k)),
-      iw: cv.width, ih: cv.height,
-    });
+    const iw = cv.width, ih = cv.height;
+    let w, h, s = 1, tx = 0, ty = 0;
+    if (sizeMode === 'fit'){
+      // PDF 单页尺寸上限 14400pt，超限等比缩小页面（像素仍按原图嵌入）
+      const k = Math.min(1, 14400 / Math.max(iw, ih));
+      w = Math.max(1, Math.round(iw * k)); h = Math.max(1, Math.round(ih * k));
+      s = k;
+    } else {
+      const P = PDF_PAPERS[sizeMode] || PDF_PAPERS.a4;
+      let pw, ph;
+      if (ori === 'portrait'){ pw = P[0]; ph = P[1]; }
+      else if (ori === 'landscape'){ pw = P[1]; ph = P[0]; }
+      else { pw = iw > ih ? P[1] : P[0]; ph = iw > ih ? P[0] : P[1]; }  // 自动跟随图片
+      s = Math.min((pw - marginPt * 2) / iw, (ph - marginPt * 2) / ih);
+      w = pw; h = ph;
+      tx = (pw - iw * s) / 2; ty = (ph - ih * s) / 2;
+    }
+    pages.push({ data: new Uint8Array(await blob.arrayBuffer()), w, h, s, tx, ty, iw, ih });
   }
   return pages;
 }
-function makePdf(pages){                  // pages: [{data,w,h,iw,ih}]
+function makePdf(pages){                  // pages: [{data,w,h,s,tx,ty,iw,ih}]
   const enc = new TextEncoder();
   const parts = [], offs = [];
   let offset = 0;
@@ -1499,7 +1540,7 @@ function makePdf(pages){                  // pages: [{data,w,h,iw,ih}]
   pages.forEach((p, i) => {
     const pn = 3 + i * 3, cn = pn + 1, ino = pn + 2;
     mark(pn); push(`${pn} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Contents ${cn} 0 R /Resources << /XObject << /Im0 ${ino} 0 R >> >> >>\nendobj\n`);
-    const cs = `q ${p.w} 0 0 ${p.h} 0 0 cm /Im0 Do Q\n`;
+    const cs = `q ${r2(p.s)} 0 0 ${r2(p.s)} ${r2(p.tx)} ${r2(p.ty)} cm /Im0 Do Q\n`;
     mark(cn); push(`${cn} 0 obj\n<< /Length ${cs.length} >>\nstream\n${cs}endstream\nendobj\n`);
     mark(ino); push(`${ino} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.iw} /Height ${p.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>\nstream\n`);
     push(p.data);
@@ -1516,9 +1557,12 @@ $('pdfBtn').onclick = async () => {
   if (!state.pic) return;
   const btn = $('pdfBtn'), label = btn.textContent;
   const q = parseFloat($('pdfQ').value);
+  const sizeMode = $('pdfSize').value;
+  const ori = $('pdfOri').value;
+  const marginPt = (+$('pdfMargin').value) * 72 / 25.4;   // mm → pt
   btn.disabled = true;
   try {
-    const pages = await collectPdfPages(q);
+    const pages = await collectPdfPages(q, sizeMode, ori, marginPt);
     if (!pages.length){ toast('没有可转换的图片'); return; }
     download(makePdf(pages),
       pages.length === 1 ? `${baseName(state.images[0].name)}_编辑.pdf` : `图片处理_${pages.length}张.pdf`);
