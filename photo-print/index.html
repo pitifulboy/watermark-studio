@@ -533,6 +533,18 @@ $('pdfBtn').onclick = async () => {
 };
 </script>
 
+
+<!-- 可见 FAQ 正文（由 FAQPage JSON-LD 生成，供百度等搜索引擎抓取） -->
+<section aria-label="常见问题" style="max-width:760px;margin:36px auto 8px;padding:0 16px">
+<h2 style="font-size:18px;font-weight:700;color:var(--ink,#1e293b);margin:0 0 14px">常见问题</h2>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个工具会把我的发票图片上传到服务器吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。全部处理在浏览器本地完成，图片不出设备，关闭页面即销毁。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">一页 A4 最多可以排多少张发票图片？支持裁切线吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">每页可选 2、4、6 或 9 张网格排版，页边距与图片间距毫米级可调，可开启裁切辅助虚线，打印后沿虚线裁剪即可；也支持导出与打印版式完全一致的多页 PDF。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">发票打印排版工具要收费吗？需要注册账号吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">完全免费，无需注册登录，打开即用。</p>
+</section>
+
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"发票排版打印工具","url":"https://aidagongren.com/photo-print/",
@@ -584,5 +596,8 @@ $('pdfBtn').onclick = async () => {
   });
 })();
 </script>
+
+<!-- 百度自动推送：用户访问即向百度提交本页 URL -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
 </body>
 </html>
