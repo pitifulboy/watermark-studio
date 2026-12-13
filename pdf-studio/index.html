@@ -2,7 +2,7 @@
 <!--
   PDF 工作台 · 合并 / 拆分 / 水印 / 页码 / 转图片 / 提取 / 压缩 / 签名（G-040）
   ─────────────────────────────────────────────────────────
-  版本:    v1.2.1 (2026-12-13)
+  版本:    v1.2.2 (2026-12-13)
   职责:    按「单一任务」命名的功能入口（合并/拆分/水印/页码/转图片/
            提取/压缩/签名/信息），右侧竖排清单一眼可辨；
            多 PDF 统一页面队列：重排、删页、旋转、复制、空白页，
@@ -10,6 +10,8 @@
            转图片（DPI+页选）、文本与内嵌图片提取、
            手写签名（拖放定位+多枚管理），一次导出
            注：图片转 PDF 由图片处理工作台承担（/studio/?tool=pdf），此处不再重复
+           v1.2.2：修复空态时 emptyHint 与 drop 虚线区提示文字重叠——
+                   虚线区只留边框交互，文案统一由 emptyHint 提供
   架构:    单文件零依赖；pdf-lib（写）+ pdf.js（读/渲染）+ JSZip（打包），
            库自托管于本目录；规格见 docs/25-pdf-p1-plan.md（方向 A）
   深链:    ?tool=merge|split|watermark|number|toimg|extract|compress|sign|meta
@@ -128,8 +130,6 @@
     display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.55)}
   #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
   #drop[hidden]{display:none}
-  #drop .txt{font-size:13px;color:var(--muted);text-align:center;line-height:1.9}
-  #drop .txt b{color:var(--primary)}
   .stage-foot{font-size:11px;color:var(--muted);padding:8px 12px;border-top:1px solid var(--line);line-height:1.6}
 
   /* 右：工具 */
@@ -284,11 +284,9 @@
       <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><div id="signLayer" aria-label="签名图层"></div></div>
       <div class="empty-hint" id="emptyHint">
         <div class="big" id="emptyBig">添加 PDF 文件</div>
-        <div class="small" id="emptySmall">支持多选，文件只在浏览器本地解析</div>
+        <div class="small" id="emptySmall">点击上传 或 拖拽 PDF 到虚线区域 · 支持多选 · 单个 ≤100MB<br>文件只在浏览器本地解析</div>
       </div>
-      <div id="drop" role="button" tabindex="0" aria-label="上传 PDF">
-        <div class="txt"><b>点击上传</b> 或 拖拽 PDF 到此区域<br>可一次选择多个文件，单个 ≤100MB</div>
-      </div>
+      <div id="drop" role="button" tabindex="0" aria-label="上传 PDF：点击或拖拽到此虚线区域"></div>
     </div>
     <div class="stage-foot" id="stageFoot">提示：预览显示原始页面，水印 / 页码 / 签名在导出时叠加；页面可拖拽排序。</div>
   </section>
@@ -1109,8 +1107,8 @@ const panels = {
 const toolAlias = { organize: 'merge', convert: 'toimg' };
 /* 各功能的空态引导语 */
 const TOOL_HINTS = {
-  merge: ['添加 PDF 开始合并', '可一次选择多个文件，按列表顺序合并导出'],
-  split: ['添加 PDF 开始拆分', '可按页码范围拆开，或全部拆为单页 ZIP'],
+  merge: ['添加 PDF 开始合并', '点击上传 或 拖拽 PDF 到虚线区域，可一次选择多个文件，按列表顺序合并导出'],
+  split: ['添加 PDF 开始拆分', '点击上传 或 拖拽 PDF 到虚线区域，可按页码范围拆开，或全部拆为单页 ZIP'],
 };
 function activateTool(name){
   if (toolAlias[name]) name = toolAlias[name];
@@ -1122,7 +1120,7 @@ function activateTool(name){
     x.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   Object.keys(panels).forEach(k => { $(panels[k]).hidden = k !== name; });
-  const h = TOOL_HINTS[name] || ['添加 PDF 文件', '支持多选，文件只在浏览器本地解析'];
+  const h = TOOL_HINTS[name] || ['添加 PDF 文件', '点击上传 或 拖拽 PDF 到虚线区域 · 支持多选 · 单个 ≤100MB · 文件只在浏览器本地解析'];
   $('emptyBig').textContent = h[0];
   $('emptySmall').textContent = h[1];
   if (name === 'sign') sizeSignPad();
