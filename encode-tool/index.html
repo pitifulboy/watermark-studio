@@ -549,6 +549,18 @@ $('jwtcopyHeader').onclick = function(){ if ($('jwtHeader').textContent) copyTex
 $('jwtcopyPayload').onclick = function(){ if ($('jwtPayload').textContent) copyText($('jwtPayload').textContent, $('jwtcopyPayload')); };
 </script>
 
+
+<!-- 可见 FAQ 正文（由 FAQPage JSON-LD 生成，供百度等搜索引擎抓取） -->
+<section aria-label="常见问题" style="max-width:760px;margin:36px auto 8px;padding:0 16px">
+<h2 style="font-size:18px;font-weight:700;color:var(--ink,#1e293b);margin:0 0 14px">常见问题</h2>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个工具会把我的数据上传到服务器吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。全部编码转换都在浏览器本地完成，数据与文件不出设备，关闭页面即销毁。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">Base64 编码支持中文吗？文件能转吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">支持。Base64 按 UTF-8 处理，中文编码解码往返无损；文件模式支持 1MB 以内的任意小文件转为 Base64 data-URI，可直接内嵌进 HTML/CSS。JWT 仅解码显示，不验证签名。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">编码转换要收费吗？需要注册账号吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">完全免费，无需注册登录，打开即用。</p>
+</section>
+
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"编码转换工具箱","url":"https://aidagongren.com/encode-tool/",
@@ -572,5 +584,8 @@ $('jwtcopyPayload').onclick = function(){ if ($('jwtPayload').textContent) copyT
   <h2>Base64 编码转换 · URL 编码 · 进制转换工具箱</h2>
   <p>这是一款免费在线编码转换工具箱，一个页面集成六种常用转换：Base64 编码解码（UTF-8 中文往返无损，文件模式支持 1MB 以内小文件转 data-URI）、URL 编码解码、Unicode \uXXXX 转义还原、HTML 实体转义还原、2/8/10/16 进制转换（支持小数，BigInt 精确换算）、以及 JWT 只读解码（界面注明不验证签名）。所有转换双向即输即转、一键复制，全部在浏览器本地完成不上传服务器，打开即用无需注册。</p>
 </section>
+
+<!-- 百度自动推送：用户访问即向百度提交本页 URL -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
 </body>
 </html>
