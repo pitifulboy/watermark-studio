@@ -5,7 +5,7 @@
   版本:    v1.0.0 (2026-12-11)
   职责:    大画布手写签名（鼠标/触控），笔画平滑、粗细颜色可调、
            撤销/清空、自动裁切笔迹，导出透明 PNG / 白底 PNG/JPEG，
-           并可经 localStorage('aidg_sign_tmp') 发送到 ../pdf-sign/ 签署 PDF
+           并可经 localStorage('aidg_sign_tmp') 发送到 ../pdf-studio/?tool=sign 签署 PDF
   架构:    单文件零依赖；规格见 docs/15-batch3-plan.md §G-031
   发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages/
            （scripts/sync-dist.sh）
@@ -168,7 +168,7 @@
     </div>
     <p class="hint">导出时自动裁切到笔迹包围盒，文件名为 <code style="font-family:var(--mono)">签名_时间戳.png</code>。
     「发送到 PDF 签名」会把当前签名暂存到浏览器本地（localStorage），随后打开
-    <a href="../pdf-sign/" style="color:var(--primary)">PDF 电子签名</a>
+    <a href="../pdf-studio/?tool=sign" style="color:var(--primary)">PDF 工作台 · 签名</a>
     页自动读取，可拖放到 PDF 任意页面盖章。全程本地处理，签名图片不上传任何服务器。</p>
   </section>
 </main>
@@ -349,7 +349,7 @@ $('sendBtn').onclick = () => {
   if (!state.strokes.length) { showNotice('请先手写签名，再发送到 PDF 签名', 'warn'); return; }
   try {
     localStorage.setItem('aidg_sign_tmp', JSON.stringify({ png: renderExport(), ts: Date.now() }));
-    location.href = '../pdf-sign/';
+    location.href = '../pdf-studio/?tool=sign';
   } catch (e) {
     showNotice('发送失败：浏览器 localStorage 不可用，请改用「下载签名图片」后在 PDF 签名页上传', 'err');
   }

@@ -2,18 +2,12 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://aidagongren.com/</loc><lastmod>2026-12-13</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://aidagongren.com/studio/</loc><lastmod>2026-12-13</lastmod><priority>1.0</priority></url>
-  <url><loc>https://aidagongren.com/collage/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
+  <url><loc>https://aidagongren.com/pdf-studio/</loc><lastmod>2026-12-13</lastmod><priority>1.0</priority></url>
+  <url><loc>https://aidagongren.com/collage/</loc><lastmod>2026-12-13</lastmod><priority>0.9</priority></url>
   <url><loc>https://aidagongren.com/exif/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
   <url><loc>https://aidagongren.com/favicon/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
-  <url><loc>https://aidagongren.com/pdf-merge/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
-  <url><loc>https://aidagongren.com/pdf-stamp/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
-  <url><loc>https://aidagongren.com/pdf-to-image/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
-  <url><loc>https://aidagongren.com/image-to-pdf/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
-  <url><loc>https://aidagongren.com/pdf-compress/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
-  <url><loc>https://aidagongren.com/pdf-extract/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
   <url><loc>https://aidagongren.com/qrcode/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
   <url><loc>https://aidagongren.com/text-diff/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
-  <url><loc>https://aidagongren.com/pdf-sign/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
   <url><loc>https://aidagongren.com/sign-pad/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
   <url><loc>https://aidagongren.com/photo-print/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>
   <url><loc>https://aidagongren.com/md-to-docx/</loc><lastmod>2026-12-11</lastmod><priority>0.9</priority></url>

@@ -9,19 +9,15 @@
 - [图片加水印](https://aidagongren.com/watermark/)：文字/Logo 水印、平铺密度可调、批量导出
 - [图片压缩改尺寸](https://aidagongren.com/compress/)：压缩体积、改尺寸、JPEG/PNG/WebP 互转，导出前可见体积对比
 - [批量裁剪旋转](https://aidagongren.com/transform/)：拖框裁剪、旋转翻转、边框圆角背景板
-- [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、九宫格切图
+- [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、自由拼图（拖动/缩放/旋转/图层）、九宫格切图
 - [图片打码](https://aidagongren.com/mosaic/)：矩形选区马赛克/局部模糊，多选区可撤销
 - [EXIF 隐私清除](https://aidagongren.com/exif/)：查看照片拍摄参数与 GPS 定位，一键抹除导出
 - [网站图标生成](https://aidagongren.com/favicon/)：一张图生成全套 favicon 尺寸（含 ICO）zip 打包
 
 ## PDF 工具
 
-- [PDF 合并拆分](https://aidagongren.com/pdf-merge/)：多文件合并、页面删除/旋转、按范围拆分
-- [PDF 加水印页码](https://aidagongren.com/pdf-stamp/)：文字水印平铺、页码、页眉页脚
-- [PDF 转图片](https://aidagongren.com/pdf-to-image/)：按页导出 PNG/JPG，DPI 可选
-- [图片转 PDF](https://aidagongren.com/image-to-pdf/)：批量图片合成 PDF，A4/自适应排版
-- [PDF 压缩](https://aidagongren.com/pdf-compress/)：扫描件重采样压缩，三档预设
-- [PDF 提取](https://aidagongren.com/pdf-extract/)：提取文字与内嵌图片
+- [PDF 工作台](https://aidagongren.com/pdf-studio/)：一站式 PDF 处理，多文件页面统一整理（拖拽重排、删页旋转复制、插入空白页、合并拆分、全部拆单页）、文字/图片水印与页码范围边距、页码/贝茨编号、元数据、压缩（DPI 档位与自定义画质）、转图片（72/96/150/300 DPI、页码范围）、图片转 PDF（自适应/A4/正方形、边距、画质）、提取文字与内嵌图片、手写签名（拖放定位、缩放、透明度、多枚盖章、全部页同位置）
+- 旧版独立页（[PDF 合并拆分](https://aidagongren.com/pdf-merge/)、[PDF 加水印页码](https://aidagongren.com/pdf-stamp/)、[PDF 转图片](https://aidagongren.com/pdf-to-image/)、[图片转 PDF](https://aidagongren.com/image-to-pdf/)、[PDF 压缩](https://aidagongren.com/pdf-compress/)、[PDF 提取](https://aidagongren.com/pdf-extract/)、[PDF 电子签名](https://aidagongren.com/pdf-sign/)）已全部并入工作台，链接自动跳转。
 
 ## 其他工具
 
