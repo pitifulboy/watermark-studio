@@ -371,6 +371,18 @@ window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(si
 </script>
 
 <!-- SEO：WebApplication 结构化数据（docs/10-seo.md §2） -->
+
+<!-- 可见 FAQ 正文（由 FAQPage JSON-LD 生成，供百度等搜索引擎抓取） -->
+<section aria-label="常见问题" style="max-width:760px;margin:36px auto 8px;padding:0 16px">
+<h2 style="font-size:18px;font-weight:700;color:var(--ink,#1e293b);margin:0 0 14px">常见问题</h2>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个工具会把我的签名上传到服务器吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。全部处理在浏览器本地完成，签名不出设备，关闭页面即销毁。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">导出的签名图片是透明背景吗？可以用在哪些场景？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">默认导出透明底 PNG，可直接叠加到合同、审批单、报销单等文件上；也可选择白底 PNG 或 JPEG。手写签名还可以一键发送到本站 PDF 电子签名工具，拖放到 PDF 任意页面完成签署。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">用这个手写签名板生成电子签名要收费吗？需要注册吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">完全免费，无需注册登录，打开即用。</p>
+</section>
+
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"电子签名生成器","url":"https://aidagongren.com/sign-pad/",
@@ -390,5 +402,8 @@ window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(si
  {"@type":"Question","name":"用这个手写签名板生成电子签名要收费吗？需要注册吗？",
   "acceptedAnswer":{"@type":"Answer","text":"完全免费，无需注册登录，打开即用。"}}]}
 </script>
+
+<!-- 百度自动推送：用户访问即向百度提交本页 URL -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
 </body>
 </html>
