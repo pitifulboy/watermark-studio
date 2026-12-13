@@ -15,8 +15,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f1f4f9">
-<title>图片工作台 - 打码 / 水印 / 裁剪旋转 · 本地处理不上传 | AI打工人工具箱</title>
-<meta name="description" content="图片工作台：PS 式三区图片编辑器，左侧选功能、画布直接操作、右侧调参数。支持马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整，多选区叠加、撤销、特写聚焦。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
+<title>图片工作台 - 批量打码 / 水印 / 裁剪旋转 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="图片工作台：PS 式三区图片编辑器，支持一次导入多张图片批量处理。左侧选功能、画布直接操作、右侧调参数：马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整，每张图独立编辑、水印全图共享，可一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
 <meta name="keywords" content="图片编辑器,在线打码,图片加水印,马赛克,裁剪旋转,图片压缩改尺寸,在线PS,photo editor">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/studio/">
@@ -145,6 +145,24 @@
   .btn.ghost:hover:not(:disabled){border-color:#cbd5e1;background:#f8fafc}
   .btn-row{display:flex;gap:10px;flex-wrap:wrap}
 
+  /* 多图缩略图条 */
+  .strip-wrap{border-top:1px solid var(--line)}
+  .strip{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;align-items:center}
+  .thumb{position:relative;flex-shrink:0;width:60px;height:60px;border:2px solid var(--line);
+    border-radius:8px;overflow:hidden;cursor:pointer;background:#f1f5f9;padding:0;min-height:60px;
+    transition:border-color .15s,box-shadow .15s}
+  .thumb:hover{border-color:#94a3b8}
+  .thumb.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .thumb canvas{display:block;width:100%;height:100%}
+  .thumb .x{position:absolute;top:0;right:0;width:20px;height:20px;line-height:18px;font-size:13px;
+    border:none;background:rgba(15,23,42,.62);color:#fff;cursor:pointer;border-radius:0 0 0 6px;padding:0}
+  .thumb .x:hover{background:#dc2626}
+  .thumb .n{position:absolute;left:2px;bottom:2px;font-size:10px;font-family:var(--mono);
+    background:rgba(15,23,42,.62);color:#fff;border-radius:3px;padding:0 4px}
+  .thumb.add{display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--muted);
+    border-style:dashed;background:#fff}
+  .thumb.add:hover{color:var(--primary);border-color:var(--primary)}
+
   #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
     font-size:13px;padding:10px 22px;border-radius:8px;opacity:0;pointer-events:none;
     transition:opacity .25s,transform .25s;z-index:50}
@@ -215,7 +233,7 @@
     <div class="stage-bar">
       <button class="mini-btn" id="fitBtn" title="回到全图视图（双击画布同效）">回全图</button>
       <button class="mini-btn" id="undoBtn" disabled title="撤销（Ctrl+Z）">↩ 撤销</button>
-      <button class="mini-btn" id="changeBtn" title="更换图片">换图</button>
+      <button class="mini-btn" id="changeBtn" title="添加图片（可多选）">＋ 添加图片</button>
       <button class="mini-btn" id="panelBtn" aria-expanded="false" aria-controls="paramPanel">⚙ 参数</button>
       <span class="zoom" id="zoomLabel" aria-live="polite">100%</span>
     </div>
@@ -223,12 +241,15 @@
       <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas></div>
       <div class="empty-hint" id="emptyHint">
         <div class="big">点击或拖拽图片到这里</div>
-        <div class="small">PNG / JPG / WebP · 单图 ≤100MB · 全部本地处理</div>
+        <div class="small">支持一次选择多张 · PNG / JPG / WebP · 单张 ≤100MB · 全部本地处理</div>
       </div>
       <div id="drop" role="button" tabindex="0" aria-label="选择或拖入图片"></div>
-      <input type="file" id="fileInput" accept="image/*" hidden>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
     </div>
     <div class="warn" id="limitWarn" aria-live="polite"></div>
+    <div class="strip-wrap" id="stripWrap" style="display:none">
+      <div class="strip" id="strip" role="list" aria-label="已添加的图片"></div>
+    </div>
   </section>
 
   <!-- 右栏：参数面板（移动端为底部抽屉） -->
@@ -357,8 +378,9 @@
         <input type="range" id="quality" min="50" max="100" value="92">
         <span class="val" id="qualityV">92%</span>
       </div>
-      <button class="btn" id="exportBtn" disabled style="width:100%">⬇ 下载图片</button>
-      <div class="hint" style="margin:10px 0 0">导出为原图分辨率，不含虚线框</div>
+      <button class="btn" id="exportBtn" disabled style="width:100%">⬇ 下载当前图片</button>
+      <button class="btn ghost" id="batchBtn" disabled style="width:100%;margin-top:10px">📦 导出全部（ZIP 打包）</button>
+      <div class="hint" style="margin:10px 0 0">导出为原图分辨率，不含虚线框；水印设置对所有图片生效</div>
     </div>
   </aside>
 
@@ -374,7 +396,9 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ── 全局状态（D3） ── */
 const state = {
-  pic: null,                    // {name, src, img, w, h}
+  images: [],                   // [{id,name,src,img,w,h,sels,history,transformed}] 多图列表
+  cur: -1,                      // 当前图片下标
+  pic: null,                    // 当前工作副本 {name, src, img, w, h}
   activeTool: 'mosaic',         // A 批仅 mosaic 可用
   mode: 'blur',                 // 默认高斯模糊
   sels: [],                     // [{id,x,y,w,h,mode,block,blur}] 原图像素坐标
@@ -393,6 +417,8 @@ const state = {
   },
 };
 let selSeq = 0;
+let imgSeq = 0;                        // 图片序号
+let wmDrag = null, rafId = 0;          // 水印拖拽态 / rAF 句柄（前置声明，避免切图时 TDZ）
 
 /* ── 图片解码：createImageBitmap 优先，降级 Image + ObjectURL ── */
 async function decode(file){
@@ -416,8 +442,8 @@ drop.onclick = () => fileInput.click();
 drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); } };
 drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
 drop.ondragleave = () => drop.classList.remove('drag');
-drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); loadFile(e.dataTransfer.files[0]); };
-fileInput.onchange = () => { loadFile(fileInput.files[0]); fileInput.value = ''; };
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
 
 function warn(msg, cls){
   const el = $('limitWarn');
@@ -425,25 +451,132 @@ function warn(msg, cls){
   el.textContent = msg; el.style.display = ''; el.className = 'warn ' + (cls || 'red');
 }
 
-async function loadFile(f){
-  if (!f) return;
-  if (!f || !f.type || !f.type.startsWith('image/')){ warn('请选择图片文件（PNG / JPG / WebP）'); return; }
-  if (f.size > 100 * 1024 * 1024){ warn('该图片超过 100MB 限制，请压缩后再试'); return; }
-  if (state.sels.length && !confirm('更换图片将清空全部选区，确定继续？')) return;
-  try {
-    const pic = await decode(f);
-    if (state.pic) URL.revokeObjectURL(state.pic.src);
-    state.pic = pic; state.sels = []; state.selActive = null; state.history = [];
-    state.crop = null; state.transformed = false;
-    if (Math.max(pic.w, pic.h) > 4000)
-      warn(`图片尺寸 ${pic.w}×${pic.h} 较大，拖框与导出可能略慢`, 'yellow');
-    else warn('');
-    resetView(false);
-    fitCanvas();
-    render(); renderSelList(); updateButtons();
-  } catch(e){
-    warn('该文件无法解码，请更换图片');
+/* ── 多图管理 ── */
+
+/* 把当前工作副本写回图片列表 */
+function syncCurrent(){
+  const im = state.images[state.cur];
+  if (!im || !state.pic) return;
+  im.name = state.pic.name; im.src = state.pic.src;
+  im.img = state.pic.img; im.w = state.pic.w; im.h = state.pic.h;
+  im.sels = state.sels; im.history = state.history; im.transformed = state.transformed;
+}
+
+/* 切换当前图片 */
+function switchImage(i){
+  if (i < 0 || i >= state.images.length || i === state.cur) return;
+  syncCurrent();
+  state.cur = i;
+  const im = state.images[i];
+  state.pic = { name: im.name, src: im.src, img: im.img, w: im.w, h: im.h };
+  state.sels = im.sels; state.history = im.history; state.transformed = im.transformed;
+  state.selActive = null; state.crop = null; state.dragging = null; wmDrag = null;
+  cancelAnimationFrame(rafId); rafId = 0;
+  resetView(false); fitCanvas();
+  render(); renderSelList(); renderStrip(); updateButtons();
+  if (state.activeTool === 'resize') syncResizeInputs();
+  warn(Math.max(im.w, im.h) > 4000 ? `图片尺寸 ${im.w}×${im.h} 较大，拖框与导出可能略慢` : '',
+       Math.max(im.w, im.h) > 4000 ? 'yellow' : '');
+}
+
+/* 批量添加图片（可多选 / 拖入多张） */
+async function addFiles(list){
+  const all = Array.from(list || []);
+  const images = all.filter(f => f && f.type && f.type.startsWith('image/'));
+  if (!images.length){ warn('请选择图片文件（PNG / JPG / WebP）'); return; }
+  const valid = images.filter(f => f.size <= 100 * 1024 * 1024);
+  const skipped = images.length - valid.length;
+  if (!valid.length){ warn('所选图片均超过 100MB 限制，请压缩后再试'); return; }
+  let firstNew = -1, failed = 0;
+  for (const f of valid){
+    try {
+      const pic = await decode(f);
+      state.images.push({ id: ++imgSeq, name: pic.name, src: pic.src, img: pic.img,
+        w: pic.w, h: pic.h, sels: [], history: [], transformed: false });
+      if (firstNew < 0) firstNew = state.images.length - 1;
+    } catch(e){ failed++; }
   }
+  if (firstNew < 0){ warn('所选文件无法解码，请更换图片'); return; }
+  const added = state.images.length - firstNew;
+  const notes = [];
+  if (skipped) notes.push(`${skipped} 张超过 100MB 已跳过`);
+  if (failed) notes.push(`${failed} 张无法解码已跳过`);
+  if (notes.length) warn(notes.join('，'), 'yellow');
+  else warn('');
+  if (state.cur < 0) switchImage(firstNew);        // 首次导入：切到新图
+  else { renderStrip(); updateButtons(); }          // 已有当前图：仅追加，不打断编辑
+  toast(`已添加 ${added} 张图片`);
+}
+function loadFile(f){ return addFiles([f]); }   // 兼容单文件调用
+
+/* 移除图片 */
+function removeImage(i){
+  const im = state.images[i];
+  if (!im) return;
+  const dirty = (im.sels && im.sels.length) || im.transformed;
+  if (dirty && !confirm('该图片已有编辑，移除后无法恢复，确定继续？')) return;
+  syncCurrent();
+  const wasCur = i === state.cur, oldCur = state.cur;
+  URL.revokeObjectURL(im.src);
+  state.images.splice(i, 1);
+  if (!state.images.length){
+    state.cur = -1; state.pic = null;
+    state.sels = []; state.history = []; state.transformed = false;
+    state.crop = null; state.selActive = null;
+    warn('');
+    render(); renderSelList(); renderStrip(); updateButtons();
+    return;
+  }
+  const next = wasCur ? Math.min(i, state.images.length - 1) : (i < oldCur ? oldCur - 1 : oldCur);
+  state.cur = -1;
+  switchImage(next);
+}
+
+/* 缩略图条 */
+function renderStrip(){
+  const box = $('strip');
+  $('stripWrap').style.display = state.images.length ? '' : 'none';
+  box.innerHTML = '';
+  state.images.forEach((im, i) => {
+    const src = (i === state.cur && state.pic) ? state.pic : im;
+    const b = document.createElement('div');
+    b.className = 'thumb' + (i === state.cur ? ' on' : '');
+    b.setAttribute('role', 'listitem');
+    b.tabIndex = 0;
+    b.title = im.name;
+    b.setAttribute('aria-label', `第 ${i + 1} 张：${im.name}${i === state.cur ? '（当前）' : ''}`);
+    if (i === state.cur) b.setAttribute('aria-current', 'true');
+    const c = document.createElement('canvas');
+    const S = 56;
+    c.width = S; c.height = S;
+    const ctx = c.getContext('2d');
+    const k = Math.min(S / src.w, S / src.h);
+    const dw = src.w * k, dh = src.h * k;
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, S, S);
+    ctx.drawImage(src.img, (S - dw) / 2, (S - dh) / 2, dw, dh);
+    b.appendChild(c);
+    const n = document.createElement('span');
+    n.className = 'n'; n.textContent = i + 1;
+    b.appendChild(n);
+    const x = document.createElement('button');
+    x.className = 'x'; x.textContent = '×'; x.title = '移除这张';
+    x.setAttribute('aria-label', `移除第 ${i + 1} 张`);
+    x.onclick = e => { e.stopPropagation(); removeImage(i); };
+    b.appendChild(x);
+    b.onclick = () => switchImage(i);
+    b.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); switchImage(i); }
+      if (e.key === 'Delete'){ e.preventDefault(); removeImage(i); }
+    };
+    box.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'thumb add';
+  add.textContent = '＋';
+  add.title = '添加图片';
+  add.setAttribute('aria-label', '添加图片');
+  add.onclick = () => fileInput.click();
+  box.appendChild(add);
 }
 
 /* ── 视图系统：fit 尺寸 + view 缩放（仅显示层） ── */
@@ -663,7 +796,6 @@ function currentParams(){
 }
 
 /* ── 水印模块（批次 B，复制自 watermark 页，参数从 state.wm 读） ── */
-let wmDrag = null, rafId = 0;
 function scheduleRender(){
   if (rafId) return;
   rafId = requestAnimationFrame(() => { rafId = 0; render(); });
@@ -973,9 +1105,10 @@ function applyTransform(newCanvas){
   state.pic = { ...pic, img: newCanvas, w: newCanvas.width, h: newCanvas.height };
   state.sels = []; state.selActive = null; state.history = [];
   state.crop = null; state.transformed = true;
+  syncCurrent();                       // 变换结果写回图片列表
   fitCanvas(); resetView(false);
   updateCropButtons(); syncResizeInputs();
-  render(); renderSelList(); updateButtons();
+  render(); renderSelList(); renderStrip(); updateButtons();
 }
 function bake(draw){
   const c = document.createElement('canvas');
@@ -1138,34 +1271,140 @@ function updateButtons(){
   $('exportBtn').disabled = !state.pic;
   $('clearSelBtn').disabled = !state.sels.length;
   $('undoBtn').disabled = !state.history.length;
+  $('batchBtn').disabled = state.images.length < 2 || !state.pic;
 }
 
 /* ── 导出：独立画布重绘（不含虚线/选中态/视图缩放） ── */
 function extOf(mime){ return { 'image/png':'png', 'image/jpeg':'jpg', 'image/webp':'webp' }[mime] || 'png'; }
-$('exportBtn').onclick = () => {
-  const pic = state.pic;
-  if (!pic) return;
+function baseName(name){
+  const dot = (name || 'image').lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : (name || 'image');
+}
+/* 重绘单张导出画布（不含虚线/选中态/视图缩放） */
+function renderExportCanvas(pic, sels){
   const tmp = document.createElement('canvas');
   tmp.width = pic.w; tmp.height = pic.h;
   const ctx = tmp.getContext('2d');
   ctx.drawImage(pic.img, 0, 0);
-  for (const s of state.sels){
+  for (const s of sels || []){
     if (s.mode === 'mosaic') applyMosaic(ctx, pic.img, s);
     else applyBlur(ctx, pic.img, s);
   }
   if (state.wmEnabled) paintWatermark(ctx, pic.w, pic.h);
+  return tmp;
+}
+function blobOf(cv, mime, q){
+  return new Promise(res => cv.toBlob(res, mime, mime === 'image/png' ? undefined : q));
+}
+function download(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+$('exportBtn').onclick = async () => {
+  const pic = state.pic;
+  if (!pic) return;
   const mime = $('fmt').value, q = (+$('quality').value) / 100;
-  tmp.toBlob(blob => {
-    if (!blob) return;
-    const dot = pic.name.lastIndexOf('.');
-    const base = dot > 0 ? pic.name.slice(0, dot) : pic.name;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `${base}_编辑.${extOf(mime)}`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    toast('已导出');
-  }, mime, mime === 'image/png' ? undefined : q);
+  const blob = await blobOf(renderExportCanvas(pic, state.sels), mime, q);
+  if (!blob){ toast('导出失败，请重试'); return; }
+  download(blob, `${baseName(pic.name)}_编辑.${extOf(mime)}`);
+  toast('已导出');
+};
+
+/* ── 零依赖 ZIP（STORE 不压缩：PNG/JPEG 本身已压缩） ── */
+function crc32(buf){
+  if (!crc32.table){
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++){
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    crc32.table = t;
+  }
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) crc = crc32.table[(crc ^ buf[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files){          // files: [{name, data: Uint8Array}]
+  const enc = new TextEncoder();
+  const parts = [], central = [];
+  let offset = 0;
+  for (const f of files){
+    const nameBytes = enc.encode(f.name);
+    const size = f.data.length;
+    const crc = crc32(f.data);
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);   // UTF-8 文件名
+    lv.setUint16(8, 0, true);                                   // STORE
+    lv.setUint16(10, 0, true); lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true); lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true); lv.setUint16(28, 0, true);
+    lh.set(nameBytes, 30);
+    parts.push(lh, f.data);
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true); cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true); cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true); cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true); cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+    central.push(cd);
+    offset += lh.length + size;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, eocd], { type: 'application/zip' });
+}
+
+/* 批量导出：全部图片打包为一个 ZIP */
+$('batchBtn').onclick = async () => {
+  if (state.images.length < 2 || !state.pic) return;
+  syncCurrent();
+  const btn = $('batchBtn'), label = btn.textContent;
+  const mime = $('fmt').value, q = (+$('quality').value) / 100;
+  const ext = extOf(mime);
+  btn.disabled = true;
+  try {
+    const entries = [], used = Object.create(null);
+    for (let i = 0; i < state.images.length; i++){
+      btn.textContent = `⏳ 打包中 ${i + 1}/${state.images.length}`;
+      const im = state.images[i];
+      const blob = await blobOf(renderExportCanvas(im, im.sels), mime, q);
+      if (!blob) continue;
+      const base = baseName(im.name) + '_编辑';
+      let name = `${base}.${ext}`, n = 2;
+      while (used[name]) name = `${base}_${n++}.${ext}`;
+      used[name] = 1;
+      entries.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    if (!entries.length){ toast('没有可导出的图片'); return; }
+    download(makeZip(entries), `图片工作台_${entries.length}张.zip`);
+    toast(`已打包 ${entries.length} 张`);
+  } catch(err){
+    toast('打包失败，请重试');
+  } finally {
+    btn.textContent = label;
+    btn.disabled = state.images.length < 2 || !state.pic;
+  }
 };
 
 let toastTimer;
@@ -1194,9 +1433,11 @@ $('drawerMask').onclick = () => setDrawer(false);
   if (btn && !btn.disabled) btn.click();
 })();
 
-/* 未保存内容离开提醒 */window.addEventListener('beforeunload', e => {
+/* 未保存内容离开提醒 */
+window.addEventListener('beforeunload', e => {
   try {
-    if (state.pic && (state.sels.length || state.wmEnabled || state.transformed)){ e.preventDefault(); e.returnValue = ''; }
+    const dirty = state.wmEnabled || state.images.some(im => (im.sels && im.sels.length) || im.transformed);
+    if (state.pic && dirty){ e.preventDefault(); e.returnValue = ''; }
   } catch(err){}
 });
 </script>
@@ -1206,7 +1447,7 @@ $('drawerMask').onclick = () => setDrawer(false);
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"图片工作台","url":"https://aidagongren.com/studio/",
  "applicationCategory":"UtilityApplication","operatingSystem":"Any",
- "description":"PS 式三区在线图片编辑器：打码（马赛克/高斯模糊）、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整。全部浏览器本地处理，图片不上传服务器，免费无需注册。",
+ "description":"PS 式三区在线图片编辑器，支持多图批量处理：打码（马赛克/高斯模糊）、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整，一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
  "featureList":["马赛克与高斯模糊打码，多选区叠加","文字/Logo 水印：多行、平铺密度、拖拽定位","裁剪 / 旋转翻转 / 尺寸调整","撤销重做与特写聚焦","浏览器本地处理，图片不上传"],
  "inLanguage":"zh-CN"}
