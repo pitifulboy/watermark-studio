@@ -16,7 +16,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="BPDbT3uPpbOskH3MuaA0rV">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f4f5f7">
-<meta name="description" content="AI 打工人工具箱：免费在线图片工作台（打码、水印、裁剪旋转、尺寸调整）、拼图切图、EXIF 清除、PDF 合并拆分压缩转换、二维码、文本对比等工具，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
+<meta name="description" content="AI 打工人工具箱：免费在线图片处理（加水印、打码、裁剪、旋转、尺寸调整）、拼图切图、EXIF 清除、PDF 合并拆分压缩转换、二维码、文本对比等工具，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
 <meta name="keywords" content="AI工具箱,在线图片工具,PDF工具,免费图片处理,图片加水印,图片压缩,PDF合并,PDF转图片,二维码生成,本地处理不上传" data-page-node-id="Db651DrDDVHVfw9yxZL0HD">
 <meta name="applicable-device" content="pc,mobile" data-page-node-id="8DSWrcsMDLgFS8iWBG4WIb">
 <link rel="canonical" href="https://aidagongren.com/" data-page-node-id="tKC7QwGt22LitG62wm92g3">
@@ -92,6 +92,36 @@
   .tool:hover .arr{opacity:1;transform:none}
   .tool:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 
+  /* ── 图片处理主卡：WinPhone 磁贴风格无缝拼图 ── */
+  .tool-hub{grid-column:span 2;animation:rise .4s ease-out backwards}
+  .hubM{display:grid;grid-template-columns:1.15fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:0;
+    height:224px;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,.14)}
+  .mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+    color:#fff;text-decoration:none;transition:filter .15s}
+  .mt:hover{filter:brightness(1.14)}
+  .mt svg{width:22px;height:22px;stroke:#fff}
+  .mt b{font-size:12.5px;font-weight:600;letter-spacing:.04em}
+  .mt-core{grid-column:1;grid-row:1/4;background:#2563eb}
+  .mt-core svg{width:36px;height:36px}
+  .mt-core b{font-size:17px;letter-spacing:.08em}
+  .mt-core span{font-size:10.5px;font-weight:400;opacity:.82}
+  .mt-wm{background:#0891b2}
+  .mt-mo{background:#16a34a}
+  .mt-ro{background:#d97706}
+  .mt-cr{background:#7c3aed}
+  .mt-rs{grid-column:2/4;background:#db2777}
+  .tool-hub a:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+  @media(max-width:600px){
+    .hubM{height:192px}
+    .mt{gap:5px}
+    .mt svg{width:18px;height:18px}
+    .mt b{font-size:11.5px}
+    .mt-core svg{width:30px;height:30px}
+    .mt-core b{font-size:15px}
+    .mt-core span{font-size:9.5px}
+  }
+  @media (prefers-reduced-motion: reduce){.tool-hub{animation:none}}
+
   /* ── SEO 功能说明区 ───────────────────────── */
   .seo-note{max-width:1080px;margin:0 auto;padding:8px 32px 36px;font-size:13.5px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
@@ -126,7 +156,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ItemList",
  "name":"AI 打工人工具箱 · 工具列表","itemListElement":[
- {"@type":"ListItem","position":1,"name":"图片工作台","url":"https://aidagongren.com/studio/"},
+ {"@type":"ListItem","position":1,"name":"图片处理（加水印、打码、裁剪）","url":"https://aidagongren.com/studio/"},
  {"@type":"ListItem","position":2,"name":"拼图与切图","url":"https://aidagongren.com/collage/"},
  {"@type":"ListItem","position":3,"name":"EXIF 隐私清除","url":"https://aidagongren.com/exif/"},
  {"@type":"ListItem","position":4,"name":"网站图标生成","url":"https://aidagongren.com/favicon/"},
@@ -168,7 +198,19 @@
   <section class="sec" data-page-node-id="AhiByrLd5h3w8jpx5oj5px">
     <div class="sec-head" data-page-node-id="Yx4LRMyQVDC125UzAD5hkA"><h3 data-page-node-id="kUdi4TPDcCaxJVQQWAMQiF">图片工具</h3><span class="count" data-page-node-id="mF6hnSU5huYQmvn7YjP20t">6</span></div>
     <div class="grid" data-page-node-id="krFYwLGeu8jJSFDvSywfNo">
-      <a class="tool" href="./studio/"><span class="st" aria-hidden="true"></span>图片工作台<span class="arr" aria-hidden="true">→</span></a>
+      <div class="tool-hub" role="group" aria-label="图片处理：大磁贴进入工作台，小磁贴直达加水印、打码、旋转、裁剪、尺寸功能">
+        <div class="hubM">
+          <a class="mt mt-core" href="./studio/" title="进入图片处理工作台">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.8"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
+            <b>图片处理</b><span>水印 · 打码 · 裁剪 一站式</span>
+          </a>
+          <a class="mt mt-wm" href="./studio/?tool=watermark"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 1 1-12 0c0-3.5 3-6 6-10z"/></svg><b>加水印</b></a>
+          <a class="mt mt-mo" href="./studio/?tool=mosaic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><b>打码</b></a>
+          <a class="mt mt-ro" href="./studio/?tool=rotate"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v4h-4"/></svg><b>旋转</b></a>
+          <a class="mt mt-cr" href="./studio/?tool=crop"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2v15h15"/><path d="M2 7h15v15"/></svg><b>裁剪</b></a>
+          <a class="mt mt-rs" href="./studio/?tool=resize"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L9 11M3 17v-4M3 17h4M21 7l-6 6M21 7v4M21 7h-4"/></svg><b>尺寸调整</b></a>
+        </div>
+      </div>
       <a class="tool" href="./collage/" data-page-node-id="mKivL9oIBvW90HcDBIjCKw"><span class="st" aria-hidden="true" data-page-node-id="aSCMbtAOoriRh3sRh326yd"></span>拼图与切图<span class="arr" aria-hidden="true" data-page-node-id="pcjPb9DcYaP1KA0va5qr5r">→</span></a>
       <a class="tool" href="./exif/" data-page-node-id="FggMw2LSoHvGK47MyIJbAD"><span class="st" aria-hidden="true" data-page-node-id="Yk1FWiiSOloZGvRlq4eOIA"></span>EXIF 隐私清除<span class="arr" aria-hidden="true" data-page-node-id="kiPucLzvoE2Im6n1JOnTDi">→</span></a>
       <a class="tool" href="./favicon/" data-page-node-id="sJZVbCLphosUWe3EAOKwqh"><span class="st" aria-hidden="true" data-page-node-id="x3KgYYBxGsKvwjABUoDZqj"></span>网站图标生成<span class="arr" aria-hidden="true" data-page-node-id="SbT3WVgAUEmSaETh0F3h7L">→</span></a>
@@ -214,7 +256,7 @@
 
 <section class="seo-note" data-page-node-id="ZUzJ8hrrYEahKWVJ7L4HDg">
   <h2 data-page-node-id="uK6AOVdVEYThAO0jCaPVH2">免费在线图片与 PDF 处理工具合集</h2>
-  <p data-page-node-id="isZWNRkh8b5NVph2HECb9H">AI 打工人工具箱收录打工人日常最常用的文件处理工具：图片工作台（打码、文字/Logo 水印、裁剪、旋转、尺寸调整同页连续完成）、拼图切图、EXIF 隐私清除、favicon 网站图标生成、发票排版打印、电子签名板，以及 PDF 合并拆分、PDF 加水印页码、PDF 转图片、图片转 PDF、PDF 压缩、PDF 提取、PDF 电子签名，另有 JSON 格式化、正则测试、编码转换、时间戳与日期计算、字数统计清洗、Markdown 转 Word、CSV/JSON/YAML 互转、二维码生成识别与文本差异比对。所有工具全部在浏览器本地处理，文件不上传服务器，隐私安全，免费使用无需注册，打开即用。</p>
+  <p data-page-node-id="isZWNRkh8b5NVph2HECb9H">AI 打工人工具箱收录打工人日常最常用的文件处理工具：图片处理（加水印、打码、裁剪、旋转、尺寸调整同页连续完成）、拼图切图、EXIF 隐私清除、favicon 网站图标生成、发票排版打印、电子签名板，以及 PDF 合并拆分、PDF 加水印页码、PDF 转图片、图片转 PDF、PDF 压缩、PDF 提取、PDF 电子签名，另有 JSON 格式化、正则测试、编码转换、时间戳与日期计算、字数统计清洗、Markdown 转 Word、CSV/JSON/YAML 互转、二维码生成识别与文本差异比对。所有工具全部在浏览器本地处理，文件不上传服务器，隐私安全，免费使用无需注册，打开即用。</p>
 </section>
 
 <footer data-page-node-id="luj4yV1AbK65kMQMVXFSRg">
@@ -222,5 +264,8 @@
   <span class="cp" data-page-node-id="dCtwHxgGHibYjWybcVF0TR">© 2026 aidagongren.com</span>
 </footer>
 
+
+<!-- 百度自动推送：用户访问即向百度提交本页 URL -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
 </body>
 </html>
