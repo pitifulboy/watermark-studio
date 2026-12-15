@@ -104,6 +104,7 @@
   .hubM.h2r .mt-core{grid-row:1/3}
   .hubM.w9{grid-template-columns:1.15fr 1fr 1fr 1fr;height:224px}
   .hubM.w9 .mt:last-child{grid-column:span 2}
+  .hubM.w9n .mt:last-child{grid-column:auto} /* 9 子磁贴：4列×3行恰好填满，无需跨列 */
   .tool-hub.wide{grid-column:1/-1}
   @media(max-width:600px){
     .hubM{height:192px}
@@ -245,8 +246,30 @@
     </div>
   </section>
 
+  <section class="sec">
+    <div class="sec-head"><h3>单据工具</h3><span class="count">9</span></div>
+    <div class="grid">
+      <div class="tool-hub wide" role="group" aria-label="单据工坊：大磁贴进入单据工坊，小磁贴直达报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条">
+        <div class="hubM w9 w9n">
+          <a class="mt mt-core" href="./quote/" title="进入单据工坊">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h7M9 17h7"/></svg>
+            <b>单据工坊</b><span>九类单据 · 大写金额 一站式</span>
+          </a>
+          <a class="mt" href="./quote/?type=quote" title="报价单：含有效期与折扣税率，合计自动转中文大写"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><b>报价单</b></a>
+          <a class="mt" href="./quote/?type=delivery" title="送货单：签收区当场签字确认"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="7" width="13" height="9" rx="1"/><path d="M14.5 10h4l3 3v3h-7"/><circle cx="6" cy="18.5" r="1.6"/><circle cx="17.5" cy="18.5" r="1.6"/></svg><b>送货单</b></a>
+          <a class="mt" href="./quote/?type=receipt" title="收据：收款方式与收款人签章"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 22z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg><b>收 据</b></a>
+          <a class="mt" href="./quote/?type=packing" title="装箱单：发货明细与装箱核对"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><b>装箱单</b></a>
+          <a class="mt" href="./quote/?type=expense" title="费用报销单：费用类别明细，张数自动统计"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/><path d="M9 13l2 2 4-4"/></svg><b>报销单</b></a>
+          <a class="mt" href="./quote/?type=deposit" title="押金收条：交款退凭证，多退少补"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 10-4-2.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><b>押金收条</b></a>
+          <a class="mt" href="./quote/?type=purchase" title="采购单：供应商供货明细与确认"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.5 11h11L21 8H6"/></svg><b>采购单</b></a>
+          <a class="mt" href="./quote/?type=statement" title="对账单：往来明细与滚动余额自动计算"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M9 21h6"/><path d="M3 7h18"/><path d="M6 7 3.5 13h5z"/><path d="M18 7l-2.5 6h5z"/></svg><b>对账单</b></a>
+          <a class="mt" href="./quote/?type=payslip" title="工资条：Excel 批量导入员工薪资，逐条生成"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="12" cy="12" r="3"/></svg><b>工资条</b></a>
+        </div>
+      </div>
+    </div>
+  </section>
   <section class="sec" data-page-node-id="r4rwhvDFnHCnxFii1QqVJ0">
-    <div class="sec-head" data-page-node-id="0tyzeFLSFp6TRERONc5kUM"><h3 data-page-node-id="1545GXDj8fcyDHJbrAlgUW">文本与数据工具</h3><span class="count" data-page-node-id="aBL3uj6sJLzCCk55emxorp">9</span></div>
+    <div class="sec-head" data-page-node-id="0tyzeFLSFp6TRERONc5kUM"><h3 data-page-node-id="1545GXDj8fcyDHJbrAlgUW">文本与数据工具</h3><span class="count" data-page-node-id="aBL3uj6sJLzCCk55emxorp">8</span></div>
     <div class="grid" data-page-node-id="IqgpN0eb1dEepHuJfeRh0w">
       <a class="tool" href="./text-diff/" data-page-node-id="UEj7Ep8Pu7VpWxdlLyAkwz"><span class="st" aria-hidden="true" data-page-node-id="xheHpLM6v7CbsXfOaRCx3E"></span>文本差异比对<span class="arr" aria-hidden="true" data-page-node-id="ePPTpAms2WiFqmXgPKQIKU">→</span></a>
       <a class="tool" href="./json-format/"><span class="st" aria-hidden="true"></span>JSON 格式化<span class="arr" aria-hidden="true">→</span></a>
@@ -256,7 +279,6 @@
       <a class="tool" href="./text-clean/"><span class="st" aria-hidden="true"></span>字数统计清洗<span class="arr" aria-hidden="true">→</span></a>
       <a class="tool" href="./md-to-docx/"><span class="st" aria-hidden="true"></span>Markdown 转 Word<span class="arr" aria-hidden="true">→</span></a>
       <a class="tool" href="./table-convert/"><span class="st" aria-hidden="true"></span>CSV/JSON/YAML 互转<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./quote/"><span class="st" aria-hidden="true"></span>单据工坊<span class="arr" aria-hidden="true">→</span></a>
     </div>
   </section>
 

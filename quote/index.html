@@ -1114,6 +1114,19 @@ $('payFile').onchange = e => {
 /* ── 初始化 ── */
 function renderAll(){ renderTabs(); syncForm(); renderItems(); renderPayTable(); renderPreview(); }
 document.addEventListener('DOMContentLoaded', () => {
+  /* URL 参数直达单据类型（首页小磁贴 / 分享链接用）：
+     ?type=quote|delivery|receipt|packing|expense|deposit|purchase|statement|payslip */
+  try{
+    const ut = new URLSearchParams(location.search).get('type');
+    if(ut && DOC_TYPES[ut] && S.docType !== ut){
+      S.docType = ut;
+      if(!S.docNos[ut]){
+        S.docNos[ut] = makeDocNo(DOC_TYPES[ut].prefix, S.date, nextSeq(S.date));
+      }
+      if(!S.notesTouched) S.notes = DEFAULT_NOTES[ut] || '';
+      saveState();
+    }
+  }catch(e){}
   bindForm();
   renderAll();
   /* 若日期变更后旧编号跨天，提示可重新编号 */
