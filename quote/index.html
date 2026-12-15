@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<!--
+  AI 打工人工具箱 · 单据工坊（/quote/）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-15)
+  职责:    一页四单：报价单 / 送货单 / 收据 / 装箱单
+  理念:    表单只管数据，版式引擎固定，一键打印/存 PDF 与导出 Excel
+  架构:    单文件 + 仅 1 个 vendor（SheetJS 用于 Excel 导出）
+          PDF 走浏览器打印管线（系统字体渲染中文，零额外资源）
+          数据模型单一真源 → HTML 预览与打印输出共用 paginate() 与布局常量
+  隐私:    全部浏览器本地处理，数据不上传服务器
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="applicable-device" content="pc,mobile">
+<meta name="description" content="免费在线报价单生成器：浏览器本地一页生成报价单、送货单、收据、装箱单，自动计算合计与中文大写金额，一键导出 PDF 与 Excel，数据不上传服务器，无需注册打开即用。">
+<meta name="keywords" content="报价单生成器,送货单模板,收据生成,装箱单,单据生成器,在线报价单,免费单据工具">
+<link rel="canonical" href="https://aidagongren.com/quote/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="单据工坊 - 在线报价单/送货单/收据/装箱单生成器 · 本地处理">
+<meta property="og:description" content="一页四单：报价单、送货单、收据、装箱单。自动合计与中文大写金额，一键导出 PDF/Excel，数据不出设备。">
+<meta property="og:url" content="https://aidagongren.com/quote/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<title>单据工坊 - 在线报价单/送货单/收据/装箱单生成器 · 免费 · 本地处理</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3E单%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#ffffff; --ink:#16222e; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --ok:#16a34a;
+    --danger:#dc2626; --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
+  header h1{font-size:17px;font-weight:700;letter-spacing:.5px}
+  header .back{margin-left:auto;font-size:13px;color:var(--muted);text-decoration:none}
+  header .back:hover{color:var(--primary)}
+
+  main{max-width:1440px;margin:0 auto;padding:18px 24px 40px}
+
+  /* 单据类型 Tab */
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .tab{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 20px;
+    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s}
+  .tab:hover{border-color:var(--primary);color:var(--primary)}
+  .tab.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .tab .no{font-family:var(--mono);font-size:11px;font-weight:400;opacity:.8;margin-left:6px}
+
+  /* 工具条 */
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 16px;
+    font-size:13px;font-weight:600;cursor:pointer;color:var(--ink);transition:all .15s}
+  .btn:hover{border-color:var(--primary);color:var(--primary)}
+  .btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.pri:hover{background:var(--primary-dark);color:#fff}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .bar .hint{font-size:12px;color:var(--muted);align-self:center;margin-left:4px}
+
+  /* 双栏：左表单 右预览 */
+  .wrap{display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:18px;align-items:start}
+  @media(max-width:1080px){.wrap{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .panel h2{font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);
+    margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+
+  .frow{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .frow .fi{flex:1;min-width:120px}
+  .fi label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .fi input,.fi select,.fi textarea{width:100%;border:1px solid var(--line);border-radius:7px;
+    padding:7px 10px;font-size:13.5px;color:var(--ink);background:#fff}
+  .fi input:focus,.fi select:focus,.fi textarea:focus{outline:2px solid var(--primary);outline-offset:-1px;border-color:var(--primary)}
+  .fi textarea{resize:vertical;min-height:52px}
+  .fi .mini{font-size:11.5px;color:var(--muted);margin-top:3px}
+  .sec-t{font-size:12.5px;font-weight:700;color:var(--primary);margin:14px 0 8px;display:flex;align-items:center;gap:8px}
+  .sec-t::after{content:"";flex:1;height:1px;background:var(--line)}
+  .ibtn{border:none;background:none;font-size:12px;color:var(--primary);cursor:pointer;font-weight:600}
+  .ibtn:hover{text-decoration:underline}
+  .ibtn.danger{color:var(--danger)}
+
+  /* 行项目表 */
+  .items{width:100%;border-collapse:collapse;font-size:12.5px}
+  .items th{background:var(--primary-soft);color:var(--primary);font-weight:600;
+    padding:6px 4px;border:1px solid var(--line);font-size:11.5px;white-space:nowrap}
+  .items td{border:1px solid var(--line);padding:3px;position:relative}
+  .items input{width:100%;border:none;font-size:12.5px;padding:4px 5px;background:transparent;color:var(--ink)}
+  .items input:focus{outline:2px solid var(--primary);outline-offset:-2px;border-radius:3px}
+  .items input.num{text-align:right;font-family:var(--mono)}
+  .items td.amt{text-align:right;font-family:var(--mono);font-size:12px;padding:4px 6px;white-space:nowrap}
+  .items td.op{text-align:center;white-space:nowrap;width:52px}
+  .items .mv,.items .del{border:none;background:none;cursor:pointer;font-size:12px;color:var(--muted);padding:2px 3px}
+  .items .mv:hover{color:var(--primary)}
+  .items .del:hover{color:var(--danger)}
+  .items tfoot td{padding:6px 4px;border:none}
+  .totals{font-size:13px;text-align:right;line-height:2}
+  .totals b{font-size:15px}
+  .totals .cap{font-size:12.5px;color:var(--ink);text-align:left;background:var(--primary-soft);
+    border:1px dashed var(--primary);border-radius:6px;padding:4px 10px;margin-top:4px}
+
+  /* 预览 */
+  .pv{zoom:.62}
+  @media(max-width:1500px){.pv{zoom:.52}}
+  @media(max-width:1080px){.pv{zoom:.42}}
+  .page{width:595.28pt;height:841.89pt;background:#fff;border:1px solid var(--line);
+    margin:0 auto 14px;position:relative;color:#1e293b;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pv-t{font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px}
+  @media print{
+    body{background:#fff}
+    header,main .form-panel,.bar,.tabs,.pv-t,footer{display:none !important}
+    main{padding:0;max-width:none}
+    .wrap{display:block}
+    .pv{zoom:1}
+    .page{border:none;margin:0;page-break-after:always}
+    .page:last-child{page-break-after:auto}
+    @page{size:A4;margin:0}
+  }
+
+  footer{border-top:1px solid var(--line);padding:22px 32px 36px;max-width:1440px;margin:0 auto;
+    font-size:12.5px;color:var(--muted);line-height:1.8}
+  footer .priv{display:flex;align-items:center;gap:6px}
+  footer .priv::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;
+    opacity:0;pointer-events:none;transition:all .25s;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  button,a,input,select,textarea,label{touch-action:manipulation}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication",
+ "name":"单据工坊","applicationCategory":"BusinessApplication",
+ "url":"https://aidagongren.com/quote/",
+ "description":"免费在线报价单/送货单/收据/装箱单生成器：表单填写自动计算，中文大写金额，一键导出 PDF 与 Excel，浏览器本地处理不上传。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "operatingSystem":"Web","inLanguage":"zh-CN"}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#formPanel">跳到表单</a>
+
+<header>
+  <div class="logo">单</div>
+  <h1>单据工坊</h1>
+  <a class="back" href="../">← 返回工具箱</a>
+</header>
+
+<main>
+  <div class="tabs" id="tabs" role="tablist" aria-label="单据类型"></div>
+
+  <div class="bar">
+    <button class="btn pri" id="btnPdf">打印 / 存 PDF</button>
+    <button class="btn" id="btnXlsx">导出 Excel</button>
+    <span class="hint">存 PDF：打印对话框选「另存为 PDF」，边距选「无」</span>
+    <button class="btn" id="btnSaveJson" style="margin-left:auto">存为 JSON</button>
+    <button class="btn" id="btnLoadJson">读入 JSON</button>
+    <button class="btn" id="btnReset">清空重填</button>
+    <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+  </div>
+
+  <div class="wrap">
+    <section class="panel form-panel" id="formPanel" aria-label="单据表单">
+      <h2>单据信息</h2>
+      <div class="frow">
+        <div class="fi" style="flex:1.4"><label>单据编号</label>
+          <input id="f_docNo" type="text"><div class="mini">切换单据类型自动换号，也可手改</div></div>
+        <div class="fi"><label>日期</label><input id="f_date" type="date"></div>
+        <div class="fi" id="fi_valid" hidden><label>报价有效期至</label><input id="f_valid" type="date"></div>
+        <div class="fi" id="fi_pay" hidden><label>收款方式</label><input id="f_pay" type="text" placeholder="银行转账 / 现金 / 微信…"></div>
+      </div>
+
+      <div class="sec-t">我方信息（抬头）</div>
+      <div class="frow">
+        <div class="fi"><label>公司预设</label>
+          <select id="f_preset"><option value="">— 选择或手动填写 —</option></select></div>
+        <div class="fi" style="flex:0"><label>&nbsp;</label>
+          <button class="ibtn" id="btnSavePreset" type="button">存为预设</button>
+          <button class="ibtn danger" id="btnDelPreset" type="button">删除</button></div>
+      </div>
+      <div class="frow"><div class="fi"><label>公司名称 *</label><input id="f_cName" type="text"></div></div>
+      <div class="frow"><div class="fi"><label>地址</label><input id="f_cAddr" type="text"></div></div>
+      <div class="frow">
+        <div class="fi"><label>联系人</label><input id="f_cContact" type="text"></div>
+        <div class="fi"><label>电话</label><input id="f_cPhone" type="text"></div>
+        <div class="fi" style="flex:0"><label>Logo</label><button class="ibtn" id="btnLogo" type="button">选择图片</button>
+          <button class="ibtn danger" id="btnLogoDel" type="button">清除</button></div>
+      </div>
+      <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+
+      <div class="sec-t">客户信息</div>
+      <div class="frow"><div class="fi"><label>客户名称 *</label><input id="f_bName" type="text"></div></div>
+      <div class="frow"><div class="fi"><label>地址</label><input id="f_bAddr" type="text"></div></div>
+      <div class="frow">
+        <div class="fi"><label>联系人</label><input id="f_bContact" type="text"></div>
+        <div class="fi"><label>电话</label><input id="f_bPhone" type="text"></div>
+      </div>
+
+      <div class="sec-t">行项目<span style="font-weight:400;color:var(--muted);font-size:11.5px">（金额 = 数量 × 单价，自动计算）</span></div>
+      <table class="items" id="itemsTable"></table>
+      <div class="frow" style="margin-top:8px">
+        <button class="ibtn" id="btnAddRow" type="button">＋ 添加一行</button>
+        <button class="ibtn danger" id="btnClearRows" type="button">清空明细</button>
+      </div>
+
+      <div class="sec-t">汇总与备注</div>
+      <div class="frow">
+        <div class="fi" style="flex:.7"><label>折扣方式</label>
+          <select id="f_dType"><option value="pct">按 %</option><option value="amt">按金额</option></select></div>
+        <div class="fi" style="flex:.7"><label>折扣值（填 0 不折扣）</label><input id="f_dVal" type="number" min="0" step="0.01" value="0"></div>
+        <div class="fi" style="flex:.7"><label>税率 %（填 0 不计税）</label><input id="f_tax" type="number" min="0" max="100" step="0.01" value="0"></div>
+      </div>
+      <div class="frow"><div class="fi"><label>备注 / 条款</label><textarea id="f_notes" rows="3"></textarea></div></div>
+    </section>
+
+    <section class="panel" aria-label="单据预览">
+      <h2>A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
+      <div class="pv" id="pages"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <span class="priv">全部处理在本机浏览器完成，单据数据不会上传任何服务器</span>
+  <span>打印对话框选「另存为 PDF」即可得到文字可复制、任何设备打开不缺字的 A4 单据</span>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="./xlsx.full.min.js"></script>
+<script>
+/*CORE-BEGIN（纯逻辑，node 可单测）*/
+'use strict';
+/* ── 四类单据配置：标题 / 编号前缀 / 专属字段 / 签收区 ── */
+const DOC_TYPES = {
+  quote:    { label:'报价单', prefix:'QT', title:'报 价 单', fields:['valid'],              sign:'none'   },
+  delivery: { label:'送货单', prefix:'SH', title:'送 货 单', fields:[],                      sign:'receive'},
+  receipt:  { label:'收 据',  prefix:'RC', title:'收       据', fields:['pay'],               sign:'payee'  },
+  packing:  { label:'装箱单', prefix:'PL', title:'装 箱 单', fields:[],                      sign:'receive'}
+};
+const DEFAULT_NOTES = {
+  quote:'1、本报价单自开单之日起 30 天内有效；\n2、以上价格未含运费，如需含运请另行注明；\n3、最终价格以双方书面确认为准。',
+  delivery:'1、请收货时当场核对数量与外观，签收后视为验收合格；\n2、如有异议请于 3 日内书面提出。',
+  receipt:'',
+  packing:'1、装箱明细以实物为准，如有出入请及时联系。'
+};
+/* ── 布局常量：预览（CSS pt）与打印输出共用同一套数值 ── */
+const LY = {
+  pageW:595.28, pageH:841.89, margin:42,
+  /* 行项目列宽（占内容宽比例，合计=1） */
+  colFrac:[.30,.18,.10,.11,.15,.16],
+  colNames:['名称','规格 / 型号','单位','数量','单价 (元)','金额 (元)'],
+  rowH:22, theadH:24, titleH:34, headerH:118, contH:40, totalsH:92, notesLineH:14, signH:34, footH:18
+};
+LY.contentW = LY.pageW - LY.margin*2;
+LY.cols = LY.colFrac.map(f => Math.round(LY.contentW*f*100)/100);
+/* 修正尾差：最后一列吃掉舍入余量 */
+LY.cols[5] = Math.round((LY.contentW - LY.cols.slice(0,5).reduce((a,b)=>a+b,0))*100)/100;
+
+/* ── 金额格式化：千分位 + 两位小数 ── */
+function fmtMoney(n){
+  if(!isFinite(n)) return '0.00';
+  return n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+/* ── 汇总计算：小计 → 折扣 → 税额 → 合计 ── */
+function calcTotals(items, dType, dVal, taxRate){
+  const sub = items.reduce((s,it)=> s + (Number(it.qty)||0)*(Number(it.price)||0), 0);
+  let disc = 0;
+  if(dVal > 0) disc = (dType === 'pct') ? sub*dVal/100 : Math.min(dVal, sub);
+  const taxable = sub - disc;
+  const tax = taxable * (taxRate>0 ? taxRate/100 : 0);
+  const total = taxable + tax;
+  return { sub, disc, tax, total,
+    hasDisc: disc > 0.00001, hasTax: taxRate > 0 };
+}
+/* ── 中文大写金额（PBOC 票据规则：分节零/整/角/分；不足 1 元不写"元"） ── */
+function numToUpper(n){
+  if(!isFinite(n)) return '';
+  const neg = n < 0;
+  const D = '零壹贰叁肆伍陆柒捌玖';
+  const U = ['','拾','佰','仟'];
+  const B = ['','万','亿'];
+  const cents = Math.round(Math.abs(n)*100);
+  if(cents === 0) return '零元整';
+  let s = String(cents);
+  let ints = s.length > 2 ? s.slice(0,-2) : '0';
+  let frac = s.length > 2 ? s.slice(-2) : ('0'+s).slice(-2); // 例：5 分 → '05'
+  /* 0-9999 节内转换（内部零合并：1010→壹仟零壹拾） */
+  const sec = v => {
+    let o = '', z = false;
+    for(let i = 3; i >= 0; i--){
+      const d = Math.floor(v / Math.pow(10,i)) % 10;
+      if(d === 0) z = o !== '';
+      else { if(z){ o += '零'; z = false; } o += D[d] + U[i]; }
+    }
+    return o;
+  };
+  /* 按 4 位分节，自高位向低位拼 */
+  const sections = [];
+  for(let v = Number(ints); v > 0; v = Math.floor(v/10000)) sections.push(v % 10000);
+  let out = '', needZero = false, prevEndsZero = false;
+  for(let i = sections.length-1; i >= 0; i--){
+    const v = sections[i];
+    if(v === 0){ needZero = true; continue; }
+    if(out){
+      /* 补零三规则（命中其一即补一个零）：前节全零 / 本节不足千位 / 前节末尾为零 */
+      if(needZero || v < 1000 || prevEndsZero) out += '零';
+    }
+    out += sec(v) + B[i];
+    needZero = false;
+    prevEndsZero = v % 10 === 0;
+  }
+  const jiao = +frac[0], fen = +frac[1];
+  if(Number(ints) === 0){
+    /* 不足 1 元（PBOC：不写"元"）：0.65 → 陆角伍分 */
+    out = '';
+    if(jiao > 0) out += D[jiao] + '角';
+    if(fen > 0){ if(jiao === 0 && Number(ints) === 0) out += ''; out += D[fen] + '分'; }
+    return (neg ? '负' : '') + (out || '零元整');
+  }
+  out += '元';
+  if(jiao === 0 && fen === 0) out += '整';
+  else {
+    if(jiao === 0) out += '零';
+    if(jiao > 0) out += D[jiao] + '角';
+    if(fen > 0) out += D[fen] + '分';
+  }
+  return (neg ? '负' : '') + out;
+}
+/* ── 单据编号：前缀 + yyyymmdd + 3 位序号 ── */
+function makeDocNo(prefix, dateStr, seq){
+  const d = (dateStr || '').replaceAll('-','');
+  return prefix + '-' + d + '-' + String(seq).padStart(3,'0');
+}
+/* ── 截断：超宽加省略号 ── */
+function fitText(text, maxW, size, widthOf){
+  if(widthOf(text, size) <= maxW) return text;
+  let t = text;
+  while(t.length > 0 && widthOf(t + '…', size) > maxW) t = t.slice(0,-1);
+  return t + '…';
+}
+/* ── 分页：单一真源，预览与 PDF 共用 ──
+   返回 [{rows:[...], last:bool}], 每行含 amount 与序号 */
+function paginate(data){
+  const L = LY;
+  const totals = calcTotals(data.items, data.discountType, data.discountVal, data.taxRate);
+  const notes = (data.notes || '').split('\n').filter(x => x.trim());
+  /* 末页需容纳：汇总 + 大写 + 备注 + 签收 + 页脚 */
+  const lastReserve = L.totalsH + notes.length*L.notesLineH + 8
+    + (DOC_TYPES[data.docType].sign !== 'none' ? L.signH : 0) + L.footH + 6;
+  const contReserve = L.contH + L.theadH + L.rowH + L.footH;
+  const pages = [];
+  let cur = { rows:[], last:false }, y = L.pageH - L.margin - L.headerH - L.theadH;
+  const items = data.items.map((it,i) => ({ ...it, idx:i+1, amount:(Number(it.qty)||0)*(Number(it.price)||0) }));
+  for(let i = 0; i < items.length; i++){
+    const isLastRow = i === items.length-1;
+    const need = isLastRow ? lastReserve : 0;
+    if(y - L.rowH < L.margin + need){
+      pages.push(cur); cur = { rows:[], last:false };
+      y = L.pageH - L.margin - L.contH - L.theadH;
+    }
+    cur.rows.push(items[i]); y -= L.rowH;
+  }
+  cur.last = true; pages.push(cur);
+  if(items.length === 0) pages.length = 1; /* 空明细也保留一页 */
+  pages.total = pages.length;
+  return pages;
+}
+/* ── 单据状态模型（唯一真源） ── */
+function blankState(){
+  const today = new Date();
+  const ds = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  return {
+    version:1, docType:'quote', date:ds, valid:'', pay:'',
+    docNos:{}, company:{name:'',addr:'',contact:'',phone:'',logo:''},
+    client:{name:'',addr:'',contact:'',phone:''},
+    items:[{name:'',spec:'',unit:'',qty:1,price:0},{name:'',spec:'',unit:'',qty:1,price:0},{name:'',spec:'',unit:'',qty:1,price:0}],
+    discountType:'pct', discountVal:0, taxRate:0,
+    notes:DEFAULT_NOTES.quote, notesTouched:false
+  };
+}
+function docNoOf(S, type){
+  if(S.docNos[type]) return S.docNos[type];
+  const t = DOC_TYPES[type];
+  return makeDocNo(t.prefix, S.date, 1);
+}
+if(typeof module !== 'undefined' && module.exports){
+  module.exports = { DOC_TYPES, DEFAULT_NOTES, LY, fmtMoney, calcTotals, numToUpper,
+    makeDocNo, fitText, paginate, blankState, docNoOf };
+}
+/*CORE-END*/
+</script>
+<script>
+/*UI-BEGIN（界面 + 交互 + 渲染）*/
+'use strict';
+const $ = id => document.getElementById(id);
+const LS_KEY = 'quote_workbench_v1', LS_CO = 'quote_companies_v1', LS_SEQ = 'quote_seq_v1';
+
+let S = loadState();
+let P = loadPresets();
+let logoData = S.company.logo || '';
+let fontCharSet = null; /* PDF 时填充，供清洗缺字 */
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      const s = JSON.parse(raw);
+      if(s && s.version === 1) return s;
+    }
+  }catch(e){}
+  return blankState();
+}
+function saveState(){
+  S.company.logo = logoData;
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){}
+}
+function loadPresets(){
+  try{ const r = JSON.parse(localStorage.getItem(LS_CO) || '[]'); if(Array.isArray(r)) return r; }catch(e){}
+  return [];
+}
+function savePresets(){ try{ localStorage.setItem(LS_CO, JSON.stringify(P)); }catch(e){} }
+
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ── Tab 渲染 ── */
+function renderTabs(){
+  const box = $('tabs'); box.innerHTML = '';
+  for(const [key,t] of Object.entries(DOC_TYPES)){
+    const b = document.createElement('button');
+    b.className = 'tab' + (S.docType === key ? ' on' : '');
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-selected', S.docType === key);
+    b.innerHTML = t.label + '<span class="no">' + docNoOf(S,key) + '</span>';
+    b.onclick = () => switchType(key);
+    box.appendChild(b);
+  }
+}
+function switchType(key){
+  if(S.docType === key) return;
+  S.docType = key;
+  /* 编号：该类型无号则按当日序号分配 */
+  if(!S.docNos[key]){
+    const seq = nextSeq(S.date);
+    S.docNos[key] = makeDocNo(DOC_TYPES[key].prefix, S.date, seq);
+  }
+  /* 备注跟随类型（未手动改过才替换） */
+  if(!S.notesTouched) S.notes = DEFAULT_NOTES[key] || '';
+  saveState();
+  renderAll();
+}
+function nextSeq(dateStr){
+  let seqs = {};
+  try{ seqs = JSON.parse(localStorage.getItem(LS_SEQ) || '{}'); }catch(e){}
+  const rec = seqs[dateStr] || {};
+  const t = S.docType;
+  const cur = rec[t] || 0;
+  rec[t] = cur + 1;
+  seqs[dateStr] = rec;
+  try{ localStorage.setItem(LS_SEQ, JSON.stringify(seqs)); }catch(e){}
+  return rec[t];
+}
+function renumber(){
+  const seq = nextSeq(S.date);
+  S.docNos[S.docType] = makeDocNo(DOC_TYPES[S.docType].prefix, S.date, seq);
+  saveState(); renderTabs(); syncForm(); renderPreview();
+  toast('已重新编号：' + S.docNos[S.docType]);
+}
+
+/* ── 表单 ↔ 状态同步 ── */
+function syncForm(){
+  $('f_docNo').value = docNoOf(S, S.docType);
+  $('f_date').value = S.date;
+  $('f_valid').value = S.valid; $('f_pay').value = S.pay;
+  $('fi_valid').hidden = !DOC_TYPES[S.docType].fields.includes('valid');
+  $('fi_pay').hidden = !DOC_TYPES[S.docType].fields.includes('pay');
+  $('f_cName').value = S.company.name; $('f_cAddr').value = S.company.addr;
+  $('f_cContact').value = S.company.contact; $('f_cPhone').value = S.company.phone;
+  $('f_bName').value = S.client.name; $('f_bAddr').value = S.client.addr;
+  $('f_bContact').value = S.client.contact; $('f_bPhone').value = S.client.phone;
+  $('f_dType').value = S.discountType; $('f_dVal').value = S.discountVal; $('f_tax').value = S.taxRate;
+  $('f_notes').value = S.notes;
+  renderPresetSelect();
+}
+function bindForm(){
+  const map = [
+    ['f_docNo', v => { S.docNos[S.docType] = v.trim(); }],
+    ['f_date', v => { S.date = v; }],
+    ['f_valid', v => { S.valid = v; }],
+    ['f_pay', v => { S.pay = v; }],
+    ['f_cName', v => { S.company.name = v; }],
+    ['f_cAddr', v => { S.company.addr = v; }],
+    ['f_cContact', v => { S.company.contact = v; }],
+    ['f_cPhone', v => { S.company.phone = v; }],
+    ['f_bName', v => { S.client.name = v; }],
+    ['f_bAddr', v => { S.client.addr = v; }],
+    ['f_bContact', v => { S.client.contact = v; }],
+    ['f_bPhone', v => { S.client.phone = v; }],
+    ['f_dType', v => { S.discountType = v; }],
+    ['f_dVal', v => { S.discountVal = Number(v)||0; }],
+    ['f_tax', v => { S.taxRate = Number(v)||0; }],
+    ['f_notes', v => { S.notes = v; S.notesTouched = true; }]
+  ];
+  let t;
+  const debounced = () => { clearTimeout(t); t = setTimeout(()=>{ saveState(); renderPreview(); renderTabs(); }, 350); };
+  map.forEach(([id, set]) => {
+    const el = $(id);
+    el.addEventListener('input', () => { set(el.value); debounced(); });
+  });
+  $('f_docNo').addEventListener('input', () => { renderTabs(); });
+}
+function collectData(){
+  return {
+    docType:S.docType, date:S.date, valid:S.valid, pay:S.pay,
+    docNo: docNoOf(S, S.docType),
+    company:{...S.company, logo:logoData}, client:{...S.client},
+    items:S.items, discountType:S.discountType, discountVal:S.discountVal,
+    taxRate:S.taxRate, notes:S.notes
+  };
+}
+
+/* ── 公司预设 ── */
+function renderPresetSelect(){
+  const sel = $('f_preset');
+  sel.innerHTML = '<option value="">— 选择或手动填写 —</option>';
+  P.forEach((c,i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = c.name || ('预设 ' + (i+1));
+    sel.appendChild(o);
+  });
+}
+$('btnSavePreset').onclick = () => {
+  if(!S.company.name.trim()){ toast('请先填写公司名称'); return; }
+  const exist = P.findIndex(c => c.name === S.company.name.trim());
+  const rec = { name:S.company.name.trim(), addr:S.company.addr, contact:S.company.contact, phone:S.company.phone };
+  if(exist >= 0) P[exist] = rec; else P.push(rec);
+  savePresets(); renderPresetSelect(); toast('已保存公司预设：' + rec.name);
+};
+$('btnDelPreset').onclick = () => {
+  const i = Number($('f_preset').value);
+  if($('f_preset').value === ''){ toast('请先选择要删除的预设'); return; }
+  P.splice(i,1); savePresets(); renderPresetSelect(); toast('已删除预设');
+};
+$('f_preset').onchange = () => {
+  const i = Number($('f_preset').value);
+  if($('f_preset').value === '') return;
+  const c = P[i]; if(!c) return;
+  Object.assign(S.company, c);
+  syncForm(); saveState(); renderPreview();
+};
+
+/* ── Logo ── */
+$('btnLogo').onclick = () => $('logoFile').click();
+$('btnLogoDel').onclick = () => { logoData = ''; saveState(); renderPreview(); toast('已清除 Logo'); };
+$('logoFile').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    /* 压到最大 300px 宽，控制体积 */
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      const scale = Math.min(1, 300/img.width);
+      cv.width = Math.round(img.width*scale); cv.height = Math.round(img.height*scale);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      logoData = cv.toDataURL('image/png');
+      saveState(); renderPreview(); toast('Logo 已加入抬头');
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+  e.target.value = '';
+};
+
+/* ── 行项目表格 ── */
+function renderItems(){
+  const tb = $('itemsTable');
+  const h = '<thead><tr>' + LY.colNames.map(n=>'<th>'+n+'</th>').join('') + '<th></th></tr></thead>';
+  const rows = S.items.map((it,i) => {
+    const amt = (Number(it.qty)||0)*(Number(it.price)||0);
+    return '<tr>'
+      + '<td><input data-i="'+i+'" data-k="name" value="'+escAttr(it.name)+'" placeholder="品名"></td>'
+      + '<td><input data-i="'+i+'" data-k="spec" value="'+escAttr(it.spec)+'" placeholder="可选"></td>'
+      + '<td style="width:52px"><input data-i="'+i+'" data-k="unit" value="'+escAttr(it.unit)+'" placeholder="个"></td>'
+      + '<td style="width:64px"><input class="num" data-i="'+i+'" data-k="qty" type="number" step="any" value="'+escAttr(it.qty)+'"></td>'
+      + '<td style="width:82px"><input class="num" data-i="'+i+'" data-k="price" type="number" step="any" value="'+escAttr(it.price)+'"></td>'
+      + '<td class="amt" data-amt="'+i+'">'+fmtMoney(amt)+'</td>'
+      + '<td class="op"><button class="mv" data-mv="'+i+'" data-dir="-1" title="上移">↑</button>'
+      + '<button class="mv" data-mv="'+i+'" data-dir="1" title="下移">↓</button>'
+      + '<button class="del" data-del="'+i+'" title="删除">×</button></td>'
+      + '</tr>';
+  }).join('');
+  const t = calcTotals(S.items, S.discountType, S.discountVal, S.taxRate);
+  let tl = '<div class="totals">小计 <b>'+fmtMoney(t.sub)+'</b>';
+  if(t.hasDisc) tl += '　折扣 <b>-'+fmtMoney(t.disc)+'</b>';
+  if(t.hasTax) tl += '　税额 <b>'+fmtMoney(t.tax)+'</b>';
+  tl += '　合计 <b>'+fmtMoney(t.total)+'</b></div>';
+  tl += '<div class="cap">大写金额：'+numToUpper(t.total)+'</div>';
+  const foot = '<tfoot><tr><td colspan="6"></td><td colspan="1">'+tl+'</td></tr></tfoot>';
+  tb.innerHTML = h + '<tbody>' + rows + '</tbody>' + foot;
+}
+function escAttr(s){ return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+$('itemsTable').addEventListener('input', e => {
+  const i = e.target.dataset.i, k = e.target.dataset.k;
+  if(i === undefined) return;
+  const row = S.items[+i]; if(!row) return;
+  row[k] = (k === 'qty' || k === 'price') ? (Number(e.target.value)||0) : e.target.value;
+  if(k === 'qty' || k === 'price'){
+    const amt = row.qty * row.price;
+    const cell = document.querySelector('[data-amt="'+i+'"]');
+    if(cell) cell.textContent = fmtMoney(amt);
+    /* 汇总变化，整表重渲染（保持焦点在当前输入框） */
+    const ae = document.activeElement;
+    renderItems();
+    if(ae && ae.dataset && ae.dataset.i !== undefined){
+      const back = document.querySelector('[data-i="'+ae.dataset.i+'"][data-k="'+ae.dataset.k+'"]');
+      if(back){ back.focus(); if(back.setSelectionRange && ae.type !== 'number') back.setSelectionRange(back.value.length, back.value.length); }
+    }
+  }
+  scheduleSave();
+});
+$('itemsTable').addEventListener('click', e => {
+  const mv = e.target.closest('[data-mv]'), del = e.target.closest('[data-del]');
+  if(mv){
+    const i = +mv.dataset.mv, d = +mv.dataset.dir, j = i + d;
+    if(j < 0 || j >= S.items.length) return;
+    [S.items[i], S.items[j]] = [S.items[j], S.items[i]];
+    renderItems(); scheduleSave(); renderPreview();
+  }
+  if(del){
+    if(S.items.length <= 1){ toast('至少保留一行'); return; }
+    S.items.splice(+del.dataset.del, 1);
+    renderItems(); scheduleSave(); renderPreview();
+  }
+});
+$('btnAddRow').onclick = () => { S.items.push({name:'',spec:'',unit:'',qty:1,price:0}); renderItems(); scheduleSave(); renderPreview(); };
+$('btnClearRows').onclick = () => { S.items = [{name:'',spec:'',unit:'',qty:1,price:0}]; renderItems(); scheduleSave(); renderPreview(); };
+
+let saveTimer;
+function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>{ saveState(); renderPreview(); renderTabs(); }, 350); }
+
+/* ── HTML 预览：与 PDF 共用 paginate() 与 LY 常量 ── */
+function renderPreview(){
+  const data = collectData();
+  const pages = paginate(data);
+  const t = calcTotals(data.items, data.discountType, data.discountVal, data.taxRate);
+  const type = DOC_TYPES[data.docType];
+  const notesLines = (data.notes||'').split('\n').filter(x=>x.trim());
+  const box = $('pages');
+  const pageNo = pages.length > 1 ? p => '<div style="position:absolute;bottom:14pt;left:0;right:0;text-align:center;font-size:8pt;color:#94a3b8">第 '+p+' 页 / 共 '+pages.length+' 页</div>' : () => '';
+  box.innerHTML = pages.map((pg,pi) => {
+    const first = pi === 0;
+    let html = '<div class="page">';
+    if(first){
+      html += '<div style="padding:42pt 42pt 0">'
+        + '<div style="font-size:16pt;font-weight:700;text-align:center;letter-spacing:.2em;height:34pt;line-height:34pt">'+type.title+'</div>'
+        + '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:6pt">'
+        + '<div style="font-size:11pt;font-weight:700">'+escHtml(data.company.name||'（我方公司名称）')+'</div>'
+        + '<div style="font-size:9.5pt;color:#475569;text-align:right;line-height:1.7">编号：'+escHtml(data.docNo)+'<br>日期：'+escHtml(data.date||'')+'</div>'
+        + '</div>'
+        + '<div style="display:flex;justify-content:space-between;margin-top:8pt;font-size:9.5pt;line-height:1.7">'
+        + '<div style="color:#475569">'+(data.company.addr?('地址：'+escHtml(data.company.addr)+'　'):'')+(data.company.contact?('联系人：'+escHtml(data.company.contact)+'　'):'')+(data.company.phone?('电话：'+escHtml(data.company.phone)):'')+'</div>'
+        + '<div style="color:#475569"></div>'
+        + '</div>'
+        + '<div style="margin-top:8pt;font-size:9.5pt"><span style="color:#475569">客户：</span><b style="font-size:10.5pt">'+escHtml(data.client.name||'（客户名称）')+'</b>'
+        + '<span style="color:#475569">　'+(data.client.contact?('联系人：'+escHtml(data.client.contact)+'　'):'')+(data.client.phone?('电话：'+escHtml(data.client.phone)):'')+'</span></div>'
+        + '<div style="font-size:9.5pt;color:#475569;margin-top:6pt">'
+        + (data.docType==='quote'&&data.valid?('报价有效期至：'+escHtml(data.valid)+'　'):'')
+        + (data.docType==='receipt'&&data.pay?('收款方式：'+escHtml(data.pay)+'　'):'')
+        + '</div>';
+      if(data.company.logo) html += '<img src="'+data.company.logo+'" style="position:absolute;top:34pt;right:42pt;max-height:52pt;max-width:120pt">';
+      html += '<div style="height:2pt;background:#1e293b;margin-top:10pt"></div></div>';
+    } else {
+      html += '<div style="padding:42pt 42pt 0">'
+        + '<div style="display:flex;justify-content:space-between;font-size:10pt;font-weight:700;height:24pt;line-height:24pt">'
+        + '<span>'+escHtml(data.company.name||'')+' · '+type.label+'（续）</span><span style="font-weight:400;font-size:9pt;color:#64748b">'+escHtml(data.docNo)+'</span></div>'
+        + '<div style="height:1.5pt;background:#1e293b"></div></div>';
+    }
+    /* 行项目表 */
+    html += '<div style="padding:'+(first?'0':'12pt')+' 42pt 0">';
+    html += '<table style="width:100%;border-collapse:collapse;table-layout:fixed">'
+      + '<colgroup>' + LY.cols.map(w=>'<col style="width:'+w+'pt">').join('') + '</colgroup>'
+      + '<thead><tr>' + LY.colNames.map((n,i)=>'<th style="border:0.6pt solid #94a3b8;background:#eff6ff;font-size:9.5pt;font-weight:600;padding:4.5pt 4pt;text-align:'+(i>=3?'right':'left')+'">'+n+'</th>').join('') + '</tr></thead>'
+      + '<tbody>' + pg.rows.map((r,ri) => '<tr style="height:'+LY.rowH+'pt">'
+        + '<td style="border:0.6pt solid #94a3b8;padding:0 5pt;font-size:9.5pt;overflow:hidden">'+(r.idx)+'. '+escHtml(r.name||'')+'</td>'
+        + '<td style="border:0.6pt solid #94a3b8;padding:0 5pt;font-size:9.5pt;overflow:hidden">'+escHtml(r.spec||'')+'</td>'
+        + '<td style="border:0.6pt solid #94a3b8;padding:0 5pt;font-size:9.5pt">'+escHtml(r.unit||'')+'</td>'
+        + '<td style="border:0.6pt solid #94a3b8;padding:0 6pt;font-size:9.5pt;text-align:right">'+fmtNum(r.qty)+'</td>'
+        + '<td style="border:0.6pt solid #94a3b8;padding:0 6pt;font-size:9.5pt;text-align:right">'+fmtMoney(r.price)+'</td>'
+        + '<td style="border:0.6pt solid #94a3b8;padding:0 6pt;font-size:9.5pt;text-align:right">'+fmtMoney(r.amount)+'</td>'
+        + '</tr>').join('') + '</tbody></table>';
+    if(pg.last){
+      html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:12pt">';
+      /* 备注（左） */
+      html += '<div style="max-width:300pt;font-size:9pt;color:#475569;line-height:'+LY.notesLineH+'pt">'
+        + (notesLines.length? notesLines.map(l=>'<div>'+escHtml(l)+'</div>').join('') : '') + '</div>';
+      /* 汇总（右） */
+      html += '<div style="font-size:10pt;text-align:right;line-height:1.9">';
+      html += '小计：<b>'+fmtMoney(t.sub)+'</b>';
+      if(t.hasDisc) html += '<br>折扣：<b>-'+fmtMoney(t.disc)+'</b>';
+      if(t.hasTax) html += '<br>税额（'+data.taxRate+'%）：<b>'+fmtMoney(t.tax)+'</b>';
+      html += '<br>合计：<b style="font-size:12pt">'+fmtMoney(t.total)+'</b>';
+      html += '<div style="margin-top:4pt;font-size:9.5pt;border-top:1pt solid #1e293b;padding-top:4pt">大写金额：<b>'+numToUpper(t.total)+'</b></div>';
+      html += '</div></div>';
+      /* 签收区 */
+      const sign = type.sign;
+      if(sign === 'receive'){
+        html += '<div style="display:flex;justify-content:space-between;margin-top:26pt;font-size:9.5pt;color:#475569">'
+          + '<span>发货人签字：＿＿＿＿＿＿</span><span>收货人签字：＿＿＿＿＿＿　　日期：＿＿＿＿＿＿</span></div>';
+      } else if(sign === 'payee'){
+        html += '<div style="display:flex;justify-content:space-between;margin-top:26pt;font-size:9.5pt;color:#475569">'
+          + '<span>收款单位（盖章）：＿＿＿＿＿＿</span><span>收款人：＿＿＿＿＿＿　　日期：＿＿＿＿＿＿</span></div>';
+      }
+    }
+    html += '</div>';
+    html += '<div style="position:absolute;bottom:16pt;left:42pt;right:42pt;display:flex;justify-content:space-between;font-size:7.5pt;color:#94a3b8">'
+      + '<span>本单据由 AI 打工人工具箱 aidagongren.com 生成</span><span>数据仅在本机处理</span></div>';
+    html += pageNo(pi+1);
+    html += '</div>';
+    return html;
+  }).join('');
+}
+function escHtml(s){ return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtNum(n){ const v = Number(n)||0; return v.toLocaleString('zh-CN',{maximumFractionDigits:4}); }
+
+/* ── JSON 存取 ── */
+$('btnSaveJson').onclick = () => {
+  const blob = new Blob([JSON.stringify(collectData(), null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (collectData().docNo || 'doc') + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('已导出 JSON，可发给同事改');
+};
+$('btnLoadJson').onclick = () => $('jsonFile').click();
+$('jsonFile').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const d = JSON.parse(rd.result);
+      if(!d || !Array.isArray(d.items)) throw new Error('格式不对');
+      S.docType = DOC_TYPES[d.docType] ? d.docType : 'quote';
+      S.date = d.date || S.date; S.valid = d.valid || ''; S.pay = d.pay || '';
+      S.company = { name:d.company?.name||'', addr:d.company?.addr||'', contact:d.company?.contact||'', phone:d.company?.phone||'', logo:d.company?.logo||'' };
+      logoData = S.company.logo || '';
+      S.client = { name:d.client?.name||'', addr:d.client?.addr||'', contact:d.client?.contact||'', phone:d.client?.phone||'' };
+      S.items = d.items.map(it => ({ name:String(it.name||''), spec:String(it.spec||''), unit:String(it.unit||''), qty:Number(it.qty)||0, price:Number(it.price)||0 }));
+      S.discountType = d.discountType === 'amt' ? 'amt' : 'pct';
+      S.discountVal = Number(d.discountVal)||0;
+      S.taxRate = Number(d.taxRate)||0;
+      S.notes = String(d.notes||''); S.notesTouched = !!d.notes;
+      if(!S.docNos[S.docType]) S.docNos[S.docType] = d.docNo || makeDocNo(DOC_TYPES[S.docType].prefix, S.date, 1);
+      saveState(); renderAll(); toast('已读入：' + (d.docNo || f.name));
+    }catch(err){ toast('读入失败：' + err.message); }
+  };
+  rd.readAsText(f);
+  e.target.value = '';
+};
+$('btnReset').onclick = () => {
+  if(!confirm('清空当前单据并恢复默认？此操作不可撤销。')) return;
+  S = blankState(); logoData = '';
+  saveState(); renderAll(); toast('已清空重填');
+};
+
+/* ── 打印 / 存 PDF：走浏览器打印对话框，系统字体渲染 ── */
+
+/* ── 初始化 ── */
+function renderAll(){ renderTabs(); syncForm(); renderItems(); renderPreview(); }
+document.addEventListener('DOMContentLoaded', () => {
+  bindForm();
+  renderAll();
+  /* 若日期变更后旧编号跨天，提示可重新编号 */
+  if(S.date && docNoOf(S,S.docType).includes(S.date.replaceAll('-','')) === false){
+    toast('单据日期与编号日期不一致，可点击编号旁的说明重开');
+  }
+});
+</script>
+<script>
+/*PDF-BEGIN（浏览器打印管线：系统字体渲染，零额外资源）*/
+'use strict';
+/* PDF 生成走浏览器打印对话框（选「另存为 PDF」）：
+   中文由系统字体渲染、文字可选中复制、文件极小，与 A4 预览所见即所得 */
+$('btnPdf').onclick = () => {
+  toast('打印对话框中选「另存为 PDF」，边距选择「无」');
+  setTimeout(() => window.print(), 400);
+};
+
+/* ── Excel 导出（SheetJS，两个工作表：行项目 + 单据信息） ── */
+$('btnXlsx').onclick = () => {
+  const data = collectData();
+  const t = calcTotals(data.items, data.discountType, data.discountVal, data.taxRate);
+  const type = DOC_TYPES[data.docType];
+  const aoa = [
+    [type.title],
+    ['编号：' + data.docNo, '日期：' + (data.date||'')],
+    ['我方：' + (data.company.name||''), '客户：' + (data.client.name||'')],
+    [],
+    ['序号','名称','规格/型号','单位','数量','单价(元)','金额(元)'],
+    ...data.items.map((it,i) => [i+1, it.name||'', it.spec||'', it.unit||'', Number(it.qty)||0, Number(it.price)||0, Math.round(((Number(it.qty)||0)*(Number(it.price)||0))*100)/100]),
+    [],
+    ['小计','','','','','', Math.round(t.sub*100)/100]
+  ];
+  if(t.hasDisc) aoa.push(['折扣','','','','','', -Math.round(t.disc*100)/100]);
+  if(t.hasTax) aoa.push(['税额(' + data.taxRate + '%)','','','','','', Math.round(t.tax*100)/100]);
+  aoa.push(['合计','','','','','', Math.round(t.total*100)/100]);
+  aoa.push(['大写金额：' + numToUpper(t.total)]);
+  if(data.docType === 'quote' && data.valid) aoa.push(['报价有效期至：' + data.valid]);
+  if(data.docType === 'receipt' && data.pay) aoa.push(['收款方式：' + data.pay]);
+  if(data.notes) aoa.push(['备注'], ...data.notes.split('\n').filter(x=>x.trim()).map(l=>[l]));
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:6},{wch:26},{wch:18},{wch:6},{wch:8},{wch:12},{wch:14}];
+  ws['!merges'] = [{s:{r:0,c:0},e:{r:0,c:6}}, {s:{r:1,c:0},e:{r:1,c:3}}, {s:{r:2,c:0},e:{r:2,c:3}}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, type.label);
+
+  /* 第二表：单据信息档案 */
+  const info = [
+    ['字段','值'],
+    ['单据类型', type.label], ['单据编号', data.docNo], ['日期', data.date||''],
+    ['我方公司', data.company.name||''], ['客户', data.client.name||''],
+    ['小计', t.sub], ['折扣', t.disc], ['税率%', data.taxRate||''], ['税额', t.tax],
+    ['合计', t.total], ['大写金额', numToUpper(t.total)],
+    ['生成工具', 'AI 打工人工具箱 aidagongren.com /quote/']
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(info);
+  ws2['!cols'] = [{wch:12},{wch:40}];
+  XLSX.utils.book_append_sheet(wb, ws2, '单据信息');
+
+  XLSX.writeFile(wb, (data.docNo || 'document') + '.xlsx');
+  toast('Excel 已导出（含行项目 + 单据信息两个表）');
+};
+/*PDF-END*/
+</script>
+<!-- 百度自动推送 -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
+</body>
+</html>

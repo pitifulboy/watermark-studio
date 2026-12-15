@@ -24,3 +24,7 @@
 
 - [二维码生成与识别](https://aidagongren.com/qrcode/)：文本/网址生成、图片批量解码
 - [文本差异比对](https://aidagongren.com/text-diff/)：双栏对照行级 diff，增删改高亮
+
+## 单据工坊
+
+- [单据工坊](https://aidagongren.com/quote/)：一页四单在线生成报价单、送货单、收据、装箱单——表单填写、行项目自动算金额、自动合计与中文大写金额（央行票据规则）、单据编号自动生成（QT/SH/RC/PL+日期+序号）、多公司抬头预设、A4 实时预览；打印对话框「另存为 PDF」输出文字可复制的单据（系统字体渲染），SheetJS 导出 Excel（行项目+单据信息双表）；localStorage 自动存草稿，单据 JSON 可导出给同事改；全部本地处理
