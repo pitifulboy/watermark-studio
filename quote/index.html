@@ -2,13 +2,14 @@
 <!--
   AI 打工人工具箱 · 单据工坊（/quote/）
   ─────────────────────────────────────────────────────────
-  版本:    v1.0.0 (2026-12-15)
-  职责:    一页四单：报价单 / 送货单 / 收据 / 装箱单
+  版本:    v1.1.0 (2026-12-15)
+  职责:    一页九单：报价单 / 送货单 / 收据 / 装箱单 / 报销单 / 押金收条 / 采购单 / 对账单 / 工资条
   理念:    表单只管数据，版式引擎固定，一键打印/存 PDF 与导出 Excel
   架构:    单文件 + 仅 1 个 vendor（SheetJS 用于 Excel 导出）
           PDF 走浏览器打印管线（系统字体渲染中文，零额外资源）
           数据模型单一真源 → HTML 预览与打印输出共用 paginate() 与布局常量
   隐私:    全部浏览器本地处理，数据不上传服务器
+  SEO:    v1.0.1 按 v2.1.1 专项口径补 FAQPage JSON-LD / 可见 FAQ / busuanzi 计数
   ─────────────────────────────────────────────────────────
 -->
 <html lang="zh-CN">
@@ -17,16 +18,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="applicable-device" content="pc,mobile">
-<meta name="description" content="免费在线报价单生成器：浏览器本地一页生成报价单、送货单、收据、装箱单，自动计算合计与中文大写金额，一键导出 PDF 与 Excel，数据不上传服务器，无需注册打开即用。">
-<meta name="keywords" content="报价单生成器,送货单模板,收据生成,装箱单,单据生成器,在线报价单,免费单据工具">
+<meta name="description" content="免费在线单据生成器：浏览器本地一页生成报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条，自动计算合计与中文大写金额，工资条支持 Excel 批量导入，一键导出 PDF 与 Excel，数据不上传服务器，无需注册打开即用。">
+<meta name="keywords" content="报价单生成器,送货单模板,收据生成,装箱单,报销单模板,押金收条,采购单模板,对账单生成,工资条制作,单据生成器,免费单据工具">
 <link rel="canonical" href="https://aidagongren.com/quote/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="单据工坊 - 在线报价单/送货单/收据/装箱单生成器 · 本地处理">
-<meta property="og:description" content="一页四单：报价单、送货单、收据、装箱单。自动合计与中文大写金额，一键导出 PDF/Excel，数据不出设备。">
+<meta property="og:title" content="单据工坊 - 在线报价单/送货单/收据/报销单/对账单/工资条生成器 · 本地处理">
+<meta property="og:description" content="一页九单：报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条。自动合计与中文大写金额，工资条 Excel 批量导入，一键导出 PDF/Excel，数据不出设备。">
 <meta property="og:url" content="https://aidagongren.com/quote/">
 <meta property="og:site_name" content="AI 打工人工具箱">
 <meta property="og:locale" content="zh_CN">
-<title>单据工坊 - 在线报价单/送货单/收据/装箱单生成器 · 免费 · 本地处理</title>
+<title>单据工坊 - 在线报价单/送货单/收据/报销单/对账单/工资条等九种单据生成器 · 免费 · 本地处理</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3E单%3C/text%3E%3C/svg%3E">
 <style>
   :root{
@@ -116,7 +117,7 @@
   .pv-t{font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px}
   @media print{
     body{background:#fff}
-    header,main .form-panel,.bar,.tabs,.pv-t,footer{display:none !important}
+    header,main .form-panel,.bar,.tabs,.pv-t,.faq,footer{display:none !important}
     main{padding:0;max-width:none}
     .wrap{display:block}
     .pv{zoom:1}
@@ -142,9 +143,24 @@
 {"@context":"https://schema.org","@type":"SoftwareApplication",
  "name":"单据工坊","applicationCategory":"BusinessApplication",
  "url":"https://aidagongren.com/quote/",
- "description":"免费在线报价单/送货单/收据/装箱单生成器：表单填写自动计算，中文大写金额，一键导出 PDF 与 Excel，浏览器本地处理不上传。",
+ "description":"免费在线报价单/送货单/收据/装箱单/报销单/押金收条/采购单/对账单/工资条九种单据生成器：表单填写自动计算，中文大写金额，工资条 Excel 批量导入，一键导出 PDF 与 Excel，浏览器本地处理不上传。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
  "operatingSystem":"Web","inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这个工具会把我的单据数据上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。所有填写内容只在浏览器内存与本地草稿中处理，不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"怎么导出 PDF？",
+  "acceptedAnswer":{"@type":"Answer","text":"点击「打印 / 存 PDF」，在打印对话框中选择「另存为 PDF」。使用系统字体渲染，中文不缺字、文字可复制，A4 版式与预览一致。"}},
+ {"@type":"Question","name":"中文大写金额是什么规则？",
+  "acceptedAnswer":{"@type":"Answer","text":"按央行票据规则：分节零处理（前节全零、本节不足千位、前节末尾为零），不足 1 元不写「元」，自动生成在汇总区。"}},
+ {"@type":"Question","name":"能导出 Excel 吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"可以。点击「导出 Excel」生成双工作表文件：行项目清单与单据信息，方便后续在表格软件中继续编辑。"}},
+ {"@type":"Question","name":"报销单怎么填？单据张数怎么算？",
+  "acceptedAnswer":{"@type":"Answer","text":"切换到「报销单」页签，每行填日期、费用类别、事由摘要、单据张数与金额，合计与中文大写金额自动生成，并在汇总区自动统计单据总张数，打印后签字即可交财务。"}},
+ {"@type":"Question","name":"工资条怎么批量生成？",
+  "acceptedAnswer":{"@type":"Answer","text":"切换到「工资条」页签，点击「导入 Excel/CSV」选择工资表（表头需含姓名，工号、各项工资、社保公积金个税可选），每位员工自动生成一张竖条工资条，一页 6 条带裁切线，打印后裁开签收；实发工资自动计算，数据不出设备。"}}]}
 </script>
 </head>
 <body>
@@ -178,6 +194,7 @@
         <div class="fi"><label>日期</label><input id="f_date" type="date"></div>
         <div class="fi" id="fi_valid" hidden><label>报价有效期至</label><input id="f_valid" type="date"></div>
         <div class="fi" id="fi_pay" hidden><label>收款方式</label><input id="f_pay" type="text" placeholder="银行转账 / 现金 / 微信…"></div>
+        <div class="fi" id="fi_opening" hidden><label>期初余额（元）</label><input id="f_opening" type="number" step="0.01" value="0"></div>
       </div>
 
       <div class="sec-t">我方信息（抬头）</div>
@@ -198,29 +215,51 @@
       </div>
       <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
 
-      <div class="sec-t">客户信息</div>
-      <div class="frow"><div class="fi"><label>客户名称 *</label><input id="f_bName" type="text"></div></div>
-      <div class="frow"><div class="fi"><label>地址</label><input id="f_bAddr" type="text"></div></div>
-      <div class="frow">
-        <div class="fi"><label>联系人</label><input id="f_bContact" type="text"></div>
-        <div class="fi"><label>电话</label><input id="f_bPhone" type="text"></div>
+      <div id="sec_client">
+        <div class="sec-t" id="lbl_clientSec">客户信息</div>
+        <div class="frow"><div class="fi"><label id="lbl_bName">客户名称 *</label><input id="f_bName" type="text"></div></div>
+        <div class="frow"><div class="fi"><label>地址</label><input id="f_bAddr" type="text"></div></div>
+        <div class="frow">
+          <div class="fi"><label id="lbl_bContact">联系人</label><input id="f_bContact" type="text"></div>
+          <div class="fi"><label>电话</label><input id="f_bPhone" type="text"></div>
+        </div>
       </div>
 
-      <div class="sec-t">行项目<span style="font-weight:400;color:var(--muted);font-size:11.5px">（金额 = 数量 × 单价，自动计算）</span></div>
-      <table class="items" id="itemsTable"></table>
-      <div class="frow" style="margin-top:8px">
-        <button class="ibtn" id="btnAddRow" type="button">＋ 添加一行</button>
-        <button class="ibtn danger" id="btnClearRows" type="button">清空明细</button>
+      <div id="sec_items">
+        <div class="sec-t">行项目<span id="lbl_itemsHint" style="font-weight:400;color:var(--muted);font-size:11.5px">（金额 = 数量 × 单价，自动计算）</span></div>
+        <table class="items" id="itemsTable"></table>
+        <div class="frow" style="margin-top:8px">
+          <button class="ibtn" id="btnAddRow" type="button">＋ 添加一行</button>
+          <button class="ibtn danger" id="btnClearRows" type="button">清空明细</button>
+        </div>
       </div>
 
-      <div class="sec-t">汇总与备注</div>
-      <div class="frow">
-        <div class="fi" style="flex:.7"><label>折扣方式</label>
-          <select id="f_dType"><option value="pct">按 %</option><option value="amt">按金额</option></select></div>
-        <div class="fi" style="flex:.7"><label>折扣值（填 0 不折扣）</label><input id="f_dVal" type="number" min="0" step="0.01" value="0"></div>
-        <div class="fi" style="flex:.7"><label>税率 %（填 0 不计税）</label><input id="f_tax" type="number" min="0" max="100" step="0.01" value="0"></div>
+      <div id="sec_payslip" hidden>
+        <div class="sec-t">工资条 · 批量读表</div>
+        <div class="frow">
+          <div class="fi"><label>工资月份</label><input id="f_pMonth" type="month"></div>
+          <div class="fi" style="flex:0"><label>&nbsp;</label>
+            <button class="ibtn" id="btnPayImport" type="button">导入 Excel / CSV</button>
+            <button class="ibtn danger" id="btnPayClear" type="button">清空名单</button></div>
+        </div>
+        <div class="fi" style="margin-bottom:10px"><div class="mini">表头需含「姓名」，工号、基本工资（或应发工资）、岗位津贴、加班费、其他补贴、社保、公积金、个税列可选；「实发」列自动计算会忽略。导入后可逐格修改。</div></div>
+        <table class="items" id="payTable"></table>
+        <div class="frow" style="margin-top:8px">
+          <button class="ibtn" id="btnPayAddRow" type="button">＋ 添加一名员工</button>
+        </div>
+        <input type="file" id="payFile" accept=".xlsx,.xls,.csv" hidden>
       </div>
-      <div class="frow"><div class="fi"><label>备注 / 条款</label><textarea id="f_notes" rows="3"></textarea></div></div>
+
+      <div id="sec_sum">
+        <div class="sec-t">汇总与备注</div>
+        <div class="frow" id="sec_disc">
+          <div class="fi" style="flex:.7"><label>折扣方式</label>
+            <select id="f_dType"><option value="pct">按 %</option><option value="amt">按金额</option></select></div>
+          <div class="fi" style="flex:.7"><label>折扣值（填 0 不折扣）</label><input id="f_dVal" type="number" min="0" step="0.01" value="0"></div>
+          <div class="fi" style="flex:.7"><label>税率 %（填 0 不计税）</label><input id="f_tax" type="number" min="0" max="100" step="0.01" value="0"></div>
+        </div>
+        <div class="frow" id="sec_notes"><div class="fi"><label>备注 / 条款</label><textarea id="f_notes" rows="3"></textarea></div></div>
+      </div>
     </section>
 
     <section class="panel" aria-label="单据预览">
@@ -232,48 +271,118 @@
 
 <footer>
   <span class="priv">全部处理在本机浏览器完成，单据数据不会上传任何服务器</span>
-  <span>打印对话框选「另存为 PDF」即可得到文字可复制、任何设备打开不缺字的 A4 单据</span>
+  <span>打印对话框选「另存为 PDF」即可得到文字可复制、任何设备打开不缺字的 A4 单据
+  <span id="busuanzi_container_page_pv" style="display:none;color:#9aa3b2;font-family:ui-monospace,Consolas,monospace;font-size:12px"> · 本页访问 <span id="busuanzi_value_page_pv"></span> 次</span></span>
 </footer>
+
+<!-- 可见 FAQ 正文（由 FAQPage JSON-LD 生成，供百度等搜索引擎抓取） -->
+<section class="faq" aria-label="常见问题" style="max-width:860px;margin:30px auto 10px;padding:0 24px">
+  <h2 style="font-size:17px;font-weight:700;color:var(--ink,#16222e);margin:0 0 12px">常见问题</h2>
+  <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">这个工具会把我的单据数据上传到服务器吗？</h3>
+  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。所有填写内容只在浏览器内存与本地草稿中处理，不出设备，关闭页面即销毁。</p>
+  <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">怎么导出 PDF？</h3>
+  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">点击「打印 / 存 PDF」，在打印对话框中选择「另存为 PDF」。使用系统字体渲染，中文不缺字、文字可复制，A4 版式与预览一致。</p>
+  <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">中文大写金额是什么规则？</h3>
+  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">按央行票据规则：分节零处理（前节全零、本节不足千位、前节末尾为零），不足 1 元不写「元」，自动生成在汇总区。</p>
+  <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">能导出 Excel 吗？</h3>
+  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">可以。点击「导出 Excel」生成双工作表文件：行项目清单与单据信息，方便后续在表格软件中继续编辑。</p>
+  <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">报销单怎么填？单据张数怎么算？</h3>
+  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">切换到「报销单」页签，每行填日期、费用类别、事由摘要、单据张数与金额，合计与中文大写金额自动生成，并在汇总区自动统计单据总张数，打印后签字即可交财务。</p>
+  <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">工资条怎么批量生成？</h3>
+  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">切换到「工资条」页签，点击「导入 Excel/CSV」选择工资表（表头需含姓名，工号、各项工资、社保公积金个税可选），每位员工自动生成一张竖条工资条，一页 6 条带裁切线，打印后裁开签收；实发工资自动计算，数据不出设备。</p>
+</section>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="./xlsx.full.min.js"></script>
 <script>
 /*CORE-BEGIN（纯逻辑，node 可单测）*/
 'use strict';
-/* ── 四类单据配置：标题 / 编号前缀 / 专属字段 / 签收区 ── */
+/* ── 九类单据配置：标题 / 编号前缀 / 专属字段 / 签收区 / 列配置 / 汇总模式 / 抬头标签 ──
+   sum: disc=折扣+税 | plain=直接合计 | opening=期初+滚动余额 | payslip=工资条 */
 const DOC_TYPES = {
-  quote:    { label:'报价单', prefix:'QT', title:'报 价 单', fields:['valid'],              sign:'none'   },
-  delivery: { label:'送货单', prefix:'SH', title:'送 货 单', fields:[],                      sign:'receive'},
-  receipt:  { label:'收 据',  prefix:'RC', title:'收       据', fields:['pay'],               sign:'payee'  },
-  packing:  { label:'装箱单', prefix:'PL', title:'装 箱 单', fields:[],                      sign:'receive'}
+  quote:    { label:'报价单',   prefix:'QT', title:'报 价 单',  fields:['valid'],    sign:'none',    cols:'std',     sum:'disc',    clientLabel:'客户' },
+  delivery: { label:'送货单',   prefix:'SH', title:'送 货 单',  fields:[],           sign:'receive', cols:'std',     sum:'disc',    clientLabel:'客户' },
+  receipt:  { label:'收 据',    prefix:'RC', title:'收       据', fields:['pay'],    sign:'payee',   cols:'std',     sum:'disc',    clientLabel:'客户' },
+  packing:  { label:'装箱单',   prefix:'PL', title:'装 箱 单',  fields:[],           sign:'receive', cols:'std',     sum:'disc',    clientLabel:'客户' },
+  expense:  { label:'报销单',   prefix:'BX', title:'费 用 报 销 单', fields:[],       sign:'expense', cols:'expense', sum:'plain',   clientLabel:'报销人', contactLabel:'部门' },
+  deposit:  { label:'押金收条', prefix:'YJ', title:'押 金 收 条', fields:['pay'],     sign:'payee',   cols:'std',     sum:'plain',   clientLabel:'交款人' },
+  purchase: { label:'采购单',   prefix:'PO', title:'采 购 单',  fields:['valid'],    sign:'confirm', cols:'std',     sum:'disc',    clientLabel:'供应商' },
+  statement:{ label:'对账单',   prefix:'DZ', title:'对 账 单',  fields:['opening'],  sign:'confirm', cols:'stmt',    sum:'opening', clientLabel:'往来单位' },
+  payslip:  { label:'工资条',   prefix:'GZ', title:'工 资 条',  fields:[],           sign:'none',    cols:'payslip', sum:'payslip', clientLabel:'' }
 };
 const DEFAULT_NOTES = {
   quote:'1、本报价单自开单之日起 30 天内有效；\n2、以上价格未含运费，如需含运请另行注明；\n3、最终价格以双方书面确认为准。',
   delivery:'1、请收货时当场核对数量与外观，签收后视为验收合格；\n2、如有异议请于 3 日内书面提出。',
   receipt:'',
-  packing:'1、装箱明细以实物为准，如有出入请及时联系。'
+  packing:'1、装箱明细以实物为准，如有出入请及时联系。',
+  expense:'1、所附票据请与明细一致，报销金额按财务审核结果为准；\n2、费用需在发生后 30 日内提交报销；\n3、超标费用需部门负责人特批。',
+  deposit:'1、本收条为押金收讫凭证，请妥善保管；\n2、退还押金时须凭本收条办理，金额多退少补。',
+  purchase:'1、请按本单内容供货，交货时请随附送货单；\n2、如有异议请于 3 日内书面确认，未确认视为接受。',
+  statement:'1、请核对以上往来明细，如有异议请于 7 日内书面反馈；\n2、确认无误请签字盖章后回传我方留存。'
+};
+/* ── 行项目列配置（预览 / 编辑表 / Excel 三处共用） ── */
+const COL_CONF = {
+  std:     { names:['名称','规格 / 型号','单位','数量','单价 (元)','金额 (元)'], frac:[.30,.18,.10,.11,.15,.16] },
+  expense: { names:['日期','费用类别','事由摘要','张数','金额 (元)'],             frac:[.15,.18,.37,.10,.20] },
+  stmt:    { names:['日期','事项摘要','方向','金额 (元)','滚动余额'],             frac:[.15,.40,.11,.15,.19] }
+};
+/* 编辑表列（renderItems 按类型渲染；amount 列固定在最后） */
+const EDITOR_CONF = {
+  std:     [ {k:'name',label:'名称',w:'',ph:'品名'}, {k:'spec',label:'规格/型号',w:'',ph:'可选'},
+             {k:'unit',label:'单位',w:'52px',ph:'个'}, {k:'qty',label:'数量',w:'64px',num:1,ph:''},
+             {k:'price',label:'单价(元)',w:'82px',num:1,ph:''} ],
+  expense: [ {k:'name',label:'日期',w:'',ph:'如 12-15'}, {k:'spec',label:'费用类别',w:'',ph:'交通 / 餐饮…'},
+             {k:'unit',label:'事由摘要',w:'',ph:''}, {k:'qty',label:'张数',w:'56px',num:1,ph:''},
+             {k:'price',label:'金额(元)',w:'90px',num:1,ph:''} ],
+  stmt:    [ {k:'name',label:'日期',w:'',ph:'如 12-15'}, {k:'spec',label:'事项摘要',w:'',ph:'送货 / 收款…'},
+             {k:'unit',label:'方向',w:'56px',ph:'增/减'}, {k:'price',label:'金额(元)',w:'90px',num:1,ph:''} ]
+};
+/* ── 签收区文案 ── */
+const SIGN_CONF = {
+  receive: ['发货人签字：＿＿＿＿＿＿','收货人签字：＿＿＿＿＿＿　　日期：＿＿＿＿＿＿'],
+  payee:   ['收款单位（盖章）：＿＿＿＿＿＿','收款人：＿＿＿＿＿＿　　日期：＿＿＿＿＿＿'],
+  expense: ['报销人签字：＿＿＿＿＿＿','部门审批：＿＿＿＿＿＿','财务审核：＿＿＿＿＿＿','负责人审批：＿＿＿＿＿＿'],
+  confirm: ['制单人：＿＿＿＿＿＿','对方确认（盖章）：＿＿＿＿＿＿　　日期：＿＿＿＿＿＿']
 };
 /* ── 布局常量：预览（CSS pt）与打印输出共用同一套数值 ── */
 const LY = {
   pageW:595.28, pageH:841.89, margin:42,
-  /* 行项目列宽（占内容宽比例，合计=1） */
-  colFrac:[.30,.18,.10,.11,.15,.16],
-  colNames:['名称','规格 / 型号','单位','数量','单价 (元)','金额 (元)'],
   rowH:22, theadH:24, titleH:34, headerH:118, contH:40, totalsH:92, notesLineH:14, signH:34, footH:18
 };
 LY.contentW = LY.pageW - LY.margin*2;
-LY.cols = LY.colFrac.map(f => Math.round(LY.contentW*f*100)/100);
-/* 修正尾差：最后一列吃掉舍入余量 */
-LY.cols[5] = Math.round((LY.contentW - LY.cols.slice(0,5).reduce((a,b)=>a+b,0))*100)/100;
+/* 每种列配置算出 pt 列宽（最后一列吃掉舍入余量） */
+LY.colsBy = {};
+for(const [k,c] of Object.entries(COL_CONF)){
+  const w = c.frac.map(f => Math.round(LY.contentW*f*100)/100);
+  w[c.frac.length-1] = Math.round((LY.contentW - w.slice(0,-1).reduce((a,b)=>a+b,0))*100)/100;
+  LY.colsBy[k] = w;
+}
 
 /* ── 金额格式化：千分位 + 两位小数 ── */
 function fmtMoney(n){
   if(!isFinite(n)) return '0.00';
   return n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
-/* ── 汇总计算：小计 → 折扣 → 税额 → 合计 ── */
-function calcTotals(items, dType, dVal, taxRate){
-  const sub = items.reduce((s,it)=> s + (Number(it.qty)||0)*(Number(it.price)||0), 0);
+/* ── 行金额：按单据类型解释字段语义 ──
+   std：数量×单价；expense：金额直接（张数仅统计）；statement：方向为 减/收/付 时取负 */
+function rowAmount(type, it){
+  if(type === 'expense') return Number(it.price)||0;
+  if(type === 'statement') return /^(减|收|付|贷|-)/.test(String(it.unit||'').trim()) ? -(Number(it.price)||0) : (Number(it.price)||0);
+  return (Number(it.qty)||0)*(Number(it.price)||0);
+}
+/* ── 汇总计算（类型化）：小计 → 折扣 → 税额 → 合计；对账单含期初/增/减/期末 ── */
+function calcTotals(type, items, dType, dVal, taxRate, opening){
+  const sub = items.reduce((s,it)=> s + rowAmount(type, it), 0);
+  if(type === 'statement'){
+    const inc = items.reduce((s,it)=>{ const a = rowAmount(type,it); return s + (a > 0 ? a : 0); }, 0);
+    const dec = items.reduce((s,it)=>{ const a = rowAmount(type,it); return s + (a < 0 ? -a : 0); }, 0);
+    const op = Number(opening)||0;
+    return { sub, opening:op, inc, dec, total:Math.round((op + sub)*100)/100, hasDisc:false, hasTax:false };
+  }
+  if(type === 'expense' || type === 'payslip'){
+    const cnt = items.reduce((s,it)=> s + (Number(it.qty)||0), 0);
+    return { sub, count:cnt, disc:0, tax:0, total:Math.round(sub*100)/100, hasDisc:false, hasTax:false, hasCount:cnt > 0 };
+  }
   let disc = 0;
   if(dVal > 0) disc = (dType === 'pct') ? sub*dVal/100 : Math.min(dVal, sub);
   const taxable = sub - disc;
@@ -281,6 +390,12 @@ function calcTotals(items, dType, dVal, taxRate){
   const total = taxable + tax;
   return { sub, disc, tax, total,
     hasDisc: disc > 0.00001, hasTax: taxRate > 0 };
+}
+/* ── 对账单滚动余额：第 k 行余额 = 期初 + 前 k 行金额之和 ── */
+function runningBalances(type, items, opening){
+  if(type !== 'statement') return [];
+  let b = Number(opening)||0;
+  return items.map(it => { b = Math.round((b + rowAmount(type,it))*100)/100; return b; });
 }
 /* ── 中文大写金额（PBOC 票据规则：分节零/整/角/分；不足 1 元不写"元"） ── */
 function numToUpper(n){
@@ -352,15 +467,15 @@ function fitText(text, maxW, size, widthOf){
    返回 [{rows:[...], last:bool}], 每行含 amount 与序号 */
 function paginate(data){
   const L = LY;
-  const totals = calcTotals(data.items, data.discountType, data.discountVal, data.taxRate);
+  const type = data.docType;
+  const totals = calcTotals(type, data.items, data.discountType, data.discountVal, data.taxRate, data.opening);
   const notes = (data.notes || '').split('\n').filter(x => x.trim());
   /* 末页需容纳：汇总 + 大写 + 备注 + 签收 + 页脚 */
   const lastReserve = L.totalsH + notes.length*L.notesLineH + 8
-    + (DOC_TYPES[data.docType].sign !== 'none' ? L.signH : 0) + L.footH + 6;
-  const contReserve = L.contH + L.theadH + L.rowH + L.footH;
+    + (DOC_TYPES[type].sign !== 'none' ? L.signH : 0) + L.footH + 6;
   const pages = [];
   let cur = { rows:[], last:false }, y = L.pageH - L.margin - L.headerH - L.theadH;
-  const items = data.items.map((it,i) => ({ ...it, idx:i+1, amount:(Number(it.qty)||0)*(Number(it.price)||0) }));
+  const items = data.items.map((it,i) => ({ ...it, idx:i+1, amount:rowAmount(type, it) }));
   for(let i = 0; i < items.length; i++){
     const isLastRow = i === items.length-1;
     const need = isLastRow ? lastReserve : 0;
@@ -375,16 +490,59 @@ function paginate(data){
   pages.total = pages.length;
   return pages;
 }
+/* ── 工资条：列定义 / 实发计算 / 表头模糊匹配 / 每页条数 ── */
+const PAY_COLS = [
+  {k:'name',   label:'姓名',      wch:10},
+  {k:'id',     label:'工号',      wch:8},
+  {k:'base',   label:'基本工资',  wch:10},
+  {k:'post',   label:'岗位津贴',  wch:10},
+  {k:'ot',     label:'加班费',    wch:10},
+  {k:'other',  label:'其他补贴',  wch:10},
+  {k:'social', label:'社保扣款',  wch:10},
+  {k:'fund',   label:'公积金',    wch:10},
+  {k:'tax',    label:'个税',      wch:10}
+];
+function payNet(r){
+  const gross = (Number(r.base)||0) + (Number(r.post)||0) + (Number(r.ot)||0) + (Number(r.other)||0);
+  return Math.round((gross - (Number(r.social)||0) - (Number(r.fund)||0) - (Number(r.tax)||0))*100)/100;
+}
+/* 表头模糊匹配：返回 {key:[列序号…]}，未匹配到的列忽略（应发/实发等自动算列） */
+function matchPayHeaders(headers){
+  const RULES = [
+    [/姓名|员工/, 'name'], [/工号|员工编号/, 'id'], [/基本工资|底薪|基础工资/, 'base'],
+    [/应发/, 'base'], [/岗位|津贴|职务工资/, 'post'], [/加班/, 'ot'], [/其他|绩效|奖金/, 'other'],
+    [/社保|五险/, 'social'], [/公积金/, 'fund'], [/个税|个人所得税|所得税|税/, 'tax']
+  ];
+  const map = {};
+  headers.forEach((h,ci) => {
+    const s = String(h||'').trim(); if(!s) return;
+    for(const [re,k] of RULES){
+      if(re.test(s) && !map[k]) { (map[k] = map[k] || []).push(ci); break; }
+    }
+  });
+  return map;
+}
+/* 工资条分页：一页 6 条（2 列 × 3 行） */
+function paySlipPerPage(){ return 6; }
+function chunkRows(rows, n){
+  const out = [];
+  for(let i = 0; i < rows.length; i += n) out.push(rows.slice(i, i+n));
+  return out.length ? out : [[]];
+}
 /* ── 单据状态模型（唯一真源） ── */
 function blankState(){
   const today = new Date();
   const ds = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
   return {
-    version:1, docType:'quote', date:ds, valid:'', pay:'',
+    version:1, docType:'quote', date:ds, valid:'', pay:'', opening:0,
     docNos:{}, company:{name:'',addr:'',contact:'',phone:'',logo:''},
     client:{name:'',addr:'',contact:'',phone:''},
     items:[{name:'',spec:'',unit:'',qty:1,price:0},{name:'',spec:'',unit:'',qty:1,price:0},{name:'',spec:'',unit:'',qty:1,price:0}],
     discountType:'pct', discountVal:0, taxRate:0,
+    payslip:{ month:ds.slice(0,7), rows:[
+      {name:'',id:'',base:0,post:0,ot:0,other:0,social:0,fund:0,tax:0},
+      {name:'',id:'',base:0,post:0,ot:0,other:0,social:0,fund:0,tax:0},
+      {name:'',id:'',base:0,post:0,ot:0,other:0,social:0,fund:0,tax:0} ] },
     notes:DEFAULT_NOTES.quote, notesTouched:false
   };
 }
@@ -394,8 +552,10 @@ function docNoOf(S, type){
   return makeDocNo(t.prefix, S.date, 1);
 }
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { DOC_TYPES, DEFAULT_NOTES, LY, fmtMoney, calcTotals, numToUpper,
-    makeDocNo, fitText, paginate, blankState, docNoOf };
+  module.exports = { DOC_TYPES, DEFAULT_NOTES, COL_CONF, EDITOR_CONF, SIGN_CONF, LY,
+    PAY_COLS, fmtMoney, rowAmount, calcTotals, runningBalances, numToUpper,
+    makeDocNo, fitText, paginate, payNet, matchPayHeaders, paySlipPerPage, chunkRows,
+    blankState, docNoOf };
 }
 /*CORE-END*/
 </script>
@@ -415,7 +575,13 @@ function loadState(){
     const raw = localStorage.getItem(LS_KEY);
     if(raw){
       const s = JSON.parse(raw);
-      if(s && s.version === 1) return s;
+      if(s && s.version === 1){
+        /* v1.1.0 新增字段兜底 */
+        if(typeof s.opening !== 'number') s.opening = 0;
+        if(!s.payslip || typeof s.payslip !== 'object') s.payslip = blankState().payslip;
+        if(!Array.isArray(s.payslip.rows)) s.payslip.rows = blankState().payslip.rows;
+        return s;
+      }
     }
   }catch(e){}
   return blankState();
@@ -482,11 +648,29 @@ function renumber(){
 
 /* ── 表单 ↔ 状态同步 ── */
 function syncForm(){
+  const t = DOC_TYPES[S.docType];
   $('f_docNo').value = docNoOf(S, S.docType);
   $('f_date').value = S.date;
   $('f_valid').value = S.valid; $('f_pay').value = S.pay;
-  $('fi_valid').hidden = !DOC_TYPES[S.docType].fields.includes('valid');
-  $('fi_pay').hidden = !DOC_TYPES[S.docType].fields.includes('pay');
+  $('f_opening').value = S.opening;
+  $('f_pMonth').value = S.payslip.month;
+  $('fi_valid').hidden = !t.fields.includes('valid');
+  $('fi_pay').hidden = !t.fields.includes('pay');
+  $('fi_opening').hidden = !t.fields.includes('opening');
+  /* 分节显隐：工资条走独立区块，其余类型共用行项目 */
+  const isPay = S.docType === 'payslip';
+  $('sec_client').hidden = isPay;
+  $('sec_items').hidden = isPay;
+  $('sec_payslip').hidden = !isPay;
+  $('sec_sum').hidden = isPay;
+  $('sec_disc').hidden = t.sum !== 'disc';
+  /* 抬头标签随类型 */
+  $('lbl_bName').textContent = t.clientLabel + '名称 *';
+  $('lbl_bContact').textContent = t.contactLabel || '联系人';
+  $('lbl_clientSec').textContent = (t.contactLabel ? '报销人信息' : '客户信息');
+  $('lbl_itemsHint').textContent = S.docType === 'expense' ? '（金额直接填写，张数仅用于统计单据数）'
+    : S.docType === 'statement' ? '（方向填「增/减」，收付类填「减」；滚动余额自动计算）'
+    : '（金额 = 数量 × 单价，自动计算）';
   $('f_cName').value = S.company.name; $('f_cAddr').value = S.company.addr;
   $('f_cContact').value = S.company.contact; $('f_cPhone').value = S.company.phone;
   $('f_bName').value = S.client.name; $('f_bAddr').value = S.client.addr;
@@ -501,6 +685,8 @@ function bindForm(){
     ['f_date', v => { S.date = v; }],
     ['f_valid', v => { S.valid = v; }],
     ['f_pay', v => { S.pay = v; }],
+    ['f_opening', v => { S.opening = Number(v)||0; }],
+    ['f_pMonth', v => { S.payslip.month = v; }],
     ['f_cName', v => { S.company.name = v; }],
     ['f_cAddr', v => { S.company.addr = v; }],
     ['f_cContact', v => { S.company.contact = v; }],
@@ -524,11 +710,12 @@ function bindForm(){
 }
 function collectData(){
   return {
-    docType:S.docType, date:S.date, valid:S.valid, pay:S.pay,
+    docType:S.docType, date:S.date, valid:S.valid, pay:S.pay, opening:S.opening,
     docNo: docNoOf(S, S.docType),
     company:{...S.company, logo:logoData}, client:{...S.client},
     items:S.items, discountType:S.discountType, discountVal:S.discountVal,
-    taxRate:S.taxRate, notes:S.notes
+    taxRate:S.taxRate, notes:S.notes,
+    payslip:{ month:S.payslip.month, rows:S.payslip.rows.map(r => ({...r})) }
   };
 }
 
@@ -585,50 +772,71 @@ $('logoFile').onchange = e => {
   e.target.value = '';
 };
 
-/* ── 行项目表格 ── */
+/* ── 汇总行文案（编辑表页脚与预览末页共用） ── */
+function sumParts(t, type, taxRate){
+  const p = [];
+  if(type === 'statement'){
+    p.push('期初余额：<b>'+fmtMoney(t.opening)+'</b>');
+    p.push('本期增加：<b>'+fmtMoney(t.inc)+'</b>');
+    p.push('本期减少：<b>-'+fmtMoney(t.dec)+'</b>');
+    p.push('期末余额：<b>'+fmtMoney(t.total)+'</b>');
+    p.push('__CAP__大写金额：<b>'+numToUpper(t.total)+'</b>');
+  } else {
+    p.push('小计：<b>'+fmtMoney(t.sub)+'</b>');
+    if(t.hasCount) p.push('单据张数：<b>'+t.count+'</b>');
+    if(t.hasDisc) p.push('折扣：<b>-'+fmtMoney(t.disc)+'</b>');
+    if(t.hasTax) p.push('税额（'+taxRate+'%）：<b>'+fmtMoney(t.tax)+'</b>');
+    p.push('合计：<b>'+fmtMoney(t.total)+'</b>');
+    p.push('__CAP__大写金额：'+numToUpper(t.total));
+  }
+  return p;
+}
+/* ── 行项目表格（按类型换列） ── */
 function renderItems(){
   const tb = $('itemsTable');
-  const h = '<thead><tr>' + LY.colNames.map(n=>'<th>'+n+'</th>').join('') + '<th></th></tr></thead>';
+  const conf = EDITOR_CONF[DOC_TYPES[S.docType].cols] || EDITOR_CONF.std;
+  const h = '<thead><tr>' + conf.map(c=>'<th'+(c.w?' style="width:'+c.w+'"':'')+'>'+c.label+'</th>').join('')
+    + '<th>金额</th><th></th></tr></thead>';
   const rows = S.items.map((it,i) => {
-    const amt = (Number(it.qty)||0)*(Number(it.price)||0);
-    return '<tr>'
-      + '<td><input data-i="'+i+'" data-k="name" value="'+escAttr(it.name)+'" placeholder="品名"></td>'
-      + '<td><input data-i="'+i+'" data-k="spec" value="'+escAttr(it.spec)+'" placeholder="可选"></td>'
-      + '<td style="width:52px"><input data-i="'+i+'" data-k="unit" value="'+escAttr(it.unit)+'" placeholder="个"></td>'
-      + '<td style="width:64px"><input class="num" data-i="'+i+'" data-k="qty" type="number" step="any" value="'+escAttr(it.qty)+'"></td>'
-      + '<td style="width:82px"><input class="num" data-i="'+i+'" data-k="price" type="number" step="any" value="'+escAttr(it.price)+'"></td>'
-      + '<td class="amt" data-amt="'+i+'">'+fmtMoney(amt)+'</td>'
+    const tds = conf.map(c => {
+      const w = c.w ? ' style="width:'+c.w+'"' : '';
+      if(c.num) return '<td'+w+'><input class="num" data-i="'+i+'" data-k="'+c.k+'" type="number" step="any" value="'+escAttr(it[c.k])+'"></td>';
+      return '<td'+w+'><input data-i="'+i+'" data-k="'+c.k+'" value="'+escAttr(it[c.k])+'" placeholder="'+c.ph+'"></td>';
+    }).join('');
+    return '<tr>' + tds
+      + '<td class="amt" data-amt="'+i+'">'+fmtMoney(rowAmount(S.docType, it))+'</td>'
       + '<td class="op"><button class="mv" data-mv="'+i+'" data-dir="-1" title="上移">↑</button>'
       + '<button class="mv" data-mv="'+i+'" data-dir="1" title="下移">↓</button>'
       + '<button class="del" data-del="'+i+'" title="删除">×</button></td>'
       + '</tr>';
   }).join('');
-  const t = calcTotals(S.items, S.discountType, S.discountVal, S.taxRate);
-  let tl = '<div class="totals">小计 <b>'+fmtMoney(t.sub)+'</b>';
-  if(t.hasDisc) tl += '　折扣 <b>-'+fmtMoney(t.disc)+'</b>';
-  if(t.hasTax) tl += '　税额 <b>'+fmtMoney(t.tax)+'</b>';
-  tl += '　合计 <b>'+fmtMoney(t.total)+'</b></div>';
-  tl += '<div class="cap">大写金额：'+numToUpper(t.total)+'</div>';
-  const foot = '<tfoot><tr><td colspan="6"></td><td colspan="1">'+tl+'</td></tr></tfoot>';
+  const t = calcTotals(S.docType, S.items, S.discountType, S.discountVal, S.taxRate, S.opening);
+  let tl = '<div class="totals">' + sumParts(t, S.docType, S.taxRate).filter(s=>!s.startsWith('__CAP__')).join('　') + '</div>';
+  const cap = sumParts(t, S.docType, S.taxRate).find(s=>s.startsWith('__CAP__'));
+  tl += '<div class="cap">'+cap.slice(7)+'</div>';
+  const foot = '<tfoot><tr><td colspan="'+conf.length+'"></td><td colspan="2">'+tl+'</td></tr></tfoot>';
   tb.innerHTML = h + '<tbody>' + rows + '</tbody>' + foot;
 }
 function escAttr(s){ return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+let itemsTotalsTimer;
 $('itemsTable').addEventListener('input', e => {
   const i = e.target.dataset.i, k = e.target.dataset.k;
   if(i === undefined) return;
+  const conf = EDITOR_CONF[DOC_TYPES[S.docType].cols] || EDITOR_CONF.std;
+  const col = conf.find(c=>c.k===k); if(!col) return;
   const row = S.items[+i]; if(!row) return;
-  row[k] = (k === 'qty' || k === 'price') ? (Number(e.target.value)||0) : e.target.value;
-  if(k === 'qty' || k === 'price'){
-    const amt = row.qty * row.price;
-    const cell = document.querySelector('[data-amt="'+i+'"]');
-    if(cell) cell.textContent = fmtMoney(amt);
-    /* 汇总变化，整表重渲染（保持焦点在当前输入框） */
+  row[k] = col.num ? (Number(e.target.value)||0) : e.target.value;
+  const cell = document.querySelector('[data-amt="'+i+'"]');
+  if(cell) cell.textContent = fmtMoney(rowAmount(S.docType, row));
+  if(col.num){
+    /* 数值变化影响汇总 → 延迟整表重渲染（保持焦点） */
     const ae = document.activeElement;
-    renderItems();
-    if(ae && ae.dataset && ae.dataset.i !== undefined){
-      const back = document.querySelector('[data-i="'+ae.dataset.i+'"][data-k="'+ae.dataset.k+'"]');
-      if(back){ back.focus(); if(back.setSelectionRange && ae.type !== 'number') back.setSelectionRange(back.value.length, back.value.length); }
-    }
+    clearTimeout(itemsTotalsTimer);
+    itemsTotalsTimer = setTimeout(() => {
+      renderItems();
+      const back = document.querySelector('[data-i="'+ae.dataset.i+'"][data-k="'+k+'"]');
+      if(back) back.focus();
+    }, 300);
   }
   scheduleSave();
 });
@@ -653,12 +861,26 @@ let saveTimer;
 function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>{ saveState(); renderPreview(); renderTabs(); }, 350); }
 
 /* ── HTML 预览：与 PDF 共用 paginate() 与 LY 常量 ── */
+function docRowCells(data, r, bal){
+  if(data.docType === 'expense')
+    return [ {v:String(r.name||''),a:'l'}, {v:String(r.spec||''),a:'l'}, {v:String(r.unit||''),a:'l'},
+             {v:String(r.qty||''),a:'r'}, {v:fmtMoney(r.amount),a:'r'} ];
+  if(data.docType === 'statement')
+    return [ {v:String(r.name||''),a:'l'}, {v:String(r.spec||''),a:'l'}, {v:String(r.unit||''),a:'c'},
+             {v:fmtMoney(r.amount),a:'r'}, {v:fmtMoney(bal),a:'r'} ];
+  return [ {v:r.idx+'. '+String(r.name||''),a:'l'}, {v:String(r.spec||''),a:'l'}, {v:String(r.unit||''),a:'l'},
+           {v:fmtNum(r.qty),a:'r'}, {v:fmtMoney(r.price),a:'r'}, {v:fmtMoney(r.amount),a:'r'} ];
+}
 function renderPreview(){
   const data = collectData();
+  if(data.docType === 'payslip'){ renderPayPreview(data); return; }
   const pages = paginate(data);
-  const t = calcTotals(data.items, data.discountType, data.discountVal, data.taxRate);
+  const t = calcTotals(data.docType, data.items, data.discountType, data.discountVal, data.taxRate, data.opening);
   const type = DOC_TYPES[data.docType];
+  const cc = COL_CONF[type.cols];
+  const cols = LY.colsBy[type.cols];
   const notesLines = (data.notes||'').split('\n').filter(x=>x.trim());
+  const bal = runningBalances(data.docType, data.items, data.opening);
   const box = $('pages');
   const pageNo = pages.length > 1 ? p => '<div style="position:absolute;bottom:14pt;left:0;right:0;text-align:center;font-size:8pt;color:#94a3b8">第 '+p+' 页 / 共 '+pages.length+' 页</div>' : () => '';
   box.innerHTML = pages.map((pg,pi) => {
@@ -675,11 +897,12 @@ function renderPreview(){
         + '<div style="color:#475569">'+(data.company.addr?('地址：'+escHtml(data.company.addr)+'　'):'')+(data.company.contact?('联系人：'+escHtml(data.company.contact)+'　'):'')+(data.company.phone?('电话：'+escHtml(data.company.phone)):'')+'</div>'
         + '<div style="color:#475569"></div>'
         + '</div>'
-        + '<div style="margin-top:8pt;font-size:9.5pt"><span style="color:#475569">客户：</span><b style="font-size:10.5pt">'+escHtml(data.client.name||'（客户名称）')+'</b>'
-        + '<span style="color:#475569">　'+(data.client.contact?('联系人：'+escHtml(data.client.contact)+'　'):'')+(data.client.phone?('电话：'+escHtml(data.client.phone)):'')+'</span></div>'
+        + '<div style="margin-top:8pt;font-size:9.5pt"><span style="color:#475569">'+type.clientLabel+'：</span><b style="font-size:10.5pt">'+escHtml(data.client.name||'（'+type.clientLabel+'名称）')+'</b>'
+        + '<span style="color:#475569">　'+(data.client.contact?(escHtml(type.contactLabel||'联系人')+'：'+escHtml(data.client.contact)+'　'):'')+(data.client.phone?('电话：'+escHtml(data.client.phone)):'')+'</span></div>'
         + '<div style="font-size:9.5pt;color:#475569;margin-top:6pt">'
-        + (data.docType==='quote'&&data.valid?('报价有效期至：'+escHtml(data.valid)+'　'):'')
-        + (data.docType==='receipt'&&data.pay?('收款方式：'+escHtml(data.pay)+'　'):'')
+        + (type.fields.includes('valid')&&data.valid?(data.docType==='purchase'?'要求交货期：':'报价有效期至：')+escHtml(data.valid)+'　':'')
+        + (type.fields.includes('pay')&&data.pay?(data.docType==='deposit'?'款项性质：':'收款方式：')+escHtml(data.pay)+'　':'')
+        + (data.docType==='statement'?('期初余额：'+fmtMoney(t.opening)+'　'):'')
         + '</div>';
       if(data.company.logo) html += '<img src="'+data.company.logo+'" style="position:absolute;top:34pt;right:42pt;max-height:52pt;max-width:120pt">';
       html += '<div style="height:2pt;background:#1e293b;margin-top:10pt"></div></div>';
@@ -692,15 +915,10 @@ function renderPreview(){
     /* 行项目表 */
     html += '<div style="padding:'+(first?'0':'12pt')+' 42pt 0">';
     html += '<table style="width:100%;border-collapse:collapse;table-layout:fixed">'
-      + '<colgroup>' + LY.cols.map(w=>'<col style="width:'+w+'pt">').join('') + '</colgroup>'
-      + '<thead><tr>' + LY.colNames.map((n,i)=>'<th style="border:0.6pt solid #94a3b8;background:#eff6ff;font-size:9.5pt;font-weight:600;padding:4.5pt 4pt;text-align:'+(i>=3?'right':'left')+'">'+n+'</th>').join('') + '</tr></thead>'
-      + '<tbody>' + pg.rows.map((r,ri) => '<tr style="height:'+LY.rowH+'pt">'
-        + '<td style="border:0.6pt solid #94a3b8;padding:0 5pt;font-size:9.5pt;overflow:hidden">'+(r.idx)+'. '+escHtml(r.name||'')+'</td>'
-        + '<td style="border:0.6pt solid #94a3b8;padding:0 5pt;font-size:9.5pt;overflow:hidden">'+escHtml(r.spec||'')+'</td>'
-        + '<td style="border:0.6pt solid #94a3b8;padding:0 5pt;font-size:9.5pt">'+escHtml(r.unit||'')+'</td>'
-        + '<td style="border:0.6pt solid #94a3b8;padding:0 6pt;font-size:9.5pt;text-align:right">'+fmtNum(r.qty)+'</td>'
-        + '<td style="border:0.6pt solid #94a3b8;padding:0 6pt;font-size:9.5pt;text-align:right">'+fmtMoney(r.price)+'</td>'
-        + '<td style="border:0.6pt solid #94a3b8;padding:0 6pt;font-size:9.5pt;text-align:right">'+fmtMoney(r.amount)+'</td>'
+      + '<colgroup>' + cols.map(w=>'<col style="width:'+w+'pt">').join('') + '</colgroup>'
+      + '<thead><tr>' + cc.names.map((n,i)=>'<th style="border:0.6pt solid #94a3b8;background:#eff6ff;font-size:9.5pt;font-weight:600;padding:4.5pt 4pt;text-align:'+(i>=cc.names.length-2?'right':'left')+'">'+n+'</th>').join('') + '</tr></thead>'
+      + '<tbody>' + pg.rows.map(r => '<tr style="height:'+LY.rowH+'pt">'
+        + docRowCells(data, r, bal[r.idx-1]).map(c => '<td style="border:0.6pt solid #94a3b8;padding:0 5pt;font-size:9.5pt;overflow:hidden;text-align:'+c.a+'">'+escHtml(c.v)+'</td>').join('')
         + '</tr>').join('') + '</tbody></table>';
     if(pg.last){
       html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:12pt">';
@@ -708,26 +926,56 @@ function renderPreview(){
       html += '<div style="max-width:300pt;font-size:9pt;color:#475569;line-height:'+LY.notesLineH+'pt">'
         + (notesLines.length? notesLines.map(l=>'<div>'+escHtml(l)+'</div>').join('') : '') + '</div>';
       /* 汇总（右） */
+      const parts = sumParts(t, data.docType, data.taxRate);
+      const cap = parts.find(s=>s.startsWith('__CAP__')) || '';
       html += '<div style="font-size:10pt;text-align:right;line-height:1.9">';
-      html += '小计：<b>'+fmtMoney(t.sub)+'</b>';
-      if(t.hasDisc) html += '<br>折扣：<b>-'+fmtMoney(t.disc)+'</b>';
-      if(t.hasTax) html += '<br>税额（'+data.taxRate+'%）：<b>'+fmtMoney(t.tax)+'</b>';
-      html += '<br>合计：<b style="font-size:12pt">'+fmtMoney(t.total)+'</b>';
-      html += '<div style="margin-top:4pt;font-size:9.5pt;border-top:1pt solid #1e293b;padding-top:4pt">大写金额：<b>'+numToUpper(t.total)+'</b></div>';
+      html += parts.filter(s=>!s.startsWith('__CAP__')).join('<br>');
+      html += '<div style="margin-top:4pt;font-size:9.5pt;border-top:1pt solid #1e293b;padding-top:4pt">'+cap.slice(7)+'</div>';
       html += '</div></div>';
       /* 签收区 */
-      const sign = type.sign;
-      if(sign === 'receive'){
+      const sign = SIGN_CONF[type.sign];
+      if(sign){
         html += '<div style="display:flex;justify-content:space-between;margin-top:26pt;font-size:9.5pt;color:#475569">'
-          + '<span>发货人签字：＿＿＿＿＿＿</span><span>收货人签字：＿＿＿＿＿＿　　日期：＿＿＿＿＿＿</span></div>';
-      } else if(sign === 'payee'){
-        html += '<div style="display:flex;justify-content:space-between;margin-top:26pt;font-size:9.5pt;color:#475569">'
-          + '<span>收款单位（盖章）：＿＿＿＿＿＿</span><span>收款人：＿＿＿＿＿＿　　日期：＿＿＿＿＿＿</span></div>';
+          + sign.map(s=>'<span>'+s+'</span>').join('') + '</div>';
       }
     }
     html += '</div>';
     html += '<div style="position:absolute;bottom:16pt;left:42pt;right:42pt;display:flex;justify-content:space-between;font-size:7.5pt;color:#94a3b8">'
       + '<span>本单据由 AI 打工人工具箱 aidagongren.com 生成</span><span>数据仅在本机处理</span></div>';
+    html += pageNo(pi+1);
+    html += '</div>';
+    return html;
+  }).join('');
+}
+/* ── 工资条预览：一页 6 条（2 列 × 3 行）带裁切虚线 ── */
+function slipHtml(company, month, r){
+  const isNum = k => k !== 'name' && k !== 'id';
+  const line = (l,v,bold) => '<tr>'
+    + '<td style="border:0.5pt dashed #94a3b8;padding:2.5pt 7pt;font-size:8.5pt;color:#475569;white-space:nowrap">'+l+'</td>'
+    + '<td style="border:0.5pt dashed #94a3b8;padding:2.5pt 7pt;font-size:8.5pt;text-align:right'+(bold?';font-weight:700;font-size:9.5pt':'')+'">'+v+'</td></tr>';
+  const body = PAY_COLS.map(c => line(c.label, isNum(c.k) ? fmtMoney(r[c.k]) : escHtml(r[c.k]||'—'))).join('');
+  return '<div style="border:1pt dashed #94a3b8;padding:8pt 10pt 6pt">'
+    + '<div style="text-align:center;font-size:10.5pt;font-weight:700;letter-spacing:.15em">'+escHtml(company||'（单位名称）')+' · 工资条</div>'
+    + '<div style="text-align:center;font-size:8pt;color:#64748b;margin:3pt 0 5pt">工资月份：'+escHtml(month||'—')+'</div>'
+    + '<table style="width:100%;border-collapse:collapse">' + body
+    + line('实发工资', fmtMoney(payNet(r)), true)
+    + '</table>'
+    + '<div style="text-align:right;font-size:8.5pt;color:#475569;margin-top:5pt">签收：＿＿＿＿＿＿</div>'
+    + '</div>';
+}
+function renderPayPreview(data){
+  const box = $('pages');
+  const rows = data.payslip.rows.filter(r => String(r.name||'').trim() !== '');
+  const per = paySlipPerPage();
+  const pages = chunkRows(rows, per);
+  const month = data.payslip.month || '';
+  const pageNo = rows.length > per ? p => '<div style="position:absolute;bottom:14pt;left:0;right:0;text-align:center;font-size:8pt;color:#94a3b8">第 '+p+' 页 / 共 '+pages.length+' 页</div>' : () => '';
+  box.innerHTML = pages.map((pg,pi) => {
+    let html = '<div class="page"><div style="padding:30pt 36pt 0;display:grid;grid-template-columns:1fr 1fr;gap:12pt;align-content:start">';
+    (pg.length ? pg : [{name:''}]).forEach(r => html += slipHtml(data.company.name, month, r));
+    html += '</div>';
+    html += '<div style="position:absolute;bottom:16pt;left:42pt;right:42pt;display:flex;justify-content:space-between;font-size:7.5pt;color:#94a3b8">'
+      + '<span>本工资条由 AI 打工人工具箱 aidagongren.com 生成</span><span>数据仅在本机处理 · 虚线为裁切线</span></div>';
     html += pageNo(pi+1);
     html += '</div>';
     return html;
@@ -755,6 +1003,11 @@ $('jsonFile').onchange = e => {
       if(!d || !Array.isArray(d.items)) throw new Error('格式不对');
       S.docType = DOC_TYPES[d.docType] ? d.docType : 'quote';
       S.date = d.date || S.date; S.valid = d.valid || ''; S.pay = d.pay || '';
+      S.opening = Number(d.opening)||0;
+      S.payslip = { month:String(d.payslip?.month || S.payslip.month),
+        rows: Array.isArray(d.payslip?.rows)
+          ? d.payslip.rows.map(r => ({ name:String(r.name||''), id:String(r.id||''), base:Number(r.base)||0, post:Number(r.post)||0, ot:Number(r.ot)||0, other:Number(r.other)||0, social:Number(r.social)||0, fund:Number(r.fund)||0, tax:Number(r.tax)||0 }))
+          : S.payslip.rows };
       S.company = { name:d.company?.name||'', addr:d.company?.addr||'', contact:d.company?.contact||'', phone:d.company?.phone||'', logo:d.company?.logo||'' };
       logoData = S.company.logo || '';
       S.client = { name:d.client?.name||'', addr:d.client?.addr||'', contact:d.client?.contact||'', phone:d.client?.phone||'' };
@@ -778,8 +1031,88 @@ $('btnReset').onclick = () => {
 
 /* ── 打印 / 存 PDF：走浏览器打印对话框，系统字体渲染 ── */
 
+/* ── 工资条编辑器 ── */
+function renderPayTable(){
+  const tb = $('payTable');
+  const h = '<thead><tr>' + PAY_COLS.map(c=>'<th>'+c.label+'</th>').join('') + '<th>实发</th><th></th></tr></thead>';
+  const rows = S.payslip.rows.map((r,i) => '<tr>'
+    + PAY_COLS.map(c => (c.k === 'name' || c.k === 'id')
+      ? '<td style="width:'+(c.k==='name'?'64px':'52px')+'"><input data-i="'+i+'" data-k="'+c.k+'" value="'+escAttr(r[c.k])+'" placeholder="'+c.label+'"></td>'
+      : '<td><input class="num" data-i="'+i+'" data-k="'+c.k+'" type="number" step="any" value="'+escAttr(r[c.k])+'"></td>').join('')
+    + '<td class="amt" data-net="'+i+'">'+fmtMoney(payNet(r))+'</td>'
+    + '<td class="op"><button class="mv" data-mv="'+i+'" data-dir="-1" title="上移">↑</button>'
+    + '<button class="mv" data-mv="'+i+'" data-dir="1" title="下移">↓</button>'
+    + '<button class="del" data-del="'+i+'" title="删除">×</button></td>'
+    + '</tr>').join('');
+  tb.innerHTML = h + '<tbody>' + rows + '</tbody>';
+}
+function blankPayRow(){ return {name:'',id:'',base:0,post:0,ot:0,other:0,social:0,fund:0,tax:0}; }
+$('payTable').addEventListener('input', e => {
+  const i = e.target.dataset.i, k = e.target.dataset.k;
+  if(i === undefined || !k) return;
+  const row = S.payslip.rows[+i]; if(!row) return;
+  row[k] = (k === 'name' || k === 'id') ? e.target.value : (Number(e.target.value)||0);
+  const cell = document.querySelector('[data-net="'+i+'"]');
+  if(cell) cell.textContent = fmtMoney(payNet(row));
+  scheduleSave();
+});
+$('payTable').addEventListener('click', e => {
+  const mv = e.target.closest('[data-mv]'), del = e.target.closest('[data-del]');
+  const rows = S.payslip.rows;
+  if(mv){
+    const i = +mv.dataset.mv, d = +mv.dataset.dir, j = i + d;
+    if(j < 0 || j >= rows.length) return;
+    [rows[i], rows[j]] = [rows[j], rows[i]];
+    renderPayTable(); scheduleSave(); renderPreview();
+  }
+  if(del){
+    if(rows.length <= 1){ toast('至少保留一行'); return; }
+    rows.splice(+del.dataset.del, 1);
+    renderPayTable(); scheduleSave(); renderPreview();
+  }
+});
+$('btnPayAddRow').onclick = () => { S.payslip.rows.push(blankPayRow()); renderPayTable(); scheduleSave(); renderPreview(); };
+$('btnPayClear').onclick = () => {
+  if(!confirm('清空全部员工名单？')) return;
+  S.payslip.rows = [blankPayRow()];
+  renderPayTable(); scheduleSave(); renderPreview(); toast('名单已清空');
+};
+$('btnPayImport').onclick = () => $('payFile').click();
+$('payFile').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const wb = XLSX.read(rd.result, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      if(!aoa.length) throw new Error('表格为空');
+      const headers = aoa[0].map(x=>String(x||'').trim());
+      const map = matchPayHeaders(headers);
+      if(!map.name) throw new Error('表头未找到「姓名」列');
+      const rows = [];
+      for(let i = 1; i < aoa.length; i++){
+        const r = aoa[i]; if(!r || !String(r[map.name[0]] ?? '').trim()) continue;
+        const rec = blankPayRow();
+        for(const k in map){
+          const v = r[map[k][0]];
+          if(k === 'name' || k === 'id') rec[k] = String(v ?? '').trim();
+          else rec[k] = Number(String(v).replace(/[,，¥￥元\s]/g,''))||0;
+        }
+        rows.push(rec);
+      }
+      if(!rows.length) throw new Error('没有读到有效数据行（姓名列需非空）');
+      S.payslip.rows = rows;
+      saveState(); renderPayTable(); renderPreview();
+      toast('已导入 '+rows.length+' 名员工');
+    }catch(err){ toast('导入失败：'+err.message); }
+  };
+  rd.readAsArrayBuffer(f);
+  e.target.value = '';
+};
+
 /* ── 初始化 ── */
-function renderAll(){ renderTabs(); syncForm(); renderItems(); renderPreview(); }
+function renderAll(){ renderTabs(); syncForm(); renderItems(); renderPayTable(); renderPreview(); }
 document.addEventListener('DOMContentLoaded', () => {
   bindForm();
   renderAll();
@@ -799,32 +1132,50 @@ $('btnPdf').onclick = () => {
   setTimeout(() => window.print(), 400);
 };
 
-/* ── Excel 导出（SheetJS，两个工作表：行项目 + 单据信息） ── */
+/* ── Excel 导出（SheetJS，行项目/工资表 + 单据信息双工作表） ── */
 $('btnXlsx').onclick = () => {
   const data = collectData();
-  const t = calcTotals(data.items, data.discountType, data.discountVal, data.taxRate);
+  if(data.docType === 'payslip'){ exportPayXlsx(data); return; }
+  const t = calcTotals(data.docType, data.items, data.discountType, data.discountVal, data.taxRate, data.opening);
   const type = DOC_TYPES[data.docType];
+  const cc = COL_CONF[type.cols];
+  const rowVals = it => {
+    const amt = Math.round(rowAmount(data.docType, it)*100)/100;
+    if(type.cols === 'expense') return [it.name||'', it.spec||'', it.unit||'', Number(it.qty)||0, amt];
+    if(type.cols === 'stmt') return [it.name||'', it.spec||'', it.unit||'', amt];
+    return [it.name||'', it.spec||'', it.unit||'', Number(it.qty)||0, Number(it.price)||0, amt];
+  };
+  const head = cc.names.map(n => n.replace(' ',''));
   const aoa = [
     [type.title],
     ['编号：' + data.docNo, '日期：' + (data.date||'')],
-    ['我方：' + (data.company.name||''), '客户：' + (data.client.name||'')],
+    ['我方：' + (data.company.name||''), type.clientLabel + '：' + (data.client.name||'')],
     [],
-    ['序号','名称','规格/型号','单位','数量','单价(元)','金额(元)'],
-    ...data.items.map((it,i) => [i+1, it.name||'', it.spec||'', it.unit||'', Number(it.qty)||0, Number(it.price)||0, Math.round(((Number(it.qty)||0)*(Number(it.price)||0))*100)/100]),
-    [],
-    ['小计','','','','','', Math.round(t.sub*100)/100]
+    head,
+    ...data.items.map(rowVals),
+    []
   ];
-  if(t.hasDisc) aoa.push(['折扣','','','','','', -Math.round(t.disc*100)/100]);
-  if(t.hasTax) aoa.push(['税额(' + data.taxRate + '%)','','','','','', Math.round(t.tax*100)/100]);
-  aoa.push(['合计','','','','','', Math.round(t.total*100)/100]);
+  if(data.docType === 'statement'){
+    aoa.push(['期初余额','','','', Math.round(t.opening*100)/100]);
+    aoa.push(['本期增加','','','', Math.round(t.inc*100)/100]);
+    aoa.push(['本期减少','','','', -Math.round(t.dec*100)/100]);
+    aoa.push(['期末余额','','','', Math.round(t.total*100)/100]);
+  } else {
+    const pad = n => Array(Math.max(head.length-1,0)).fill('');
+    if(t.hasCount) aoa.push(['单据张数', ...pad(), t.count]);
+    aoa.push(['小计', ...pad(), Math.round(t.sub*100)/100]);
+    if(t.hasDisc) aoa.push(['折扣', ...pad(), -Math.round(t.disc*100)/100]);
+    if(t.hasTax) aoa.push(['税额(' + data.taxRate + '%)', ...pad(), Math.round(t.tax*100)/100]);
+    aoa.push(['合计', ...pad(), Math.round(t.total*100)/100]);
+  }
   aoa.push(['大写金额：' + numToUpper(t.total)]);
-  if(data.docType === 'quote' && data.valid) aoa.push(['报价有效期至：' + data.valid]);
-  if(data.docType === 'receipt' && data.pay) aoa.push(['收款方式：' + data.pay]);
+  if(type.fields.includes('valid') && data.valid) aoa.push([(data.docType==='purchase'?'要求交货期：':'报价有效期至：') + data.valid]);
+  if(type.fields.includes('pay') && data.pay) aoa.push([(data.docType==='deposit'?'款项性质：':'收款方式：') + data.pay]);
   if(data.notes) aoa.push(['备注'], ...data.notes.split('\n').filter(x=>x.trim()).map(l=>[l]));
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{wch:6},{wch:26},{wch:18},{wch:6},{wch:8},{wch:12},{wch:14}];
-  ws['!merges'] = [{s:{r:0,c:0},e:{r:0,c:6}}, {s:{r:1,c:0},e:{r:1,c:3}}, {s:{r:2,c:0},e:{r:2,c:3}}];
+  ws['!cols'] = cc.names.map(n => ({wch: Math.max(8, Math.min(26, n.length*3+6))}));
+  ws['!cols'][0].wch = 14;
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, type.label);
 
@@ -832,21 +1183,57 @@ $('btnXlsx').onclick = () => {
   const info = [
     ['字段','值'],
     ['单据类型', type.label], ['单据编号', data.docNo], ['日期', data.date||''],
-    ['我方公司', data.company.name||''], ['客户', data.client.name||''],
-    ['小计', t.sub], ['折扣', t.disc], ['税率%', data.taxRate||''], ['税额', t.tax],
-    ['合计', t.total], ['大写金额', numToUpper(t.total)],
-    ['生成工具', 'AI 打工人工具箱 aidagongren.com /quote/']
+    ['我方公司', data.company.name||''], [type.clientLabel, data.client.name||'']
   ];
+  if(data.docType === 'statement'){
+    info.push(['期初余额', t.opening], ['本期增加', t.inc], ['本期减少', t.dec], ['期末余额', t.total], ['大写金额', numToUpper(t.total)]);
+  } else {
+    if(t.hasCount) info.push(['单据张数', t.count]);
+    info.push(['小计', t.sub]);
+    if(t.hasDisc) info.push(['折扣', t.disc]);
+    if(t.hasTax) info.push(['税率%', data.taxRate||''], ['税额', t.tax]);
+    info.push(['合计', t.total], ['大写金额', numToUpper(t.total)]);
+  }
+  info.push(['生成工具', 'AI 打工人工具箱 aidagongren.com /quote/']);
   const ws2 = XLSX.utils.aoa_to_sheet(info);
   ws2['!cols'] = [{wch:12},{wch:40}];
   XLSX.utils.book_append_sheet(wb, ws2, '单据信息');
 
   XLSX.writeFile(wb, (data.docNo || 'document') + '.xlsx');
-  toast('Excel 已导出（含行项目 + 单据信息两个表）');
+  toast('Excel 已导出（含明细 + 单据信息两个表）');
 };
+/* 工资条导出：工资表 + 导出说明 */
+function exportPayXlsx(data){
+  const aoa = [
+    [(data.company.name||'') + ' 工资表' + (data.payslip.month ? '（' + data.payslip.month + '）' : '')],
+    [],
+    [...PAY_COLS.map(c=>c.label), '实发工资'],
+    ...data.payslip.rows.map(r => [...PAY_COLS.map(c => (c.k==='name'||c.k==='id') ? (r[c.k]||'') : (Number(r[c.k])||0)), payNet(r)])
+  ];
+  const totalNet = data.payslip.rows.reduce((s,r)=>s+payNet(r),0);
+  aoa.push([], ['实发合计','','','','','','','', '', Math.round(totalNet*100)/100]);
+  aoa.push(['人数', data.payslip.rows.filter(r=>String(r.name||'').trim()).length]);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [...PAY_COLS.map(c=>({wch:c.wch})), {wch:12}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '工资表');
+  const info = [
+    ['字段','值'],
+    ['工资月份', data.payslip.month||''],
+    ['人数', data.payslip.rows.filter(r=>String(r.name||'').trim()).length],
+    ['实发合计', Math.round(totalNet*100)/100],
+    ['生成工具', 'AI 打工人工具箱 aidagongren.com /quote/']
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(info);
+  ws2['!cols'] = [{wch:12},{wch:40}];
+  XLSX.utils.book_append_sheet(wb, ws2, '导出说明');
+  XLSX.writeFile(wb, '工资表' + (data.payslip.month ? '_' + data.payslip.month : '') + '.xlsx');
+  toast('工资表已导出');
+}
 /*PDF-END*/
 </script>
 <!-- 百度自动推送 -->
 <script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
+<script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
 </body>
 </html>
