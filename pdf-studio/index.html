@@ -2,9 +2,9 @@
 <!--
   PDF 处理（原：PDF 工作台）· 合并 / 拆分 / 水印 / 页码 / 转图片 / 提取 / 压缩 / 签名（G-040）
   ─────────────────────────────────────────────────────────
-  版本:    v1.3.0 (2026-12-16)
-  职责:    按「单一任务」命名的功能入口（合并/拆分/水印/页码/转图片/
-           提取/压缩/签名/信息），右侧竖排清单一眼可辨；
+  版本:    v1.4.0 (2026-12-16)
+  职责:    按「单一任务」命名的功能入口（合并/拆分/水印/去水印/涂黑/
+           表单填写/页码/转图片/提取/压缩/拼版/签名/信息），右侧竖排清单一眼可辨；
            多 PDF 统一页面队列：重排、删页、旋转、复制、空白页，
            水印 / 页码（页码范围+边距）、元数据、压缩（DPI 档位）、
            转图片（DPI+页选）、文本与内嵌图片提取、
@@ -12,9 +12,16 @@
            注：图片转 PDF 由图片处理工作台承担（/studio/?tool=pdf），此处不再重复
            v1.2.2：修复空态时 emptyHint 与 drop 虚线区提示文字重叠——
                    虚线区只留边框交互，文案统一由 emptyHint 提供
+           v1.3.1：新增「涂黑遮挡」（G-045）：扫描文字层敏感信息（手机号/
+                   身份证/银行卡/信用代码/邮箱/¥金额/日期）+ 自定义词，
+                   并支持预览拖拽框选；涂黑页整页重渲染填黑，文字层彻底
+                   删除，未涂黑页原样复制
+           v1.4.0：新增「表单填写」（G-046，文本/复选/单选/下拉，可压平，
+                   中文走 NeedAppearances 保真）与「拼版打印」（G-048，
+                   2/4/6/9 张一页，等比居中、裁切边框、保留文字层）
   架构:    单文件零依赖；pdf-lib（写）+ pdf.js（读/渲染）+ JSZip（打包），
            库自托管于本目录；规格见 docs/25-pdf-p1-plan.md（方向 A）
-  深链:    ?tool=merge|split|watermark|number|toimg|extract|compress|sign|meta
+  深链:    ?tool=merge|split|watermark|unwm|redact|form|number|toimg|extract|compress|nup|sign|meta
            兼容旧值 organize→merge、convert→toimg
   ─────────────────────────────────────────────────────────
 -->
@@ -24,14 +31,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f1f4f9">
-<meta name="description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、加页码、PDF 转图片、提取文字图片、压缩 PDF、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器，无需注册。">
-<title>PDF 工具 - 合并 拆分 加/去水印 页码 转图片 压缩 签名 · 本地处理不上传 | AI打工人工具箱</title>
-<meta name="keywords" content="PDF合并,PDF拆分,PDF加水印,PDF去水印,PDF水印去除,PDF页码,PDF转图片,PDF压缩,PDF提取文字,PDF签名,PDF工具">
+<meta name="description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息涂黑（手机号/身份证/银行卡涂黑删除）、表单填写（填写表单域并压平）、加页码、PDF 转图片、提取文字图片、压缩 PDF、拼版打印（一页印 2/4/6/9 张）、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器，无需注册。">
+<title>PDF 工具 - 合并 拆分 加/去水印 涂黑 表单填写 页码 转图片 压缩 拼版 签名 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="keywords" content="PDF合并,PDF拆分,PDF加水印,PDF去水印,PDF水印去除,PDF涂黑,PDF敏感信息涂抹,身份证打码,PDF表单填写,PDF表单压平,PDF页码,PDF转图片,PDF压缩,PDF拼版,PDF打印排版,PDF提取文字,PDF签名,PDF工具">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/pdf-studio/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="PDF 工具 - 合并 拆分 水印 页码 转图片 压缩 签名 · 本地处理不上传 | AI打工人工具箱">
-<meta property="og:description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、加页码、PDF 转图片、提取文字图片、压缩 PDF、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器。">
+<meta property="og:title" content="PDF 工具 - 合并 拆分 水印 涂黑 表单填写 页码 转图片 压缩 拼版 签名 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息涂黑、表单填写并压平、加页码、PDF 转图片、提取文字图片、压缩 PDF、拼版打印、电子签名。全部浏览器本地处理，文件不上传服务器。">
 <meta property="og:url" content="https://aidagongren.com/pdf-studio/">
 <meta property="og:site_name" content="AI 打工人工具箱">
 <meta property="og:locale" content="zh_CN">
@@ -151,6 +158,7 @@
   .group h3::before{content:"";width:3px;height:12px;background:var(--primary);border-radius:2px}
   .row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
   .row label{font-size:12px;color:var(--ink);width:66px;flex-shrink:0}
+  .fm-row label{width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .row select,.row input[type=text],.row input[type=number]{flex:1;border:1px solid var(--line);border-radius:6px;
     padding:6px 9px;font-size:12px;background:#fff;color:var(--ink);outline:none;min-height:32px;min-width:0}
   .row select:focus,.row input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
@@ -196,6 +204,12 @@
   .stamp .handle{position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;border-radius:50%;
     background:var(--primary);border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.4);display:none}
   .stamp.sel .handle{display:block}
+  /* 预览上的涂黑遮挡层（G-045）：命中项预览 + 手动框选 */
+  #redactLayer{position:absolute;left:0;top:0;pointer-events:none}
+  #redactLayer.draw{pointer-events:auto;cursor:crosshair}
+  #redactLayer .rk{position:absolute;background:rgba(15,23,42,.86);pointer-events:none;border-radius:1px}
+  #redactLayer .rk.auto{background:rgba(220,38,38,.42);outline:1px dashed var(--danger);outline-offset:0}
+  #redactLayer .rk.drawing{background:rgba(37,99,235,.28);outline:1px solid var(--primary)}
   .sig-list{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
   .sig-item{position:relative;border:1px solid var(--line);border-radius:6px;padding:3px;cursor:pointer;
     background:#fff;width:64px;height:40px;display:flex;align-items:center;justify-content:center}
@@ -281,7 +295,7 @@
       <span class="zoom" id="zoomLabel">100%</span>
     </div>
     <div class="stage" id="stage" tabindex="0" aria-label="预览区：滚轮缩放，拖动平移，←/→ 翻页">
-      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><div id="signLayer" aria-label="签名图层"></div></div>
+      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="涂黑遮挡层" hidden></div></div>
       <div class="empty-hint" id="emptyHint">
         <div class="big" id="emptyBig">添加 PDF 文件</div>
         <div class="small" id="emptySmall">点击上传 或 拖拽 PDF 到虚线区域 · 支持多选 · 单个 ≤100MB<br>文件只在浏览器本地解析</div>
@@ -294,15 +308,18 @@
   <!-- 右：工具 -->
   <aside class="card panel" id="panel" aria-label="工具面板">
     <button class="sheet-handle" id="sheetToggle" aria-expanded="false" aria-controls="panel">参数与导出 <span aria-hidden="true">⌃</span></button>
-    <div class="tool-list" id="toolTabs" role="tablist" aria-label="选择功能：合并、拆分、水印、页码、转图片、提取、压缩、签名">
+    <div class="tool-list" id="toolTabs" role="tablist" aria-label="选择功能：合并、拆分、水印、去水印、涂黑、表单、页码、转图片、提取、压缩、拼版、签名">
       <button data-tool="merge" class="on" role="tab" aria-selected="true"><b>合并 PDF</b><span>多个文件按顺序合成一个</span></button>
       <button data-tool="split" role="tab"><b>拆分 PDF</b><span>按页码范围拆开或全部拆为单页</span></button>
       <button data-tool="watermark" role="tab"><b>加水印</b><span>文字 / 图片水印，平铺或单个</span></button>
       <button data-tool="unwm" role="tab"><b>去水印</b><span>检测并去除文字型水印</span></button>
+      <button data-tool="redact" role="tab"><b>涂黑遮挡</b><span>遮盖手机号身份证等敏感信息</span></button>
+      <button data-tool="form" role="tab"><b>表单填写</b><span>填写表单域并压平后导出</span></button>
       <button data-tool="number" role="tab"><b>加页码</b><span>页码与贝茨编号</span></button>
       <button data-tool="toimg" role="tab"><b>PDF 转图片</b><span>导出 PNG / JPG，可选清晰度</span></button>
       <button data-tool="extract" role="tab"><b>提取文字图片</b><span>提取全部文字与内嵌图片</span></button>
       <button data-tool="compress" role="tab"><b>压缩 PDF</b><span>三档清晰度缩小体积</span></button>
+      <button data-tool="nup" role="tab"><b>拼版打印</b><span>一页印 2/4/6/9 张，省纸</span></button>
       <button data-tool="sign" role="tab"><b>电子签名</b><span>手写签名盖章到页面</span></button>
       <button data-tool="meta" role="tab"><b>PDF 信息</b><span>编辑标题、作者等元数据</span></button>
     </div>
@@ -409,6 +426,88 @@
         <h3>第二步 · 去除</h3>
         <button class="btn ghost" id="unwmGoBtn" style="width:100%">⬇ 去除并下载</button>
         <div class="hint flush" style="margin-left:0">只删除命中的文字指令与水印注释，其余内容原样保留；结果另存为新文件，不影响原文件。</div>
+      </div>
+    </div>
+
+    <!-- 涂黑遮挡（G-045） -->
+    <div id="panelRedact" hidden>
+      <div class="group">
+        <h3>第一步 · 扫描敏感信息</h3>
+        <div class="row"><label for="rdKw">自定义词</label>
+          <input type="text" id="rdKw" placeholder="逗号分隔，如 张三,某某公司" autocomplete="off"></div>
+        <button class="btn ghost" id="rdScanBtn" style="width:100%">🔍 扫描敏感信息</button>
+        <div class="hint flush" style="margin-left:0">识别手机号、身份证号、银行卡号、统一社会信用代码、邮箱、¥ 金额与日期，命中项默认勾选；扫描件无文字层，请用下方框选。</div>
+      </div>
+      <div id="rdResult" hidden><div id="rdList"></div></div>
+      <div class="group">
+        <h3>框选涂黑</h3>
+        <label class="switch"><input type="checkbox" id="rdDraw"> 在预览上拖拽框选</label>
+        <div class="btn-row">
+          <button class="btn ghost" id="rdUndoBtn">撤销框选</button>
+          <button class="btn ghost" id="rdClearBtn">清空框选</button>
+        </div>
+        <div class="hint flush" style="margin-left:0" id="rdManualStat">当前页框选 0 处</div>
+      </div>
+      <div class="group">
+        <h3>第二步 · 涂黑导出</h3>
+        <div class="row"><label for="rdDpi">清晰度</label>
+          <select id="rdDpi">
+            <option value="150">150 DPI（体积小）</option>
+            <option value="200" selected>200 DPI（推荐）</option>
+            <option value="300">300 DPI（印刷）</option>
+          </select>
+        </div>
+        <button class="btn" id="rdGoBtn" style="width:100%">⬇ 涂黑并导出</button>
+        <div class="hint flush" style="margin-left:0">被涂黑的页会整页重新渲染，遮盖处文字<b>彻底删除</b>（不可复制、不可搜索）；未涂黑的页原样保留文字层。结果另存为新文件。</div>
+      </div>
+    </div>
+
+    <!-- 表单填写（G-046） -->
+    <div id="panelForm" hidden>
+      <div class="group">
+        <h3>选择文件</h3>
+        <div class="row"><label for="fmFile">文件</label>
+          <select id="fmFile"><option value="">（先导入 PDF）</option></select>
+        </div>
+        <div class="hint flush" style="margin-left:0" id="fmStat">导入含表单域的 PDF 后，这里会列出可填写的字段。</div>
+      </div>
+      <div id="fmFields"></div>
+      <div class="group">
+        <h3>导出</h3>
+        <label class="switch"><input type="checkbox" id="fmFlat"> 压平表单（填写内容变固定文字）</label>
+        <button class="btn" id="fmGoBtn" style="width:100%">⬇ 导出填写后的 PDF</button>
+        <div class="hint flush" style="margin-left:0">只导出所选文件（不参与左侧页面队列）。压平适合提交存档；<b>含中文或特殊字符时无法压平</b>，会自动保留可编辑域并标记「需要外观更新」，主流阅读器仍能正常显示。XFA 表单不支持。</div>
+      </div>
+    </div>
+
+    <!-- 拼版打印（G-048） -->
+    <div id="panelNup" hidden>
+      <div class="group">
+        <h3>每页排几张</h3>
+        <div class="seg" id="nupN">
+          <button data-v="2">2 张</button><button data-v="4" class="on">4 张</button>
+          <button data-v="6">6 张</button><button data-v="9">9 张</button>
+        </div>
+        <div class="row"><label for="nupPaper">纸张</label>
+          <select id="nupPaper">
+            <option value="a4p" selected>A4 纵向</option><option value="a4l">A4 横向</option>
+            <option value="a3p">A3 纵向</option><option value="a3l">A3 横向</option>
+          </select>
+        </div>
+        <div class="row"><label for="nupScope">范围</label>
+          <select id="nupScope"><option value="all" selected>全部页</option><option value="range">指定页</option></select>
+        </div>
+        <div class="row" id="nupRangeRow" hidden><label for="nupRange">页码</label>
+          <input type="text" id="nupRange" placeholder="如 1-3,5" autocomplete="off"></div>
+        <div class="row"><label for="nupGap">间距</label><input type="range" id="nupGap" min="0" max="40" value="10"><span class="val" id="nupGapV">10</span></div>
+        <div class="row"><label for="nupPad">边距</label><input type="range" id="nupPad" min="0" max="60" value="20"><span class="val" id="nupPadV">20</span></div>
+        <label class="switch"><input type="checkbox" id="nupLine" checked> 每格画裁切边框</label>
+      </div>
+      <div class="group">
+        <h3>导出</h3>
+        <div class="stat" id="nupStat">尚未导入文件</div>
+        <button class="btn" id="nupGoBtn" style="width:100%">⬇ 拼版并导出</button>
+        <div class="hint flush" style="margin-left:0">页面等比缩放居中放入格子，<b>保留原始内容与文字层</b>（仍可搜索复制）。适合打印讲义、合同、票据存档。</div>
       </div>
     </div>
 
@@ -583,6 +682,8 @@
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。水印与页码以半透明图层叠加在页面上，原始页面内容不变；导出后可用任意 PDF 阅读器打开。</p>
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">去水印能去掉所有水印吗？</h3>
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不能，也不该假装能。本功能先分析每页内容流：如果水印是「文字指令」（跨页重复、斜排、大字号、浅色的文字），会列出候选让你勾选后整段删除；如果水印印在图片里或页面本身就是扫描件（水印已烧进像素），工具会如实提示「去不掉」，不会破坏原文件。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">怎么把身份证号、手机号涂黑？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">点「涂黑遮挡」→「扫描敏感信息」，工具会识别文字层里的手机号、身份证号、银行卡号、统一社会信用代码、邮箱、¥ 金额与日期（也可填自定义词，如姓名、公司名），命中项默认勾选；扫描件没有文字层，勾上「在预览上拖拽框选」手动画黑框即可。导出时被涂黑的页会整页重新渲染并填黑，遮盖处的文字彻底删除，无法复制或搜索；未涂黑的页原样保留文字层，体积与清晰度不受影响。</p>
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">压缩后为什么文字不能选中了？</h3>
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">压缩档位会把每页重新渲染成图片再封装，体积显著下降，但文字层会丢失。需要文字可选时请使用原始导出。</p>
 </section>
@@ -591,9 +692,9 @@
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"PDF 工具（PDF 处理）","url":"https://aidagongren.com/pdf-studio/",
  "applicationCategory":"UtilityApplication","operatingSystem":"Any",
- "description":"免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、加页码、PDF 转图片、提取文字图片、压缩 PDF、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器。",
+ "description":"免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息涂黑（手机号/身份证/银行卡等自动识别并彻底删除）、加页码、PDF 转图片、提取文字图片、压缩 PDF、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
- "featureList":["合并 PDF（多文件按顺序合成一个）","拆分 PDF（按页码范围拆分或全部拆为单页 ZIP）","文字与图片水印（平铺/单个/页码范围/边距）","去水印（检测内容流文字指令型水印并整段去除，图片/扫描型如实提示去不掉）","页码与贝茨编号（页码范围/边距）","PDF 转图片（72/96/150/300 DPI、页码范围、逐张下载）","提取文字与内嵌图片","PDF 压缩档位（DPI/画质自定义）","手写签名（拖放定位、缩放、透明度、多枚盖章）","PDF 元数据编辑"],
+ "featureList":["合并 PDF（多文件按顺序合成一个）","拆分 PDF（按页码范围拆分或全部拆为单页 ZIP）","文字与图片水印（平铺/单个/页码范围/边距）","去水印（检测内容流文字指令型水印并整段去除，图片/扫描型如实提示去不掉）","敏感信息涂黑（识别手机号/身份证/银行卡/信用代码/邮箱/金额/日期，支持自定义词与手动框选，遮盖处文字彻底删除）","页码与贝茨编号（页码范围/边距）","PDF 转图片（72/96/150/300 DPI、页码范围、逐张下载）","提取文字与内嵌图片","PDF 压缩档位（DPI/画质自定义）","手写签名（拖放定位、缩放、透明度、多枚盖章）","PDF 元数据编辑"],
  "inLanguage":"zh-CN"}
 </script>
 <script type="application/ld+json">
@@ -608,13 +709,15 @@
   "acceptedAnswer":{"@type":"Answer","text":"不会。水印与页码以半透明图层叠加在页面上，原始页面内容不变；导出后可用任意 PDF 阅读器打开。"}},
  {"@type":"Question","name":"去水印能去掉所有水印吗？",
   "acceptedAnswer":{"@type":"Answer","text":"不能。本功能先分析每页内容流：水印是「文字指令」（跨页重复、斜排、大字号、浅色文字）时可勾选整段删除；水印印在图片里或页面本身是扫描件时，工具会如实提示去不掉，不会破坏原文件。"}},
+ {"@type":"Question","name":"怎么把身份证号、手机号涂黑？",
+  "acceptedAnswer":{"@type":"Answer","text":"点「涂黑遮挡」→「扫描敏感信息」，工具会识别文字层里的手机号、身份证号、银行卡号、统一社会信用代码、邮箱、¥ 金额与日期（也可填自定义词），命中项默认勾选；扫描件没有文字层，勾上「在预览上拖拽框选」手动画黑框即可。导出时被涂黑的页会整页重新渲染并填黑，遮盖处文字彻底删除，无法复制或搜索；未涂黑的页原样保留文字层。"}},
  {"@type":"Question","name":"压缩后为什么文字不能选中了？",
   "acceptedAnswer":{"@type":"Answer","text":"压缩档位会把每页重新渲染成图片再封装，体积显著下降，但文字层会丢失。需要文字可选时请使用原始导出。"}}]}
 </script>
 
 <section class="seo-note">
-  <h2>PDF 工具 · 合并 拆分 加/去水印 页码 转图片 压缩 签名</h2>
-  <p>这是一款免费在线 PDF 处理工具，把合并、拆分、加水印、去水印、加页码、PDF 转图片、提取文字图片、压缩与电子签名按单一功能入口排列，进来就能找到要用的功能。多个文件导入后进入统一队列，可拖拽重排、删页、旋转、复制页与插入空白页，处理完一次导出。「去水印」会先检测水印是否为内容流中的文字指令：是则勾选去除，否则如实提示去不掉。图片转 PDF 请使用<a href="../studio/?tool=pdf">图片处理工作台</a>。全部处理在浏览器本地完成，文件不上传服务器，打开即用无需注册。</p>
+  <h2>PDF 工具 · 合并 拆分 加/去水印 涂黑 页码 转图片 压缩 签名</h2>
+  <p>这是一款免费在线 PDF 处理工具，把合并、拆分、加水印、去水印、涂黑遮挡、加页码、PDF 转图片、提取文字图片、压缩与电子签名按单一功能入口排列，进来就能找到要用的功能。多个文件导入后进入统一队列，可拖拽重排、删页、旋转、复制页与插入空白页，处理完一次导出。「去水印」会先检测水印是否为内容流中的文字指令：是则勾选去除，否则如实提示去不掉。「涂黑遮挡」自动识别手机号、身份证号、银行卡号、信用代码、邮箱、金额与日期，也可手动框选，涂黑页整页重渲染，遮盖处文字被彻底删除而不仅是盖一个可复制的黑块。图片转 PDF 请使用<a href="../studio/?tool=pdf">图片处理工作台</a>。全部处理在浏览器本地完成，文件不上传服务器，打开即用无需注册。</p>
 </section>
 
 <script src="./pdf.min.js"></script>
@@ -847,6 +950,172 @@ function pdfWmCore(PDFLib){
 }
 if(typeof module !== 'undefined' && module.exports){ module.exports = { pdfWmCore }; }
 /*CORE-END*/
+/*CORE-BEGIN（敏感信息识别 · 纯逻辑，零依赖，node 可单测）*/
+function pdfRedactCore(){
+  /* 顺序即优先级：长且高置信的模式先匹配，后匹配的被已占用区间跳过；
+     guard 用于数字/字母边界校验（避免长串被短模式截断，如 19 位卡号被当成 18 位身份证） */
+  const PATTERNS = [
+    { type: 'idcard', label: '身份证号', re: /\d{17}[\dXx]|\d{15}/g, guard: 'digit' },
+    { type: 'credit', label: '信用代码', re: /[0-9A-HJ-NPQRTUWXY]{2}\d{6}[0-9A-HJ-NPQRTUWXY]{10}/g, guard: 'alnum' },
+    { type: 'bank', label: '银行卡号', re: /\d{16,19}/g, guard: 'digit' },
+    { type: 'phone', label: '手机号', re: /1[3-9]\d{9}/g, guard: 'digit' },
+    { type: 'email', label: '邮箱', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
+    { type: 'money', label: '金额', re: /[¥￥]\s?\d[\d,]*(?:\.\d{1,2})?/g },
+    { type: 'date', label: '日期', re: /(?:19|20)\d{2}[-/.年]\d{1,2}[-/.月]\d{1,2}日?/g },
+  ];
+  function escapeRe(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function keywordsOf(str){
+    return String(str || '').split(/[,，、;；\s]+/).map(s => s.trim()).filter(s => s.length >= 2);
+  }
+  /* 一行文本里的命中：先预设正则、后自定义词，已被占用的区间跳过 */
+  function findMatches(text, keywords){
+    const occupied = new Array(text.length).fill(false);
+    const hits = [];
+    const push = (start, end, type, label) => {
+      for (let i = start; i < end; i++) occupied[i] = true;
+      hits.push({ start, end, type, label });
+    };
+    const free = (s, e) => {
+      for (let i = s; i < e; i++) if (occupied[i]) return false;
+      return true;
+    };
+    const bounded = (s, e, guard) => {
+      if (!guard) return true;
+      const test = guard === 'digit' ? c => /\d/.test(c) : c => /[0-9A-Za-z]/.test(c);
+      const left = s > 0 ? text[s - 1] : '', right = e < text.length ? text[e] : '';
+      return !(left && test(left)) && !(right && test(right));
+    };
+    PATTERNS.forEach(p => {
+      p.re.lastIndex = 0;
+      let m;
+      while ((m = p.re.exec(text))){
+        if (!m[0].length){ p.re.lastIndex++; continue; }
+        const s = m.index, e = s + m[0].length;
+        if (bounded(s, e, p.guard) && free(s, e)) push(s, e, p.type, p.label);
+      }
+    });
+    (keywords || []).forEach(kw => {
+      const re = new RegExp(escapeRe(kw), 'g');
+      let m;
+      while ((m = re.exec(text))){
+        const s = m.index, e = s + kw.length;
+        if (free(s, e)) push(s, e, 'kw', '自定义');
+      }
+    });
+    hits.sort((a, b) => a.start - b.start);
+    return hits;
+  }
+  /* 预览用掩码：证件/卡号只留首尾，邮箱隐去本地部分 */
+  function maskOf(str, type){
+    const t = String(str).trim();
+    if (!t) return '***';
+    if (type === 'phone' && t.length >= 11) return t.slice(0, 3) + '****' + t.slice(-4);
+    if (type === 'email'){
+      const i = t.indexOf('@');
+      return (i > 1 ? t[0] + '***' : '***') + (i >= 0 ? t.slice(i) : '');
+    }
+    if (t.length <= 4) return t[0] + '***';
+    return t.slice(0, 2) + '***' + t.slice(-2);
+  }
+  /* 按基线分行（设备坐标，y 向下为正），行内按 x 排序并记录每段的字符起点 */
+  function groupLines(items){
+    const arr = (items || []).filter(it => it && it.str && it.str.trim() && it.w > 0);
+    arr.sort((a, b) => (a.y - b.y) || (a.x - b.x));
+    const lines = [];
+    let cur = null;
+    arr.forEach(it => {
+      if (!cur || Math.abs(it.y - cur.y) > Math.max(2.5, it.h * 0.45)){
+        cur = { y: it.y, h: it.h || 10, items: [] };
+        lines.push(cur);
+      }
+      cur.items.push(it);
+      cur.h = Math.max(cur.h, it.h || 10);
+    });
+    lines.forEach(l => {
+      l.items.sort((a, b) => a.x - b.x);
+      let text = '';
+      const offs = [];
+      l.items.forEach(it => {
+        offs.push({ start: text.length, item: it });
+        text += it.str;
+        /* 按字宽类别累计 em 宽度，用于把「第 k 个字」换算成行内 x（比等宽插值准得多） */
+        const cum = [0];
+        let t = 0;
+        for (const ch of it.str){ t += emOf(ch); cum.push(t); }
+        it.cum = cum;
+        it.emTotal = t || 1;
+      });
+      l.text = text; l.offs = offs;
+    });
+    return lines;
+  }
+  /* 字宽类别（相对字号）：CJK 全宽 1.0，数字 .556，大写 .65，窄字符 .3 */
+  function emOf(ch){
+    if (/[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60]/.test(ch)) return 1;
+    if (ch === ' ') return .28;
+    if (/[0-9]/.test(ch)) return .556;
+    if (/[@MWmw]/.test(ch)) return .9;
+    if (/[A-Z]/.test(ch)) return .65;
+    if (/[iltfj.,:;'!|()\[\]\/\\-]/.test(ch)) return .3;
+    return .5;
+  }
+  /* 行内第 idx 个字符的 x（越界取行尾） */
+  function charX(line, idx){
+    let acc = 0;
+    for (let i = 0; i < line.offs.length; i++){
+      const o = line.offs[i], len = o.item.str.length;
+      if (idx < acc + len){
+        const k = idx - acc;
+        return o.item.x + o.item.w * ((o.item.cum ? o.item.cum[k] : k) / (o.item.emTotal || len || 1));
+      }
+      acc += len;
+    }
+    const last = line.offs[line.offs.length - 1];
+    return last ? last.item.x + last.item.w : 0;
+  }
+  /* 同一行上水平相邻的命中合并成一个黑块，避免碎裂 */
+  function mergeRects(list){
+    const out = [];
+    list.slice().sort((a, b) => (a.ny - b.ny) || (a.nx - b.nx)).forEach(r => {
+      const t = out[out.length - 1];
+      const sameRow = t && Math.abs(t.ny - r.ny) < 0.006 && Math.abs(t.nh - r.nh) < 0.012;
+      if (sameRow && r.nx >= t.nx && r.nx - (t.nx + t.nw) < 0.006){
+        t.nw = Math.max(t.nw, r.nx + r.nw - t.nx);
+        t.disp = t.disp + ' / ' + r.disp;
+        if (t.type !== r.type) t.type = 'mixed';
+      } else out.push({ ...r });
+    });
+    return out;
+  }
+  /* page: {width,height,items:[{str,x,y,w,h}]} → 归一化黑块 [{nx,ny,nw,nh,type,label,disp}]
+     行内按「等宽字符」插值定位，比例字体会有一字以内的偏移，故左右各留 0.3 字高的余量（宁可多盖不漏盖） */
+  function collectHits(page, keywords){
+    const kws = typeof keywords === 'string' ? keywordsOf(keywords) : (keywords || []);
+    const W = page.width || 1, H = page.height || 1;
+    const out = [];
+    groupLines(page.items).forEach(line => {
+      const h = line.h || 10;
+      const pad = Math.max(1.5, h * 0.3);
+      findMatches(line.text, kws).forEach(m => {
+        const x1 = charX(line, m.start), x2 = charX(line, m.end);
+        const left = Math.max(0, x1 - pad), right = Math.min(W, Math.max(x1 + 1, x2) + pad);
+        out.push({
+          nx: Math.max(0, left / W),
+          ny: Math.max(0, (line.y - h * 0.82) / H),
+          nw: Math.min(1, (right - left) / W),
+          nh: Math.min(1, (h * 1.12) / H),
+          type: m.type, label: m.label,
+          disp: maskOf(line.text.slice(m.start, m.end), m.type),
+        });
+      });
+    });
+    return mergeRects(out);
+  }
+  function countMarks(map){ return Object.keys(map || {}).reduce((s, k) => s + map[k].length, 0); }
+  return { PATTERNS, keywordsOf, findMatches, maskOf, groupLines, charX, emOf, mergeRects, collectHits, countMarks };
+}
+if (typeof module !== 'undefined' && module.exports){ module.exports = { pdfRedactCore }; }
+/*CORE-END*/
 const { PDFDocument, degrees } = PDFLib;
 const A4 = [595.28, 841.89];
 
@@ -870,6 +1139,7 @@ const state = {
   placements: {},  // 页面 uid → [{id,sigId,nx,ny,nw,opacity}]（归一化坐标）
   selStamp: null,
   signHistory: [],
+  nupN: 4,
   exporting: false,
 };
 let uidSeq = 0, fileSeq = 0, sigSeq = 0, stampSeq = 0,
@@ -1255,6 +1525,7 @@ function fitCanvas(){
   canvas.style.height = Math.round(canvas.height * k) + 'px';
   syncSignLayer();
   refreshStamps();
+  refreshRedactLayer();
 }
 window.addEventListener('resize', fitCanvas);
 
@@ -1345,7 +1616,8 @@ document.addEventListener('keydown', e => {
 const panels = {
   merge: 'panelOrganize', split: 'panelSplit', watermark: 'panelWatermark', unwm: 'panelUnwm', number: 'panelNumber',
   meta: 'panelMeta', toimg: 'panelToimg', extract: 'panelExtract',
-  compress: 'panelCompress', sign: 'panelSign',
+  compress: 'panelCompress', sign: 'panelSign', redact: 'panelRedact',
+  form: 'panelForm', nup: 'panelNup',
 };
 /* 旧深链兼容：organize→merge、convert→toimg；topdf 已移交图片处理工作台（/studio/?tool=pdf） */
 const toolAlias = { organize: 'merge', convert: 'toimg' };
@@ -1353,6 +1625,9 @@ const toolAlias = { organize: 'merge', convert: 'toimg' };
 const TOOL_HINTS = {
   merge: ['添加 PDF 开始合并', '点击上传 或 拖拽 PDF 到虚线区域，可一次选择多个文件，按列表顺序合并导出'],
   split: ['添加 PDF 开始拆分', '点击上传 或 拖拽 PDF 到虚线区域，可按页码范围拆开，或全部拆为单页 ZIP'],
+  redact: ['添加 PDF 开始涂黑', '导入后自动扫描手机号/身份证/银行卡等敏感信息，或在预览上拖拽框选，涂黑处文字会被彻底删除'],
+  form: ['添加含表单的 PDF', '导入后可填写的表单域会列在右侧，填完可压平导出（只导出所选文件）'],
+  nup: ['添加 PDF 开始拼版', '一页印 2/4/6/9 张，等比缩放居中，保留文字层，打印省纸'],
 };
 function activateTool(name){
   if (toolAlias[name]) name = toolAlias[name];
@@ -1368,6 +1643,9 @@ function activateTool(name){
   $('emptyBig').textContent = h[0];
   $('emptySmall').textContent = h[1];
   if (name === 'sign') sizeSignPad();
+  if (name !== 'redact') setRedactDraw(false);
+  if (name === 'form') syncFormPanel();
+  if (name === 'nup') updateNupStat();
   fitCanvas();
 }
 $('toolTabs').querySelectorAll('button').forEach(b => b.onclick = () => activateTool(b.dataset.tool));
@@ -1504,6 +1782,271 @@ $('unwmGoBtn').onclick = async () => {
     btn.disabled = false; btn.textContent = '⬇ 去除并下载';
   }
 };
+
+/* ── 涂黑遮挡（G-045）：扫描 → 勾选 / 框选 → 栅格化导出 ── */
+const RD = pdfRedactCore();
+state.redact = {
+  hits: {},     // fileId → { 页序号: [{nx,ny,nw,nh,type,label,disp,on}] }
+  manual: {},   // 页面 uid → [{nx,ny,nw,nh}]
+  draw: false,
+};
+function setRedactDraw(on){
+  if (!state.redact) return;
+  state.redact.draw = !!on;
+  const cb = $('rdDraw');
+  if (cb) cb.checked = state.redact.draw;
+  const layer = $('redactLayer');
+  if (layer) layer.classList.toggle('draw', state.redact.draw);
+  stage.style.cursor = state.redact.draw ? 'crosshair' : '';
+}
+$('rdDraw').onchange = () => {
+  setRedactDraw($('rdDraw').checked);
+  if (state.redact.draw && state.tool !== 'redact') activateTool('redact');
+  refreshRedactLayer();
+};
+/* 当前页要涂黑的内容：自动命中（已勾选）+ 手动画框 */
+function redactMarksForPage(p){
+  const out = [];
+  if (!p) return out;
+  if (p.fileId != null){
+    const per = state.redact.hits[p.fileId];
+    if (per && per[p.no]) per[p.no].forEach(h => { if (h.on) out.push({ nx: h.nx, ny: h.ny, nw: h.nw, nh: h.nh, kind: 'auto' }); });
+  }
+  (state.redact.manual[p.uid] || []).forEach(m => out.push({ nx: m.nx, ny: m.ny, nw: m.nw, nh: m.nh, kind: 'manual' }));
+  return out;
+}
+function refreshRedactLayer(){
+  const layer = $('redactLayer');
+  if (!layer) return;
+  const p = pageByUid(state.cur);
+  const show = state.tool === 'redact' && !!p && canvas.style.display !== 'none' && canvas.width > 0;
+  layer.hidden = !show;
+  if (!show){ layer.innerHTML = ''; return; }
+  const W = parseFloat(canvas.style.width) || canvas.width;
+  const H = parseFloat(canvas.style.height) || canvas.height;
+  layer.style.width = W + 'px';
+  layer.style.height = H + 'px';
+  layer.innerHTML = '';
+  redactMarksForPage(p).forEach(m => {
+    const d = document.createElement('div');
+    d.className = 'rk ' + m.kind;
+    d.style.left = (m.nx * W) + 'px';
+    d.style.top = (m.ny * H) + 'px';
+    d.style.width = (m.nw * W) + 'px';
+    d.style.height = (m.nh * H) + 'px';
+    layer.appendChild(d);
+  });
+  $('rdManualStat').textContent = '当前页框选 ' + ((state.redact.manual[p.uid] || []).length) + ' 处';
+}
+/* 框选拖拽 */
+let rdDrag = null;
+$('redactLayer').addEventListener('pointerdown', e => {
+  if (!state.redact.draw || !state.cur) return;
+  const layer = e.currentTarget;
+  const r = layer.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  rdDrag = {
+    r,
+    nx: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+    ny: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
+    el: document.createElement('div'),
+  };
+  rdDrag.el.className = 'rk drawing';
+  layer.appendChild(rdDrag.el);
+  try { layer.setPointerCapture(e.pointerId); } catch (err) { /* 忽略不支持的环境 */ }
+  e.preventDefault(); e.stopPropagation();
+});
+$('redactLayer').addEventListener('pointermove', e => {
+  if (!rdDrag) return;
+  const r = rdDrag.r;
+  const cx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const cy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  const nx = Math.min(rdDrag.nx, cx), ny = Math.min(rdDrag.ny, cy);
+  rdDrag.last = { nx, ny, nw: Math.abs(cx - rdDrag.nx), nh: Math.abs(cy - rdDrag.ny) };
+  rdDrag.el.style.left = (rdDrag.last.nx * r.width) + 'px';
+  rdDrag.el.style.top = (rdDrag.last.ny * r.height) + 'px';
+  rdDrag.el.style.width = (rdDrag.last.nw * r.width) + 'px';
+  rdDrag.el.style.height = (rdDrag.last.nh * r.height) + 'px';
+  e.preventDefault(); e.stopPropagation();
+});
+$('redactLayer').addEventListener('pointerup', e => {
+  if (!rdDrag) return;
+  const last = rdDrag.last, uid = state.cur;
+  rdDrag = null;
+  e.stopPropagation();
+  if (last && last.nw > 0.004 && last.nh > 0.004 && uid){
+    (state.redact.manual[uid] = state.redact.manual[uid] || []).push(last);
+  }
+  refreshRedactLayer();
+});
+$('rdUndoBtn').onclick = () => {
+  const arr = state.redact.manual[state.cur];
+  if (!arr || !arr.length){ notice('当前页没有框选可撤销', 'warn'); return; }
+  arr.pop();
+  refreshRedactLayer();
+};
+$('rdClearBtn').onclick = () => {
+  const p = pageByUid(state.cur);
+  if (!p || !(state.redact.manual[p.uid] || []).length){ notice('当前页没有框选', 'warn'); return; }
+  delete state.redact.manual[p.uid];
+  refreshRedactLayer();
+};
+$('rdScanBtn').onclick = scanRedact;
+$('rdGoBtn').onclick = exportRedacted;
+async function scanRedact(){
+  if (!state.files.length){ notice('请先添加 PDF 文件', 'warn'); return; }
+  const btn = $('rdScanBtn');
+  btn.disabled = true; btn.textContent = '扫描中…';
+  state.redact.hits = {};
+  const kw = $('rdKw').value;
+  let total = 0, noText = 0, failed = 0;
+  try {
+    for (const f of state.files){
+      const per = {};
+      for (let i = 0; i < f.pageCount; i++){
+        let vp = null, items = [];
+        try {
+          const page = await f.doc.getPage(i + 1);
+          vp = page.getViewport({ scale: 1 });
+          const tc = await page.getTextContent();
+          items = tc.items.map(it => {
+            if (!it.str || !it.str.trim()) return null;
+            const tr = pdfjsLib.Util.transform(vp.transform, it.transform);
+            const h = Math.hypot(tr[2], tr[3]) || it.height || 10;
+            /* item.width 已是该段文字的点宽（viewport scale=1 时等于设备像素宽） */
+            const w = Math.abs(it.width);
+            return { str: it.str, x: tr[4], y: tr[5], w, h };
+          }).filter(Boolean);
+          page.cleanup();
+        } catch (e){ failed++; continue; }
+        if (!items.length){ noText++; continue; }
+        const hits = RD.collectHits({ width: vp.width, height: vp.height, items }, kw);
+        if (hits.length){
+          per[i] = hits.map(h => ({ ...h, on: true }));
+          total += hits.length;
+        }
+        await sleep(0);
+      }
+      if (Object.keys(per).length) state.redact.hits[f.id] = per;
+    }
+    renderRedact();
+    const parts = [];
+    if (total) parts.push('命中 ' + total + ' 处敏感信息');
+    if (noText) parts.push(noText + ' 页无文字层（请框选）');
+    if (failed) parts.push(failed + ' 页解析失败');
+    if (!total && !noText && !failed) parts.push('未发现敏感信息');
+    notice('扫描完成：' + parts.join('，'), total ? 'ok' : 'warn');
+  } finally {
+    btn.disabled = false; btn.textContent = '🔍 扫描敏感信息';
+  }
+}
+function renderRedact(){
+  const files = state.files.filter(f => state.redact.hits[f.id]);
+  $('rdResult').hidden = !files.length;
+  $('rdList').innerHTML = files.map(f => {
+    const per = state.redact.hits[f.id];
+    const pages = Object.keys(per).map(Number).sort((a, b) => a - b);
+    return '<div class="group"><h3>' + esc(f.name) + '</h3>' + pages.map(pi =>
+      '<div class="hint flush" style="margin-left:0">第 ' + (pi + 1) + ' 页</div>' +
+      per[pi].map((h, hi) =>
+        '<label class="switch" style="margin:3px 0;display:flex;align-items:center;gap:6px">' +
+        '<input type="checkbox" data-rf="' + f.id + '" data-rp="' + pi + '" data-ri="' + hi + '"' + (h.on ? ' checked' : '') + '>' +
+        (h.label || '自定义') + ' · ' + esc(h.disp) + '</label>').join('')
+    ).join('') + '</div>';
+  }).join('');
+  updateButtons();
+  refreshRedactLayer();
+}
+$('rdList').addEventListener('change', e => {
+  const rf = e.target.dataset.rf;
+  if (!rf) return;
+  const per = state.redact.hits[rf];
+  const arr = per && per[+e.target.dataset.rp];
+  const item = arr && arr[+e.target.dataset.ri];
+  if (!item) return;
+  item.on = e.target.checked;
+  refreshRedactLayer();
+});
+function canvasToBlob(c, type, q){
+  return new Promise(resolve => {
+    if (c.toBlob) c.toBlob(b => resolve(b), type, q);
+    else {
+      const bin = atob(c.toDataURL(type, q).split(',')[1]);
+      const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      resolve(new Blob([u], { type }));
+    }
+  });
+}
+/* 导出：有涂黑的页整页重渲染 + 填黑（文字层彻底消失），其余页原样复制 */
+async function buildRedacted(f, marksByPage, dpi){
+  const out = await PDFDocument.create();
+  const src = await PDFDocument.load(f.bytes, { ignoreEncryption: true, updateMetadata: false });
+  const scale = dpi / 72;
+  for (let i = 0; i < f.pageCount; i++){
+    const marks = marksByPage[i];
+    if (!marks || !marks.length){
+      const [cp] = await out.copyPages(src, [i]);
+      out.addPage(cp);
+      continue;
+    }
+    const page = await f.doc.getPage(i + 1);
+    const vp = page.getViewport({ scale });
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    g.fillStyle = '#000';
+    marks.forEach(m => {
+      g.fillRect(Math.floor(m.nx * c.width) - 1, Math.floor(m.ny * c.height) - 1,
+        Math.ceil(m.nw * c.width) + 2, Math.ceil(m.nh * c.height) + 2);
+    });
+    page.cleanup();
+    const blob = await canvasToBlob(c, 'image/jpeg', .92);
+    const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+    const p = out.addPage([vp.width / scale, vp.height / scale]);
+    p.drawImage(img, { x: 0, y: 0, width: p.getWidth(), height: p.getHeight() });
+  }
+  return await out.save({ useObjectStreams: false });
+}
+async function exportRedacted(){
+  if (!state.pages.length){ notice('请先导入 PDF', 'warn'); return; }
+  const dpi = +$('rdDpi').value || 200;
+  const jobs = state.files.map(f => {
+    const per = state.redact.hits[f.id] || {};
+    const marksByPage = {};
+    let total = 0;
+    for (let i = 0; i < f.pageCount; i++){
+      const marks = (per[i] || []).filter(h => h.on).map(h => ({ nx: h.nx, ny: h.ny, nw: h.nw, nh: h.nh }));
+      state.pages.filter(p => p.fileId === f.id && p.no === i)
+        .forEach(p => (state.redact.manual[p.uid] || []).forEach(m => marks.push(m)));
+      if (marks.length){ marksByPage[i] = marks; total += marks.length; }
+    }
+    return { f, marksByPage, total };
+  }).filter(j => j.total > 0);
+  if (!jobs.length){ notice('还没有涂黑内容：请先扫描勾选，或在预览上框选', 'warn'); return; }
+  const btn = $('rdGoBtn');
+  btn.disabled = true; btn.textContent = '涂黑中…';
+  const done = [], failed = [];
+  try {
+    for (const job of jobs){
+      try {
+        const bytes = await buildRedacted(job.f, job.marksByPage, dpi);
+        saveBlob(new Blob([bytes], { type: 'application/pdf' }), baseName(job.f.name) + '_涂黑.pdf');
+        done.push(job.f.name + '：' + job.total + ' 处');
+        await sleep(80);
+      } catch (e){
+        failed.push(job.f.name + '：' + (e.message || '处理失败'));
+      }
+    }
+    let msg = done.length ? '已涂黑导出：' + done.join('；') : '';
+    if (failed.length) msg += (msg ? '；' : '') + '失败：' + failed.join('；');
+    notice(msg || '未处理', failed.length ? 'warn' : 'ok');
+  } finally {
+    btn.disabled = false; btn.textContent = '⬇ 涂黑并导出';
+  }
+}
 
 /* ── 页码控件 ── */
 $('numStyle').querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -2407,6 +2950,300 @@ $('signBtn').onclick = async () => {
 };
 
 /* ── 按钮状态 ── */
+/* ── 表单填写（G-046）── */
+const fmState = { fileId: null, inputs: [] };
+
+/* 按能力嗅探字段类型，避免依赖压缩后的类名 */
+function formFieldKind(f){
+  try {
+    if (typeof f.getText === 'function' && typeof f.setText === 'function') return 'text';
+    if (typeof f.isChecked === 'function' && typeof f.check === 'function') return 'check';
+    if (typeof f.getOptions === 'function' && typeof f.select === 'function') return 'choice';
+  } catch (e){ /* 个别域一读就抛错 */ }
+  return '';
+}
+
+function syncFormPanel(){
+  if (state.tool !== 'form') return;
+  const sel = $('fmFile');
+  if (!state.files.length){
+    sel.innerHTML = '<option value="">（先导入 PDF）</option>';
+    $('fmFields').innerHTML = '';
+    $('fmStat').textContent = '导入含表单域的 PDF 后，这里会列出可填写的字段。';
+    fmState.fileId = null; fmState.inputs = [];
+    return;
+  }
+  const keep = fmState.fileId;
+  sel.innerHTML = '';
+  state.files.forEach(f => {
+    const o = document.createElement('option');
+    o.value = String(f.id);
+    o.textContent = f.name + '（' + f.pageCount + ' 页）';
+    sel.appendChild(o);
+  });
+  const pick = state.files.some(f => f.id === keep) ? keep : state.files[0].id;
+  sel.value = String(pick);
+  if (pick !== fmState.fileId || !$('fmFields').children.length) loadFormFields(pick);
+  else fmState.fileId = pick;
+}
+
+async function loadFormFields(fileId){
+  fmState.fileId = fileId; fmState.inputs = [];
+  const box = $('fmFields');
+  box.innerHTML = '';
+  const f = fileById(fileId);
+  if (!f) return;
+  let form;
+  try {
+    const doc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
+    form = doc.getForm();
+  } catch (e){
+    $('fmStat').textContent = '无法读取该文件的表单：' + (e.message || '文件可能已加密');
+    return;
+  }
+  let fields = [];
+  try { fields = form.getFields(); } catch (e){ fields = []; }
+  if (!fields.length){
+    $('fmStat').textContent = '这个 PDF 没有可填写的表单域。扫描件或普通排版文件请用「电子签名」「拼版打印」或「涂黑遮挡」。';
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  let shown = 0;
+  fields.forEach((fld, i) => {
+    const kind = formFieldKind(fld);
+    if (!kind) return;
+    let name = 'field' + i, ro = false;
+    try { name = fld.getName() || name; } catch (e){ /* 忽略 */ }
+    try { ro = typeof fld.isReadOnly === 'function' && fld.isReadOnly(); } catch (e){ /* 忽略 */ }
+    const row = document.createElement('div');
+    row.className = 'row fm-row';
+    const lab = document.createElement('label');
+    lab.textContent = name; lab.title = name; lab.setAttribute('for', 'fmf' + i);
+    let inp;
+    if (kind === 'text'){
+      inp = document.createElement('input');
+      inp.type = 'text';
+      try { inp.value = fld.getText() || ''; } catch (e){ /* 忽略 */ }
+    } else if (kind === 'check'){
+      inp = document.createElement('input');
+      inp.type = 'checkbox';
+      try { inp.checked = !!fld.isChecked(); } catch (e){ /* 忽略 */ }
+    } else {
+      inp = document.createElement('select');
+      const blank = document.createElement('option');
+      blank.value = ''; blank.textContent = '（不选）';
+      inp.appendChild(blank);
+      let opts = [];
+      try { opts = fld.getOptions() || []; } catch (e){ opts = []; }
+      opts.forEach(o => {
+        const op = document.createElement('option');
+        op.value = o; op.textContent = o; inp.appendChild(op);
+      });
+      try { const cur = fld.getSelected(); if (cur && cur.length) inp.value = cur[0]; } catch (e){ /* 忽略 */ }
+    }
+    inp.id = 'fmf' + i;
+    inp.dataset.fname = name;
+    inp.dataset.fkind = kind;
+    if (ro){ inp.disabled = true; inp.title = '只读字段'; }
+    row.appendChild(lab); row.appendChild(inp);
+    frag.appendChild(row);
+    fmState.inputs.push(inp);
+    shown++;
+  });
+  box.appendChild(frag);
+  $('fmStat').textContent = shown
+    ? '共 ' + shown + ' 个可填字段，填好后点下方「导出填写后的 PDF」。'
+    : '这些表单域是按钮或签名域，暂不支持填写。';
+}
+
+async function exportForm(){
+  const f = fileById(fmState.fileId);
+  if (!f){ notice('请先导入 PDF 并选择文件', 'warn'); return; }
+  const btn = $('fmGoBtn'), old = btn.textContent;
+  btn.disabled = true; btn.textContent = '导出中…';
+  const { PDFName, PDFBool, PDFHexString } = PDFLib;
+  /* 内置字体编码不了中文时：直接写 /V(UTF-16) 并删掉旧外观，交给阅读器渲染 */
+  const rawSet = (fld, v) => {
+    fld.acroField.dict.set(PDFName.of('V'), PDFHexString.fromText(v));
+    fld.acroField.dict.delete(PDFName.of('AP'));
+  };
+  try {
+    const doc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
+    const form = doc.getForm();
+    let wide = false;
+    fmState.inputs.forEach(inp => {
+      if (inp.disabled) return;
+      let fld = null;
+      try { fld = form.getField(inp.dataset.fname); } catch (e){ fld = null; }
+      if (!fld) return;
+      const isWide = /[^\x20-\x7e]/.test(inp.value);
+      try {
+        if (inp.dataset.fkind === 'text'){
+          fld.setText(inp.value);
+          if (isWide) wide = true;
+        } else if (inp.dataset.fkind === 'check'){
+          inp.checked ? fld.check() : fld.uncheck();
+        } else if (inp.value){
+          fld.select(inp.value);
+          if (isWide) wide = true;
+        }
+      } catch (e){
+        try { rawSet(fld, inp.value); wide = true; } catch (e2){ /* 放弃该字段 */ }
+      }
+    });
+    let flattened = false;
+    if ($('fmFlat').checked && !wide){
+      try { form.flatten(); flattened = true; } catch (e){ flattened = false; }
+    }
+    if (!flattened){
+      /* 逐域刷新外观（能用内置字体的刷新，中文域已删旧外观） */
+      fmState.inputs.forEach(inp => {
+        if (inp.disabled) return;
+        let fld = null;
+        try { fld = form.getField(inp.dataset.fname); } catch (e){ fld = null; }
+        if (!fld || typeof fld.updateAppearances !== 'function') return;
+        if (/[^\x20-\x7e]/.test(inp.value)) return;
+        try { fld.updateAppearances(); } catch (e){ /* 忽略 */ }
+      });
+      try {
+        form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True);
+      } catch (e){ /* 忽略 */ }
+      /* pdf-lib 保存时会统一刷新外观，含中文会抛 WinAnsi 错——此处跳过统一刷新 */
+      form.updateFieldAppearances = () => {};
+    }
+    const bytes = await doc.save();
+    saveBlob(new Blob([bytes], { type: 'application/pdf' }), baseName(f.name) + '_已填写.pdf');
+    notice(flattened ? '已导出：表单已压平，内容不可再编辑'
+      : (wide ? '已导出：含中文等字符，已保留可编辑域（阅读器会自动更新显示）'
+              : '已导出：保留可编辑表单'), 'ok');
+  } catch (e){
+    notice('导出失败：' + (e.message || '文件可能已加密'), 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = old;
+  }
+}
+$('fmFile').onchange = () => loadFormFields(+$('fmFile').value);
+$('fmGoBtn').onclick = exportForm;
+
+/* ── 拼版打印（G-048）── */
+/*CORE-BEGIN（拼版几何 · 纯函数，node 可单测）*/
+function nupSheetSize(paper){
+  const A4 = [595.28, 841.89], A3 = [841.89, 1190.55];
+  const base = String(paper).slice(0, 2) === 'a3' ? A3 : A4;
+  return String(paper).slice(-1) === 'l' ? [base[1], base[0]] : [base[0], base[1]];
+}
+function nupGrid(per, land){
+  const map = { 2: [1, 2], 4: [2, 2], 6: [2, 3], 9: [3, 3] };
+  const base = map[per] || map[4];
+  let cols = base[0], rows = base[1];
+  if (land && per === 2){ cols = 2; rows = 1; }
+  return { cols, rows };
+}
+function nupGeometry(sheetW, sheetH, cols, rows, gap, pad){
+  return {
+    cols, rows,
+    cellW: (sheetW - pad * 2 - gap * (cols - 1)) / cols,
+    cellH: (sheetH - pad * 2 - gap * (rows - 1)) / rows,
+  };
+}
+function nupCell(i, geo, sheetH, gap, pad){
+  const c = i % geo.cols, r = Math.floor(i / geo.cols);
+  return { x: pad + c * (geo.cellW + gap), y: sheetH - pad - (r + 1) * geo.cellH - r * gap };
+}
+function nupFit(pw, ph, cellW, cellH){
+  const s = Math.min(cellW / pw, cellH / ph);
+  return { w: pw * s, h: ph * s };
+}
+/* 旋转绘制时让框中心仍落在 (cx,cy)：drawPage 绕左下角旋转 */
+function nupOrigin(cx, cy, w, h, rot){
+  const rad = (rot || 0) * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
+  return { x: cx * c + cy * s - w / 2, y: -cx * s + cy * c - h / 2 };
+}
+/*CORE-END*/
+
+function updateNupStat(){
+  if (state.tool !== 'nup') return;
+  const per = state.nupN || 4, total = state.pages.length;
+  $('nupStat').textContent = total
+    ? '共 ' + total + ' 页 → 约 ' + Math.ceil(total / per) + ' 张纸'
+    : '尚未导入文件';
+  $('nupGoBtn').disabled = !total;
+}
+async function doNup(){
+  if (!state.pages.length){ notice('请先导入 PDF', 'warn'); return; }
+  const per = state.nupN || 4;
+  let idx = state.pages.map((_, i) => i);
+  if ($('nupScope').value === 'range'){
+    const set = scopeSet($('nupRange').value, state.pages.length);
+    if (set === undefined){ notice('页码范围格式不正确，示例：1-3,5', 'warn'); return; }
+    if (set) idx = idx.filter(i => set.has(i));
+  }
+  if (!idx.length){ notice('没有可拼版的页面', 'warn'); return; }
+  const btn = $('nupGoBtn'), old = btn.textContent;
+  btn.disabled = true; btn.textContent = '拼版中…';
+  try {
+    const paper = $('nupPaper').value;
+    const size = nupSheetSize(paper);
+    const sheetW = size[0], sheetH = size[1];
+    const grid = nupGrid(per, paper.slice(-1) === 'l');
+    const gap = +$('nupGap').value, pad = +$('nupPad').value;
+    const geo = nupGeometry(sheetW, sheetH, grid.cols, grid.rows, gap, pad);
+    const out = await PDFDocument.create();
+    const cache = new Map();
+    const border = PDFLib.rgb(0.78, 0.8, 0.84);
+    for (let start = 0; start < idx.length; start += per){
+      const sheet = out.addPage([sheetW, sheetH]);
+      for (let k = 0; k < per && start + k < idx.length; k++){
+        const p = state.pages[idx[start + k]];
+        const cell = nupCell(k, geo, sheetH, gap, pad);
+        if ($('nupLine').checked){
+          sheet.drawRectangle({ x: cell.x, y: cell.y, width: geo.cellW, height: geo.cellH,
+            borderColor: border, borderWidth: 0.5 });
+        }
+        if (p.fileId == null) continue;
+        const f = fileById(p.fileId);
+        if (!f) continue;
+        let src = cache.get(f.id);
+        if (!src){
+          try { src = await PDFDocument.load(f.bytes, { ignoreEncryption: true }); }
+          catch (e){ continue; }
+          cache.set(f.id, src);
+        }
+        const sp = src.getPage(p.no);
+        const ep = await out.embedPage(sp);
+        const base = sp.getSize();
+        const rot = ((sp.getRotation().angle || 0) + (p.rot || 0)) % 360;
+        const swap = rot % 180 === 90;
+        const fit = nupFit(swap ? base.height : base.width, swap ? base.width : base.height, geo.cellW, geo.cellH);
+        const cx = cell.x + geo.cellW / 2, cy = cell.y + geo.cellH / 2;
+        if (!rot){
+          sheet.drawPage(ep, { x: cx - fit.w / 2, y: cy - fit.h / 2, width: fit.w, height: fit.h });
+        } else {
+          const o = nupOrigin(cx, cy, fit.w, fit.h, rot);
+          sheet.drawPage(ep, { x: o.x, y: o.y, width: fit.w, height: fit.h, rotate: degrees(rot) });
+        }
+      }
+    }
+    const bytes = await out.save();
+    const fix = state.files.length ? baseName(state.files[0].name) : 'document';
+    saveBlob(new Blob([bytes], { type: 'application/pdf' }), fix + '_拼版' + per + '张.pdf');
+    notice('已导出 ' + out.getPageCount() + ' 页拼版 PDF（每页 ' + per + ' 张）', 'ok');
+  } catch (e){
+    notice('拼版失败：' + (e.message || '文件可能已加密'), 'err');
+  } finally {
+    btn.textContent = old; updateButtons();
+  }
+}
+$('nupN').querySelectorAll('button').forEach(b => b.onclick = () => {
+  state.nupN = +b.dataset.v;
+  $('nupN').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  updateNupStat();
+});
+$('nupScope').onchange = () => { $('nupRangeRow').hidden = $('nupScope').value !== 'range'; };
+$('nupGap').oninput = () => { $('nupGapV').textContent = $('nupGap').value; };
+$('nupPad').oninput = () => { $('nupPadV').textContent = $('nupPad').value; };
+$('nupGoBtn').onclick = doNup;
+
 function updateButtons(){
   const has = state.pages.length > 0;
   const idx = curIndex();
@@ -2420,6 +3257,8 @@ function updateButtons(){
   $('blankBtn').disabled = false;
   $('splitBtn').disabled = !has;
   $('splitAllBtn').disabled = !has;
+  $('rdScanBtn').disabled = !has;
+  $('rdGoBtn').disabled = !has;
   $('exportBtn').disabled = !has || state.exporting;
   $('compressBtn').disabled = !has;
   $('pdfToImgBtn').disabled = !has;
@@ -2442,6 +3281,8 @@ function refreshAll(){
   renderFiles();
   renderPages();
   updateButtons();
+  syncFormPanel();
+  updateNupStat();
 }
 $('undoBtn').onclick = undo;
 
@@ -2451,7 +3292,7 @@ refreshSigList();
 renderPreview();
 applyView();
 
-/* 深链：?tool=merge|split|watermark|number|toimg|extract|compress|sign|meta（旧值 organize/convert 仍兼容） */
+/* 深链：?tool=merge|split|watermark|unwm|redact|number|toimg|extract|compress|sign|meta（旧值 organize/convert 仍兼容） */
 const initTool = new URLSearchParams(location.search).get('tool');
 if (initTool) activateTool(initTool);
 

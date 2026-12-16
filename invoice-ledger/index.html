@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<!--
+  发票台账（G-047）· 数电发票 XML / JSON 批量解析 → 汇总台账 → 导出 CSV
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-16)
+  职责:    批量导入全电发票（数电票）XML 或 JSON，自动取出
+           发票号码 / 开票日期 / 销售方 / 购买方 / 不含税 / 税额 /
+           价税合计 / 项目摘要，按发票号码去重后汇总成台账，
+           一键导出带 BOM 的 CSV（Excel 直接双击打开不乱码）
+  架构:    单文件零依赖；XML 用正则抽叶子节点（不依赖 DOMParser），
+           解析核心 /*CORE-BEGIN*/ 包裹，node 单测抽取执行
+  边界:    只读 XML / JSON。PDF / OFD 发票需先转 XML（OFD 阅读见 roadmap G-053）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
+<meta name="description" content="免费在线发票台账工具：批量导入全电发票（数电票）XML 或 JSON，自动提取发票号码、开票日期、销售方、购买方、金额、税额，按发票号码去重汇总，一键导出 Excel 可用的 CSV 台账。全部浏览器本地处理，发票不上传服务器，无需注册。">
+<title>发票台账 - 数电发票 XML 批量解析 汇总 导出 Excel | AI打工人工具箱</title>
+<meta name="keywords" content="发票台账,数电发票,全电发票,XML发票解析,发票汇总,发票去重,发票导出Excel,报销台账,发票管理,电子发票">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/invoice-ledger/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="发票台账 - 数电发票 XML 批量解析汇总导出 | AI打工人工具箱">
+<meta property="og:description" content="批量导入数电发票 XML/JSON，自动提取号码、日期、购销方、金额税额，去重汇总成台账并导出 Excel 可用的 CSV。全部浏览器本地处理，不上传。">
+<meta property="og:url" content="https://aidagongren.com/invoice-ledger/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3EAI%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"数电发票的 XML 从哪里来？","acceptedAnswer":{"@type":"Answer","text":"在电子发票服务平台或开票软件里下载发票时，选择「XML」格式（与 PDF、OFD 并列交付）。本工具只读 XML 或 JSON，不上传、不联网。"}},
+ {"@type":"Question","name":"支持 PDF 或 OFD 格式的发票吗？","acceptedAnswer":{"@type":"Answer","text":"暂不支持。PDF/OFD 是版式文件，需要先转换成 XML 才能结构化读取；OFD 阅读能力在规划中。扫描件发票请用「报销凭证整理」按图片排版打印。"}},
+ {"@type":"Question","name":"同一张发票导入两次会重复统计吗？","acceptedAnswer":{"@type":"Answer","text":"不会。工具按发票号码自动去重，重复导入只会提示跳过，不会重复计入合计。"}},
+ {"@type":"Question","name":"导出的 CSV 在 Excel 里会乱码吗？","acceptedAnswer":{"@type":"Answer","text":"不会。导出时写入 UTF-8 BOM，Excel 双击即按中文正确解析；金额列保留两位小数，末行为合计。"}}
+]}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"发票台账","url":"https://aidagongren.com/invoice-ledger/",
+ "applicationCategory":"BusinessApplication","operatingSystem":"Any (浏览器)",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "description":"批量解析数电发票 XML/JSON，提取发票要素，去重汇总为台账并导出 CSV，全部在浏览器本地处理。"}
+</script>
+<style>
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--primary-soft:#eff4ff;--ok:#16a34a;
+    --danger:#dc2626;--warn:#d97706;--mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+  button,a,input,label,[role=button]{touch-action:manipulation}
+  :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  [hidden]{display:none!important}
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:99;background:var(--primary);color:#fff;
+    padding:9px 16px;border-radius:8px;text-decoration:none}
+  .skip-link:focus{top:8px}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 24px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:30;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.4px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+
+  main{max-width:1120px;margin:0 auto;padding:18px 24px 40px}
+  .notice{font-size:13px;border-radius:8px;padding:9px 12px;margin-bottom:12px;display:none;border:1px solid var(--line);background:#fff}
+  .notice.show{display:block}
+  .notice.ok{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
+  .notice.warn{border-color:#fde68a;background:#fffbeb;color:#92400e}
+  .notice.err{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+
+  .drop{border:2px dashed var(--line);border-radius:12px;background:rgba(255,255,255,.7);padding:30px 20px;
+    text-align:center;cursor:pointer;transition:border-color .15s,background-color .15s}
+  .drop:hover,.drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  .drop .big{font-size:15px;font-weight:600;color:var(--primary);margin-bottom:6px}
+  .drop .small{font-size:12.5px;color:var(--muted);line-height:1.8}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.4px}
+  .stat .v{font-size:20px;font-weight:700;margin-top:4px;font-family:var(--mono);letter-spacing:-.02em}
+  .stat .v.sm{font-size:16px}
+  .stat.money .v{color:var(--primary)}
+
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 12px}
+  .btn{border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:7px;
+    padding:8px 14px;font-size:13px;cursor:pointer;min-height:36px}
+  .btn:hover:not(:disabled){background:var(--primary-dark);border-color:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--muted);border-color:var(--line)}
+  .btn.ghost:hover:not(:disabled){color:var(--primary);border-color:var(--primary);background:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .bar .grow{margin-left:auto}
+  .bar .tips{font-size:12px;color:var(--muted)}
+
+  .table-wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:900px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{background:#f8fafc;font-size:11.5px;color:var(--muted);font-weight:600;position:sticky;top:0;z-index:1}
+  tbody tr:hover{background:#f8fbff}
+  td.num{text-align:right;font-family:var(--mono)}
+  td.file{max-width:210px;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:11.5px}
+  td.mid{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  .empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
+
+  .seo-note{margin-top:26px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  footer{border-top:1px solid var(--line);margin-top:20px;padding:22px 0 10px;font-size:12.5px;
+    color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
+  @media (max-width:640px){
+    header{padding:12px 16px}
+    main{padding:14px 16px 30px}
+    header .tagline{display:none}
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要功能</a>
+<header>
+  <a class="back" href="./" title="返回工具箱首页">← 返回</a>
+  <div class="logo">AI</div>
+  <h1>发票台账</h1>
+  <div class="tagline">数电发票 XML 批量解析 · 去重汇总 · 导出 Excel</div>
+  <div class="privacy"><span class="dot"></span>本地解析，发票不上传</div>
+</header>
+
+<main id="main">
+  <div class="notice" id="noticeBox"></div>
+
+  <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入发票 XML / JSON 文件">
+    <div class="big">点此选择发票文件，或把文件拖进来</div>
+    <div class="small">支持数电发票 / 全电发票的 <b>.xml</b> 与 <b>.json</b>，可一次多选 · 单文件 ≤ 20MB<br>
+      PDF / OFD 版式发票不含结构化数据，需先在开票平台下载 XML</div>
+  </div>
+  <input type="file" id="fileInput" accept=".xml,text/xml,application/xml,.json,application/json" multiple hidden>
+
+  <div class="stats">
+    <div class="stat"><div class="k">发票张数</div><div class="v" id="stCount">0</div></div>
+    <div class="stat money"><div class="k">价税合计</div><div class="v" id="stTotal">¥0.00</div></div>
+    <div class="stat"><div class="k">不含税金额</div><div class="v sm" id="stAmount">¥0.00</div></div>
+    <div class="stat"><div class="k">税额合计</div><div class="v sm" id="stTax">¥0.00</div></div>
+  </div>
+
+  <div class="bar">
+    <button class="btn" id="csvBtn" disabled>⬇ 导出台账 CSV</button>
+    <button class="btn ghost" id="clearBtn" disabled>清空</button>
+    <span class="tips" id="tipText">导入后按发票号码自动去重</span>
+    <span class="grow"></span>
+    <span class="tips">CSV 带 UTF-8 BOM，Excel 双击即开</span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>发票号码</th><th>开票日期</th><th>销售方</th><th>购买方</th>
+          <th>不含税</th><th>税额</th><th>价税合计</th><th>项目摘要</th><th>来源文件</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="10" class="empty">还没有发票。导入 XML 后，这里会按开票日期排序列出每张发票。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <section class="seo-note">
+    <h2>发票台账能做什么</h2>
+    <p>把开票平台下载的一批数电发票 XML 一起拖进来，工具会读出每张发票的<b>发票号码、开票日期、销售方、购买方、不含税金额、税额、价税合计</b>和项目摘要，按发票号码自动去重，生成一张可以导出的台账表。报销、对账、月末汇总都不用手工抄一遍。</p>
+    <h3>只读 XML / JSON，不上传</h3>
+    <p>解析全部在浏览器里完成，文件不会离开你的电脑；关掉页面数据即消失，不留服务器副本。</p>
+    <h3>和站内其他工具怎么配合</h3>
+    <p>发票照片和截图需要打印报销单时，用「报销凭证整理」自动排版成 A4；扫描件要做成可搜索 PDF 用 PDF 工具的「提取文字」；需要自己开单则用「单据处理」生成报价单、收据、对账单等九类单据。</p>
+    <h2>常见问题</h2>
+    <h3>数电发票的 XML 从哪里来？</h3>
+    <p>在电子发票服务平台或开票软件里下载发票时，选择「XML」格式（与 PDF、OFD 并列交付）。本工具只读 XML 或 JSON，不上传、不联网。</p>
+    <h3>支持 PDF 或 OFD 格式的发票吗？</h3>
+    <p>暂不支持。PDF/OFD 是版式文件，需要先转换成 XML 才能结构化读取；OFD 阅读能力在规划中。扫描件发票请用「报销凭证整理」按图片排版打印。</p>
+    <h3>同一张发票导入两次会重复统计吗？</h3>
+    <p>不会。工具按发票号码自动去重，重复导入只会提示跳过，不会重复计入合计。</p>
+    <h3>导出的 CSV 在 Excel 里会乱码吗？</h3>
+    <p>不会。导出时写入 UTF-8 BOM，Excel 双击即按中文正确解析；金额列保留两位小数，末行为合计。</p>
+  </section>
+
+  <footer>
+    <span>本地处理 · 不上传服务器 · 无需注册</span>
+    <span>发票台账 v1.0.0</span>
+  </footer>
+</main>
+
+<script>
+/* 百度自动推送（与全站一致） */
+(function(){
+  var bp = document.createElement('script');
+  bp.src = 'https://zz.bdstatic.com/linksubmit/push.js';
+  var s = document.getElementsByTagName('script')[0];
+  s.parentNode.insertBefore(bp, s);
+})();
+</script>
+<script>
+/*CORE-BEGIN（发票 XML/JSON 解析 · 纯字符串逻辑，node 可单测）*/
+function invCore(){
+  const norm = s => String(s == null ? '' : s).replace(/[\s\-_.]/g, '').toLowerCase();
+  const unescapeXml = s => String(s)
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+
+  /* 抽取所有「叶子」标签：<Tag>文本</Tag>（忽略自闭合与带子节点的容器） */
+  function leafPairs(xml){
+    const out = [];
+    const re = /<([A-Za-z_][\w:.\-]*)(?:\s[^>]*)?>([^<>]*)<\/\1>/g;
+    let m;
+    while ((m = re.exec(xml))){
+      const v = unescapeXml(m[2]).trim();
+      if (!v) continue;
+      out.push({ name: m[1].replace(/^.*:/, ''), value: v });
+    }
+    return out;
+  }
+
+  /* JSON 发票：递归摊平成同结构 */
+  function jsonPairs(obj, out, depth){
+    out = out || [];
+    if (depth > 8 || obj == null) return out;
+    if (Array.isArray(obj)){ obj.forEach(v => jsonPairs(v, out, (depth || 0) + 1)); return out; }
+    if (typeof obj === 'object'){
+      Object.keys(obj).forEach(k => {
+        const v = obj[k];
+        if (v == null) return;
+        if (typeof v === 'object') jsonPairs(v, out, (depth || 0) + 1);
+        else if (String(v).trim()) out.push({ name: k, value: String(v).trim() });
+      });
+    }
+    return out;
+  }
+
+  const KEYS = {
+    no: ['invoicenumber', 'invoiceno', 'invoicenum', 'invoicecodeandnumber', '发票号码'],
+    date: ['issutime', 'issuetime', 'issuedate', 'invoicedate', 'billingdate', 'requesttime', '开票日期'],
+    seller: ['sellername', 'sellercompanyname', 'sellertaxname', '销售方名称', '销方名称'],
+    buyer: ['buyername', 'buyercompanyname', 'buyertaxname', '购买方名称', '购方名称'],
+    amount: ['totalamwithouttax', 'totalamountwithouttax', 'amountwithouttax', 'netamount', '不含税金额', '合计金额'],
+    tax: ['totaltaxam', 'totaltaxamount', 'taxamount', 'totaltax', '税额合计', '合计税额'],
+    total: ['totaltaxincludedamount', 'totalamountwithtax', 'amountwithtax', 'totalamount', '价税合计', '含税金额'],
+  };
+  /* 兜底用 includes 模糊匹配，但排除语义相反的字段（如「含税合计」不能当成税额） */
+  const EXCLUDE = {
+    amount: ['tax', 'included', 'withtax'],
+    tax: ['included', 'withouttax', 'amountwithout'],
+    no: ['type', 'code', 'date', 'time'],
+  };
+  function pick(pairs, keys, field){
+    for (let i = 0; i < keys.length; i++){
+      const hit = pairs.find(p => norm(p.name) === norm(keys[i]));
+      if (hit) return hit.value;
+    }
+    const bad = EXCLUDE[field] || [];
+    for (let i = 0; i < keys.length; i++){
+      const k = norm(keys[i]);
+      const hit = pairs.find(p => {
+        const n = norm(p.name);
+        return n.includes(k) && !bad.some(b => n.includes(b));
+      });
+      if (hit) return hit.value;
+    }
+    return '';
+  }
+  function money(v){
+    if (v === '' || v == null) return NaN;
+    const n = parseFloat(String(v).replace(/[¥￥,\s]/g, ''));
+    return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+  }
+  function date(v){
+    if (!v) return '';
+    const m = String(v).match(/(\d{4})\D*(\d{1,2})\D*(\d{1,2})/);
+    if (!m) return String(v).slice(0, 10);
+    const p = n => (n.length < 2 ? '0' + n : n);
+    return m[1] + '-' + p(m[2]) + '-' + p(m[3]);
+  }
+  function items(pairs){
+    const re = /^(itemname|goodsname|servicename|项目名称|货物或应税劳务名称)$/;
+    const got = [];
+    pairs.forEach(p => { if (re.test(norm(p.name)) && got.indexOf(p.value) < 0) got.push(p.value); });
+    return got.slice(0, 3).join(' / ');
+  }
+
+  /* 解析单个文件文本 → {ok, inv} / {ok:false, reason} */
+  function parseText(text, filename){
+    const raw = String(text || '').replace(/^\uFEFF/, '');
+    if (!raw.trim()) return { ok: false, reason: '文件是空的' };
+    let pairs = null;
+    const lower = (filename || '').toLowerCase();
+    if (lower.endsWith('.json') || /^\s*[{[]/.test(raw)){
+      try {
+        const obj = JSON.parse(raw);
+        pairs = jsonPairs(obj);
+      } catch (e){
+        return { ok: false, reason: 'JSON 解析失败：' + (e.message || '格式不对') };
+      }
+    } else {
+      pairs = leafPairs(raw);
+    }
+    if (!pairs || !pairs.length) return { ok: false, reason: '没有读到任何字段，可能不是发票 XML' };
+    const inv = {
+      no: pick(pairs, KEYS.no, 'no'),
+      date: date(pick(pairs, KEYS.date, 'date')),
+      seller: pick(pairs, KEYS.seller, 'seller'),
+      buyer: pick(pairs, KEYS.buyer, 'buyer'),
+      amount: money(pick(pairs, KEYS.amount, 'amount')),
+      tax: money(pick(pairs, KEYS.tax, 'tax')),
+      total: money(pick(pairs, KEYS.total, 'total')),
+      items: items(pairs),
+      file: filename || '',
+    };
+    if (!inv.no && !isFinite(inv.total)) return { ok: false, reason: '没识别出发票号码和金额，可能不是发票文件' };
+    if (!isFinite(inv.total) && isFinite(inv.amount)) inv.total = Math.round((inv.amount + (isFinite(inv.tax) ? inv.tax : 0)) * 100) / 100;
+    if (!isFinite(inv.amount) && isFinite(inv.total)) inv.amount = Math.round((inv.total - (isFinite(inv.tax) ? inv.tax : 0)) * 100) / 100;
+    if (!isFinite(inv.tax) && isFinite(inv.total) && isFinite(inv.amount)) inv.tax = Math.round((inv.total - inv.amount) * 100) / 100;
+    return { ok: true, inv };
+  }
+
+  /* 汇总：按发票号码去重（无号码时用日期+销方+金额） */
+  function merge(existing, incoming){
+    const key = inv => inv.no ? 'n:' + inv.no : 'h:' + inv.date + '|' + inv.seller + '|' + inv.total;
+    const map = new Map();
+    existing.forEach(x => map.set(key(x), x));
+    let dup = 0;
+    incoming.forEach(x => {
+      const k = key(x);
+      if (map.has(k)){ dup++; return; }
+      map.set(k, x);
+    });
+    const list = Array.from(map.values()).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.no).localeCompare(String(b.no)));
+    return { list, dup };
+  }
+
+  function sum(list, field){
+    return Math.round(list.reduce((s, x) => s + (isFinite(x[field]) ? x[field] : 0), 0) * 100) / 100;
+  }
+
+  function toCsv(list){
+    const head = ['序号', '发票号码', '开票日期', '销售方', '购买方', '不含税金额', '税额', '价税合计', '项目摘要'];
+    const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [head.map(cell).join(',')];
+    list.forEach((x, i) => {
+      rows.push([i + 1, x.no, x.date, x.seller, x.buyer,
+        isFinite(x.amount) ? x.amount.toFixed(2) : '',
+        isFinite(x.tax) ? x.tax.toFixed(2) : '',
+        isFinite(x.total) ? x.total.toFixed(2) : '',
+        x.items].map(cell).join(','));
+    });
+    rows.push(['合计', '', '', '', '',
+      sum(list, 'amount').toFixed(2), sum(list, 'tax').toFixed(2), sum(list, 'total').toFixed(2), ''].map(cell).join(','));
+    return rows.join('\r\n');
+  }
+
+  return { leafPairs, jsonPairs, parseText, merge, sum, toCsv };
+}
+/*CORE-END*/
+
+const INV = invCore();
+
+/* ── 页面状态 ── */
+const state = { list: [], busy: false };
+
+function $(id){ return document.getElementById(id); }
+let noticeTimer = 0;
+function notice(msg, type){
+  const box = $('noticeBox');
+  clearTimeout(noticeTimer);
+  if (!msg){ box.className = 'notice'; box.textContent = ''; return; }
+  box.className = 'notice show ' + (type || 'ok');
+  box.textContent = msg;
+  noticeTimer = setTimeout(() => { box.className = 'notice'; box.textContent = ''; }, 8000);
+}
+const fmt = n => '¥' + (isFinite(n) ? n : 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+function render(){
+  const list = state.list;
+  $('stCount').textContent = list.length;
+  $('stTotal').textContent = fmt(INV.sum(list, 'total'));
+  $('stAmount').textContent = fmt(INV.sum(list, 'amount'));
+  $('stTax').textContent = fmt(INV.sum(list, 'tax'));
+  $('csvBtn').disabled = !list.length;
+  $('clearBtn').disabled = !list.length;
+  const tb = $('tbody');
+  if (!list.length){
+    tb.innerHTML = '<tr><td colspan="10" class="empty">还没有发票。导入 XML 后，这里会按开票日期排序列出每张发票。</td></tr>';
+    return;
+  }
+  tb.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  list.forEach((x, i) => {
+    const tr = document.createElement('tr');
+    const cells = [
+      { v: i + 1, c: 'num' },
+      { v: x.no || '—', c: 'num' },
+      { v: x.date || '—' },
+      { v: x.seller || '—', c: 'mid' },
+      { v: x.buyer || '—', c: 'mid' },
+      { v: isFinite(x.amount) ? x.amount.toFixed(2) : '—', c: 'num' },
+      { v: isFinite(x.tax) ? x.tax.toFixed(2) : '—', c: 'num' },
+      { v: isFinite(x.total) ? x.total.toFixed(2) : '—', c: 'num' },
+      { v: x.items || '—', c: 'mid' },
+      { v: x.file || '—', c: 'file' },
+    ];
+    cells.forEach(cell => {
+      const td = document.createElement('td');
+      if (cell.c) td.className = cell.c;
+      td.textContent = String(cell.v);
+      if (cell.c === 'mid' || cell.c === 'file') td.title = String(cell.v);
+      tr.appendChild(td);
+    });
+    frag.appendChild(tr);
+  });
+  tb.appendChild(frag);
+}
+
+async function addFiles(fileList){
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  if (state.busy) return;
+  state.busy = true;
+  const fresh = [], bad = [];
+  for (const f of files){
+    if (f.size > 20 * 1024 * 1024){ bad.push(f.name + '（超过 20MB）'); continue; }
+    let text = '';
+    try { text = await f.text(); }
+    catch (e){ bad.push(f.name + '（读取失败）'); continue; }
+    const r = INV.parseText(text, f.name);
+    if (r.ok) fresh.push(r.inv);
+    else bad.push(f.name + '：' + r.reason);
+  }
+  const merged = INV.merge(state.list, fresh);
+  state.list = merged.list;
+  render();
+  state.busy = false;
+  $('tipText').textContent = '已入库 ' + state.list.length + ' 张' + (merged.dup ? ' · 跳过重复 ' + merged.dup + ' 张' : '');
+  const parts = [];
+  if (fresh.length) parts.push('新增 ' + fresh.length + ' 张发票');
+  if (merged.dup) parts.push('跳过重复 ' + merged.dup + ' 张');
+  if (bad.length) parts.push(bad.length + ' 个文件未识别：' + bad.slice(0, 3).join('；') + (bad.length > 3 ? '…' : ''));
+  if (parts.length) notice(parts.join('，'), bad.length ? 'warn' : 'ok');
+}
+
+function exportCsv(){
+  if (!state.list.length) return;
+  const csv = '\uFEFF' + INV.toCsv(state.list);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const d = new Date();
+  const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  a.href = url;
+  a.download = '发票台账_' + stamp + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  notice('已导出 ' + state.list.length + ' 张发票的台账 CSV', 'ok');
+}
+
+const drop = $('drop'), input = $('fileInput');
+drop.onclick = () => input.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); input.click(); } };
+input.onchange = () => { addFiles(input.files); input.value = ''; };
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+$('csvBtn').onclick = exportCsv;
+$('clearBtn').onclick = () => {
+  if (!state.list.length) return;
+  state.list = [];
+  render();
+  $('tipText').textContent = '已清空，可重新导入';
+  notice('已清空台账', 'ok');
+};
+render();
+</script>
+</body>
+</html>

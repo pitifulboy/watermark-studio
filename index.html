@@ -2,10 +2,14 @@
 <!--
   AI 打工人工具箱 · 站点首页
   ─────────────────────────────────────────────────────────
-  版本:    v1.6.1 (2026-12-11)
+  版本:    v1.7.0 (2026-12-16)
   职责:    aidagongren.com 根路径首页，工具导航中枢（含 SEO 头）
   理念:    工具都是 AI 开发的，打工人需要什么就做什么软件
   架构:    单文件零依赖；工具按文件类型分栏目，卡片仅含工具名
+  v1.7.0:  顶栏新增「功能搜索」——按名称/title/data-kw 同义词实时过滤磁贴，
+           命中数实时显示、无结果给引导、Esc 清空、/ 聚焦；
+           移除卡片下方整段功能介绍区（详细功能就在磁贴旁），
+           关键词改由 meta/JSON-LD 承载
   发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages/index.html
   ⚠️ 注意: 请勿在网页编辑模式中打开本文件（会序列化损坏内联样式）
   ─────────────────────────────────────────────────────────
@@ -16,8 +20,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="BPDbT3uPpbOskH3MuaA0rV">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f4f5f7">
-<meta name="description" content="AI 打工人工具箱：免费在线图片处理（加水印、打码、裁剪、旋转、尺寸调整）、拼图切图（含自由拼图）、EXIF 清除、PDF 工具（合并、拆分、加水印、去水印、页码、转图片、压缩、签名）、单据处理（报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条）、报销凭证整理（发票截图自动排版打印）、二维码、文本对比等工具，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
-<meta name="keywords" content="AI工具箱,在线图片工具,PDF工具,免费图片处理,图片加水印,图片压缩,PDF合并,PDF转图片,PDF去水印,二维码生成,报价单生成器,送货单模板,本地处理不上传" data-page-node-id="Db651DrDDVHVfw9yxZL0HD">
+<meta name="description" content="AI 打工人工具箱：免费在线图片处理（加水印、打码、裁剪、旋转、尺寸调整）、拼图切图（含自由拼图）、EXIF 清除、PDF 工具（合并、拆分、加水印、去水印、涂黑遮挡、表单填写、页码、转图片、压缩、拼版、签名）、单据处理（报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条）、发票台账（数电发票 XML 批量解析去重导出）、报销凭证整理（发票截图自动排版打印）、二维码、文本对比等工具，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
+<meta name="keywords" content="AI工具箱,在线图片工具,PDF工具,免费图片处理,图片加水印,图片压缩,PDF合并,PDF转图片,PDF去水印,PDF涂黑,敏感信息涂抹,PDF表单填写,PDF拼版,发票台账,数电发票,二维码生成,报价单生成器,送货单模板,本地处理不上传" data-page-node-id="Db651DrDDVHVfw9yxZL0HD">
 <meta name="applicable-device" content="pc,mobile" data-page-node-id="8DSWrcsMDLgFS8iWBG4WIb">
 <link rel="canonical" href="https://aidagongren.com/" data-page-node-id="tKC7QwGt22LitG62wm92g3">
 <meta property="og:type" content="website" data-page-node-id="SiCzO0VuQJ8hUhSUVGjXYA">
@@ -52,6 +56,19 @@
     display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
     font-family:var(--mono);letter-spacing:.5px;flex-shrink:0}
   header h1{font-size:17px;font-weight:700;letter-spacing:.5px}
+  /* 功能搜索（v1.7.0）：置顶常驻，边滚边搜 */
+  header .search{margin-left:auto;position:relative;display:flex;align-items:center}
+  header .search svg{position:absolute;left:11px;width:15px;height:15px;stroke:var(--muted);
+    fill:none;stroke-width:2;stroke-linecap:round;pointer-events:none}
+  header #toolSearch{width:288px;max-width:44vw;border:1px solid var(--line);background:#fff;
+    border-radius:8px;padding:8px 34px 8px 33px;font-size:14px;color:var(--ink);min-height:38px}
+  header #toolSearch::placeholder{color:#94a3b8}
+  header #toolSearch::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none} /* 用自有 × 按钮 */
+  header #toolSearch:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  header .search .clr{position:absolute;right:7px;border:none;background:none;color:var(--muted);
+    cursor:pointer;font-size:17px;line-height:1;padding:4px 6px;display:none}
+  header .search .clr:hover{color:var(--ink)}
+  header .search.has .clr{display:block}
 
   /* ── Hero ───────────────────────── */
   .hero{max-width:1080px;margin:0 auto;padding:88px 32px 48px}
@@ -97,7 +114,6 @@
   .mt-core{grid-column:1;grid-row:1/4;background:#1d4ed8}
   .mt-core svg{width:36px;height:36px}
   .mt-core b{font-size:17px;letter-spacing:.08em}
-  .mt-core span{font-size:10.5px;font-weight:400;opacity:.82}
   .tool-hub a:focus-visible{outline:3px solid #fff;outline-offset:-3px}
   /* 两行变体（拼图：核磁贴 + 4 模贴）与通栏变体（PDF：核磁贴 + 9 模贴，按通俗功能命名） */
   .hubM.h2r{grid-template-rows:1fr 1fr;height:150px}
@@ -105,23 +121,28 @@
   .hubM.w9{grid-template-columns:1.15fr 1fr 1fr 1fr;height:224px}
   .hubM.w9 .mt:last-child{grid-column:span 2}
   .hubM.w9n .mt:last-child{grid-column:auto} /* 9 子磁贴：4列×3行恰好填满，无需跨列 */
+  .hubM.w10{grid-template-columns:1.15fr 1fr 1fr 1fr;height:224px}
+  .hubM.w10 .mt-core{grid-row:1/3} /* 10 子磁贴：大磁贴占 2 行，余 10 格恰好填满 4×3 */
   .tool-hub.wide{grid-column:1/-1}
   @media(max-width:600px){
     .hubM{height:192px}
     .hubM.h2r{height:128px}
     .hubM.w9{height:192px}
+    .hubM.w10{height:192px}
     .mt{gap:5px}
     .mt svg{width:18px;height:18px}
     .mt b{font-size:11.5px}
     .mt-core svg{width:30px;height:30px}
     .mt-core b{font-size:15px}
-    .mt-core span{font-size:9.5px}
   }
   @media (prefers-reduced-motion: reduce){.tool-hub{animation:none}}
 
-  /* ── SEO 功能说明区 ───────────────────────── */
-  .seo-note{max-width:1080px;margin:0 auto;padding:8px 32px 36px;font-size:13.5px;color:var(--muted);line-height:1.8}
-  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .tool.wide{grid-column:1/-1}
+
+  /* ── 搜索结果状态 ───────────────────────── */
+  .search-count{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .search-empty{border:1px dashed var(--line);border-radius:10px;padding:26px 20px;text-align:center;
+    font-size:14px;color:var(--muted);line-height:1.9}
 
   /* ── 页脚 ───────────────────────── */
   footer{border-top:1px solid var(--line);padding:26px 32px 40px;max-width:1080px;margin:0 auto;
@@ -135,7 +156,8 @@
     main{padding:0 22px 26px}
     header{padding:12px 22px}
     .tool{padding:13px 14px;font-size:14px}
-    .seo-note{padding:8px 22px 30px}
+    header .search{flex:1 1 100%;margin-left:0}
+    header #toolSearch{width:100%;max-width:none}
     footer{padding:24px 22px 36px}
   }
   /* ── 无障碍 / 移动端基线 ── */
@@ -143,11 +165,12 @@
     padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
   .skip-link:focus{top:0}
   button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  [hidden]{display:none!important} /* 搜索过滤用：flex/grid 卡片默认 display 会盖掉 hidden */
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite",
  "name":"AI 打工人工具箱","url":"https://aidagongren.com/",
- "description":"免费在线图片与文档处理工具合集：加水印、压缩、裁剪旋转、拼图与自由拼图、打码、EXIF 清除、favicon 生成、PDF 合并拆分加水印去水印页码转图片压缩签名、报价单送货单收据装箱单报销单对账单工资条等九种单据生成、报销凭证整理自动排版、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册。",
+ "description":"免费在线图片与文档处理工具合集：加水印、压缩、裁剪旋转、拼图与自由拼图、打码、EXIF 清除、favicon 生成、PDF 合并拆分加水印去水印涂黑遮挡表单填写页码转图片压缩拼版签名、报价单送货单收据装箱单报销单对账单工资条等九种单据生成、发票台账（数电票 XML 去重汇总导出）、报销凭证整理自动排版、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册。",
  "inLanguage":"zh-CN"}
 </script>
 <script type="application/ld+json">
@@ -157,7 +180,7 @@
  {"@type":"ListItem","position":2,"name":"拼图与切图","url":"https://aidagongren.com/collage/"},
  {"@type":"ListItem","position":3,"name":"EXIF 隐私清除","url":"https://aidagongren.com/exif/"},
  {"@type":"ListItem","position":4,"name":"网站图标生成","url":"https://aidagongren.com/favicon/"},
- {"@type":"ListItem","position":5,"name":"PDF 工具（合并/拆分/加水印/去水印/页码/转图片/压缩/签名）","url":"https://aidagongren.com/pdf-studio/"},
+ {"@type":"ListItem","position":5,"name":"PDF 工具（合并/拆分/加水印/去水印/涂黑遮挡/页码/转图片/压缩/签名）","url":"https://aidagongren.com/pdf-studio/"},
  {"@type":"ListItem","position":6,"name":"二维码生成识别","url":"https://aidagongren.com/qrcode/"},
  {"@type":"ListItem","position":7,"name":"文本差异比对","url":"https://aidagongren.com/text-diff/"},
  {"@type":"ListItem","position":8,"name":"发票排版打印","url":"https://aidagongren.com/photo-print/"},
@@ -170,7 +193,8 @@
  {"@type":"ListItem","position":15,"name":"Markdown 转 Word","url":"https://aidagongren.com/md-to-docx/"},
  {"@type":"ListItem","position":16,"name":"CSV/JSON/YAML 互转","url":"https://aidagongren.com/table-convert/"},
  {"@type":"ListItem","position":17,"name":"单据处理（报价单/送货单/收据/装箱单/报销单/押金收条/采购单/对账单/工资条生成）","url":"https://aidagongren.com/quote/"},
- {"@type":"ListItem","position":18,"name":"报销凭证整理（发票截图自动排版A4打印）","url":"https://aidagongren.com/voucher/"}]}
+ {"@type":"ListItem","position":18,"name":"报销凭证整理（发票截图自动排版A4打印）","url":"https://aidagongren.com/voucher/"},
+ {"@type":"ListItem","position":19,"name":"发票台账（数电发票XML批量解析、去重汇总、导出Excel）","url":"https://aidagongren.com/invoice-ledger/"}]}
 </script>
 </head>
 <body data-page-node-id="5JbZnC4yXvOcAr5uOZ9G5J">
@@ -179,6 +203,12 @@
 <header data-page-node-id="8TK4qJrBZtR8yE1cyPwoJI">
   <div class="logo" data-page-node-id="M1BTV2luPgVjy7GMHh2K8O">AI</div>
   <h1 data-page-node-id="xWIVH1Fi1DwxbdOSTahPUQ">AI 打工人工具箱</h1>
+  <div class="search" id="searchBox">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+    <input id="toolSearch" type="search" placeholder="搜索功能，如：水印 / PDF / 工资条" aria-label="搜索工具功能"
+      autocomplete="off" spellcheck="false">
+    <button class="clr" id="searchClear" type="button" aria-label="清空搜索">×</button>
+  </div>
 </header>
 
 <section class="hero" data-page-node-id="mqx6dH1UdoIBD4FjpTTAFv">
@@ -187,28 +217,30 @@
 </section>
 
 <main id="main" data-page-node-id="XGsKSUq9vSElp3rQ1NADw0">
+  <p class="search-count" id="searchCount" aria-live="polite" hidden></p>
+  <p class="search-empty" id="searchEmpty" hidden></p>
   <section class="sec" data-page-node-id="AhiByrLd5h3w8jpx5oj5px">
     <div class="sec-head" data-page-node-id="Yx4LRMyQVDC125UzAD5hkA"><h3 data-page-node-id="kUdi4TPDcCaxJVQQWAMQiF">图片工具</h3><span class="count" data-page-node-id="mF6hnSU5huYQmvn7YjP20t">7</span></div>
     <div class="grid" data-page-node-id="krFYwLGeu8jJSFDvSywfNo">
       <div class="tool-hub" role="group" aria-label="图片处理：大磁贴进入工作台，小磁贴直达加水印、打码、旋转、裁剪、尺寸、图片转PDF功能">
         <div class="hubM">
-          <a class="mt mt-core" href="./studio/" title="进入图片处理工作台">
+          <a class="mt mt-core" href="./studio/" title="进入图片处理工作台" data-kw="图片 照片 图片处理 批处理 编辑">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.8"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
-            <b>图片处理</b><span>水印 · 打码 · 裁剪 一站式</span>
+            <b>图片处理</b>
           </a>
-          <a class="mt mt-wm" href="./studio/?tool=watermark"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 1 1-12 0c0-3.5 3-6 6-10z"/></svg><b>加水印</b></a>
-          <a class="mt mt-mo" href="./studio/?tool=mosaic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><b>打码</b></a>
-          <a class="mt mt-ro" href="./studio/?tool=rotate"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v4h-4"/></svg><b>旋转</b></a>
-          <a class="mt mt-cr" href="./studio/?tool=crop"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2v15h15"/><path d="M2 7h15v15"/></svg><b>裁剪</b></a>
-          <a class="mt mt-rs" href="./studio/?tool=resize"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L9 11M3 17v-4M3 17h4M21 7l-6 6M21 7v4M21 7h-4"/></svg><b>尺寸</b></a>
-          <a class="mt mt-pdf" href="./studio/?tool=pdf"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg><b>转PDF</b></a>
+          <a class="mt mt-wm" href="./studio/?tool=watermark" data-kw="水印 logo 文字水印 图片水印 批量"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 1 1-12 0c0-3.5 3-6 6-10z"/></svg><b>加水印</b></a>
+          <a class="mt mt-mo" href="./studio/?tool=mosaic" data-kw="马赛克 打码 模糊 遮挡 隐私"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><b>打码</b></a>
+          <a class="mt mt-ro" href="./studio/?tool=rotate" data-kw="旋转 翻转 镜像 方向"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v4h-4"/></svg><b>旋转</b></a>
+          <a class="mt mt-cr" href="./studio/?tool=crop" data-kw="裁剪 裁切 剪切"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2v15h15"/><path d="M2 7h15v15"/></svg><b>裁剪</b></a>
+          <a class="mt mt-rs" href="./studio/?tool=resize" data-kw="压缩 改大小 图片压缩 像素 分辨率 尺寸调整"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L9 11M3 17v-4M3 17h4M21 7l-6 6M21 7v4M21 7h-4"/></svg><b>尺寸</b></a>
+          <a class="mt mt-pdf" href="./studio/?tool=pdf" data-kw="图片转pdf jpg转pdf 合成pdf 合并 图片"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg><b>转PDF</b></a>
         </div>
       </div>
       <div class="tool-hub" role="group" aria-label="拼图与切图：大磁贴进入拼图工坊，小磁贴直达宫格拼图、长图拼接、自由拼图、九宫格切图">
         <div class="hubM h2r">
-          <a class="mt mt-core" href="./collage/" title="进入拼图工坊">
+          <a class="mt mt-core" href="./collage/" title="进入拼图工坊" data-kw="拼图 拼贴 长图 九宫格 切图 图集">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></svg>
-            <b>拼图与切图</b><span>拼图 · 长图 · 切图 一站式</span>
+            <b>拼图与切图</b>
           </a>
           <a class="mt" href="./collage/?mode=grid" title="宫格拼图：多张图按模板排版成一张"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 12v9"/></svg><b>宫格拼图</b></a>
           <a class="mt" href="./collage/?mode=long" title="长图拼接：多张图竖向接成一张长图"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="17" width="16" height="4" rx="1"/></svg><b>长图拼接</b></a>
@@ -216,27 +248,28 @@
           <a class="mt" href="./collage/?mode=cut" title="九宫格切图：一张图切成朋友圈九宫格"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg><b>九宫格切图</b></a>
         </div>
       </div>
-      <a class="tool" href="./exif/" data-page-node-id="FggMw2LSoHvGK47MyIJbAD"><span class="st" aria-hidden="true" data-page-node-id="Yk1FWiiSOloZGvRlq4eOIA"></span>EXIF 隐私清除<span class="arr" aria-hidden="true" data-page-node-id="kiPucLzvoE2Im6n1JOnTDi">→</span></a>
-      <a class="tool" href="./favicon/" data-page-node-id="sJZVbCLphosUWe3EAOKwqh"><span class="st" aria-hidden="true" data-page-node-id="x3KgYYBxGsKvwjABUoDZqj"></span>网站图标生成<span class="arr" aria-hidden="true" data-page-node-id="SbT3WVgAUEmSaETh0F3h7L">→</span></a>
-      <a class="tool" href="./photo-print/"><span class="st" aria-hidden="true"></span>发票排版打印<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./voucher/"><span class="st" aria-hidden="true"></span>报销凭证整理<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./sign-pad/"><span class="st" aria-hidden="true"></span>电子签名板<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./exif/" data-kw="exif gps 定位 隐私 照片信息 元数据" data-page-node-id="FggMw2LSoHvGK47MyIJbAD"><span class="st" aria-hidden="true" data-page-node-id="Yk1FWiiSOloZGvRlq4eOIA"></span>EXIF 隐私清除<span class="arr" aria-hidden="true" data-page-node-id="kiPucLzvoE2Im6n1JOnTDi">→</span></a>
+      <a class="tool" href="./favicon/" data-kw="favicon ico 图标 网站图标 logo" data-page-node-id="sJZVbCLphosUWe3EAOKwqh"><span class="st" aria-hidden="true" data-page-node-id="x3KgYYBxGsKvwjABUoDZqj"></span>网站图标生成<span class="arr" aria-hidden="true" data-page-node-id="SbT3WVgAUEmSaETh0F3h7L">→</span></a>
+      <a class="tool" href="./photo-print/" data-kw="发票 打印 排版 a4 拼版 扫描件"><span class="st" aria-hidden="true"></span>发票排版打印<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./voucher/" data-kw="报销 凭证 发票 排版 打印 附件 封面"><span class="st" aria-hidden="true"></span>报销凭证整理<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./sign-pad/" data-kw="签名 手写 电子签名 签字 透明png"><span class="st" aria-hidden="true"></span>电子签名板<span class="arr" aria-hidden="true">→</span></a>
     </div>
   </section>
 
   <section class="sec" data-page-node-id="2sk1QgbINCCr8uhyJTwFSL">
-    <div class="sec-head" data-page-node-id="g9qWjQqyqJrncxfdmZcEaL"><h3 data-page-node-id="IduR9jkwg0ucDnucou2fxo">PDF 工具</h3><span class="count" data-page-node-id="lvgFzucHujfR3fNc9o5fvK">9</span></div>
+    <div class="sec-head" data-page-node-id="g9qWjQqyqJrncxfdmZcEaL"><h3 data-page-node-id="IduR9jkwg0ucDnucou2fxo">PDF 工具</h3><span class="count" data-page-node-id="lvgFzucHujfR3fNc9o5fvK">10</span></div>
     <div class="grid" data-page-node-id="FkRokPtnSNpUSfZVLexvtE">
-      <div class="tool-hub wide" role="group" aria-label="PDF 工具：大磁贴进入 PDF 处理，小磁贴直达合并、拆分、加水印、去水印、加页码、PDF 转图片、提取文字图片、压缩、电子签名功能">
-        <div class="hubM w9 w9n">
-          <a class="mt mt-core" href="./pdf-studio/" title="进入 PDF 处理">
+      <div class="tool-hub wide" role="group" aria-label="PDF 工具：大磁贴进入 PDF 处理，小磁贴直达合并、拆分、加水印、去水印、涂黑遮挡、加页码、PDF 转图片、提取文字图片、压缩、电子签名功能">
+        <div class="hubM w10">
+          <a class="mt mt-core" href="./pdf-studio/" title="进入 PDF 处理" data-kw="pdf 文档 pdf处理">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg>
-            <b>PDF 处理</b><span>合并 拆分 水印 · 一站式</span>
+            <b>PDF 处理</b>
           </a>
           <a class="mt" href="./pdf-studio/?tool=merge" title="合并 PDF：多个文件按顺序合成一个"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="14" rx="1"/><rect x="11" y="7" width="10" height="14" rx="1"/></svg><b>合并 PDF</b></a>
           <a class="mt" href="./pdf-studio/?tool=split" title="拆分 PDF：按页码范围拆开或全部拆为单页"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.2 7.6 20 19"/><path d="M8.2 16.4 20 5"/></svg><b>拆分 PDF</b></a>
           <a class="mt" href="./pdf-studio/?tool=watermark" title="加水印：文字/图片水印，平铺或单个"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 1 1-12 0c0-3.5 3-6 6-10z"/></svg><b>加水印</b></a>
           <a class="mt" href="./pdf-studio/?tool=unwm" title="去水印：检测文字型水印并整段去除，图片/扫描型水印如实提示去不掉"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 1 1-12 0c0-3.5 3-6 6-10z"/><path d="M3 3l18 18"/></svg><b>去水印</b></a>
+          <a class="mt" href="./pdf-studio/?tool=redact" title="涂黑遮挡：扫描手机号/身份证/银行卡等敏感信息，或手动框选，遮盖处文字彻底删除"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h10M7 14h6"/><path d="M3 3l18 18"/></svg><b>涂黑遮挡</b></a>
           <a class="mt" href="./pdf-studio/?tool=number" title="加页码：页码与贝茨编号"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L7 20M17 4l-2 16M4 9h17M3 15h17"/></svg><b>加页码</b></a>
           <a class="mt" href="./pdf-studio/?tool=toimg" title="PDF 转图片：导出 PNG/JPG，可选清晰度与页码范围"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 15l-5-5-9 9"/></svg><b>PDF 转图片</b></a>
           <a class="mt" href="./pdf-studio/?tool=extract" title="提取文字图片：提取全部文字与内嵌图片"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 10h16"/><path d="M4 14h10"/><path d="M4 18h7"/></svg><b>提取文字图片</b></a>
@@ -248,13 +281,14 @@
   </section>
 
   <section class="sec">
-    <div class="sec-head"><h3>单据工具</h3><span class="count">9</span></div>
+    <div class="sec-head"><h3>单据工具</h3><span class="count">10</span></div>
     <div class="grid">
+      <a class="tool wide" href="./invoice-ledger/" data-kw="发票 台账 报销 数电发票 全电发票 xml json 汇总 去重 excel 进项 销项"><span class="st" aria-hidden="true"></span>发票台账<span class="arr" aria-hidden="true">→</span></a>
       <div class="tool-hub wide" role="group" aria-label="单据处理：大磁贴进入单据处理，小磁贴直达报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条">
         <div class="hubM w9 w9n">
-          <a class="mt mt-core" href="./quote/" title="进入单据处理">
+          <a class="mt mt-core" href="./quote/" title="进入单据处理" data-kw="单据 报价 收据 对账 工资 报销 采购 送货 装箱 发票 表格">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h7M9 17h7"/></svg>
-            <b>单据处理</b><span>九类单据 · 大写金额 一站式</span>
+            <b>单据处理</b>
           </a>
           <a class="mt" href="./quote/?type=quote" title="报价单：含有效期与折扣税率，合计自动转中文大写"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><b>报价单</b></a>
           <a class="mt" href="./quote/?type=delivery" title="送货单：签收区当场签字确认"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="7" width="13" height="9" rx="1"/><path d="M14.5 10h4l3 3v3h-7"/><circle cx="6" cy="18.5" r="1.6"/><circle cx="17.5" cy="18.5" r="1.6"/></svg><b>送货单</b></a>
@@ -272,29 +306,24 @@
   <section class="sec" data-page-node-id="r4rwhvDFnHCnxFii1QqVJ0">
     <div class="sec-head" data-page-node-id="0tyzeFLSFp6TRERONc5kUM"><h3 data-page-node-id="1545GXDj8fcyDHJbrAlgUW">文本与数据工具</h3><span class="count" data-page-node-id="aBL3uj6sJLzCCk55emxorp">8</span></div>
     <div class="grid" data-page-node-id="IqgpN0eb1dEepHuJfeRh0w">
-      <a class="tool" href="./text-diff/" data-page-node-id="UEj7Ep8Pu7VpWxdlLyAkwz"><span class="st" aria-hidden="true" data-page-node-id="xheHpLM6v7CbsXfOaRCx3E"></span>文本差异比对<span class="arr" aria-hidden="true" data-page-node-id="ePPTpAms2WiFqmXgPKQIKU">→</span></a>
-      <a class="tool" href="./json-format/"><span class="st" aria-hidden="true"></span>JSON 格式化<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./regex-test/"><span class="st" aria-hidden="true"></span>正则测试<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./encode-tool/"><span class="st" aria-hidden="true"></span>编码转换<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./datetime-tool/"><span class="st" aria-hidden="true"></span>时间戳与日期<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./text-clean/"><span class="st" aria-hidden="true"></span>字数统计清洗<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./md-to-docx/"><span class="st" aria-hidden="true"></span>Markdown 转 Word<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./table-convert/"><span class="st" aria-hidden="true"></span>CSV/JSON/YAML 互转<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./text-diff/" data-kw="diff 对比 比较 差异 文本对比 代码对比" data-page-node-id="UEj7Ep8Pu7VpWxdlLyAkwz"><span class="st" aria-hidden="true" data-page-node-id="xheHpLM6v7CbsXfOaRCx3E"></span>文本差异比对<span class="arr" aria-hidden="true" data-page-node-id="ePPTpAms2WiFqmXgPKQIKU">→</span></a>
+      <a class="tool" href="./json-format/" data-kw="json 格式化 校验 美化 压缩"><span class="st" aria-hidden="true"></span>JSON 格式化<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./regex-test/" data-kw="regex 正则 匹配 表达式"><span class="st" aria-hidden="true"></span>正则测试<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./encode-tool/" data-kw="base64 url unicode jwt 编码 解码 进制 转换 哈希"><span class="st" aria-hidden="true"></span>编码转换<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./datetime-tool/" data-kw="时间戳 日期 计算 工作日 转换 时区"><span class="st" aria-hidden="true"></span>时间戳与日期<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./text-clean/" data-kw="字数 统计 清洗 繁简 转换 去空行 去重"><span class="st" aria-hidden="true"></span>字数统计清洗<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./md-to-docx/" data-kw="markdown md docx word 转换 文档"><span class="st" aria-hidden="true"></span>Markdown 转 Word<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./table-convert/" data-kw="csv json yaml excel 表格 转换 互转 数据"><span class="st" aria-hidden="true"></span>CSV/JSON/YAML 互转<span class="arr" aria-hidden="true">→</span></a>
     </div>
   </section>
 
   <section class="sec">
     <div class="sec-head"><h3>其他工具</h3><span class="count">1</span></div>
     <div class="grid">
-      <a class="tool" href="./qrcode/" data-page-node-id="G6tGW9kvy1IBE6rbxKs2k5"><span class="st" aria-hidden="true" data-page-node-id="3Ru9P6BCPWKvsDj1juyZnU"></span>二维码生成识别<span class="arr" aria-hidden="true" data-page-node-id="mFDJNuEHlNIsthC70EByET">→</span></a>
+      <a class="tool" href="./qrcode/" data-kw="二维码 qr 生成 识别 解析 扫码" data-page-node-id="G6tGW9kvy1IBE6rbxKs2k5"><span class="st" aria-hidden="true" data-page-node-id="3Ru9P6BCPWKvsDj1juyZnU"></span>二维码生成识别<span class="arr" aria-hidden="true" data-page-node-id="mFDJNuEHlNIsthC70EByET">→</span></a>
     </div>
   </section>
 </main>
-
-<section class="seo-note" data-page-node-id="ZUzJ8hrrYEahKWVJ7L4HDg">
-  <h2 data-page-node-id="uK6AOVdVEYThAO0jCaPVH2">免费在线图片与 PDF 处理工具合集</h2>
-  <p data-page-node-id="isZWNRkh8b5NVph2HECb9H">AI 打工人工具箱收录打工人日常最常用的文件处理工具：图片处理（加水印、打码、裁剪、旋转、尺寸调整同页连续完成）、拼图切图、EXIF 隐私清除、favicon 网站图标生成、发票排版打印、报销凭证整理（报销截图与发票照片批量导入自动排版 A4、自动附件编号、封面汇总页）、电子签名板，以及 PDF 合并拆分、PDF 加水印页码、PDF 去水印（检测文字指令型水印并整段去除，图片/扫描型水印如实提示）、PDF 转图片、图片转 PDF、PDF 压缩、PDF 提取、PDF 电子签名，另有 JSON 格式化、正则测试、编码转换、时间戳与日期计算、字数统计清洗、Markdown 转 Word、CSV/JSON/YAML 互转、二维码生成识别、文本差异比对与单据处理（在线生成报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条九种单据，自动计算合计与中文大写金额，工资条 Excel 批量导入，打印存 PDF 或导出 Excel）。所有工具全部在浏览器本地处理，文件不上传服务器，隐私安全，免费使用无需注册，打开即用。</p>
-</section>
 
 <footer data-page-node-id="luj4yV1AbK65kMQMVXFSRg">
   <span class="priv" data-page-node-id="eqAlgjLGgTimIRy698wq2s">所有工具均在浏览器本地运行，数据不出设备</span>
@@ -303,6 +332,72 @@
   <div style="margin-top:14px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted,#9aa3b2)"><span id="busuanzi_container_site_pv" style="display:none">本站总访问量 <span id="busuanzi_value_site_pv"></span> 次</span><span id="busuanzi_container_site_uv" style="display:none"> · <span id="busuanzi_value_site_uv"></span> 位访客</span></div>
 </footer>
 
+
+<script>
+/* 功能搜索（v1.7.0）：按名称 / title / 同义词实时过滤磁贴；Esc 清空，/ 聚焦 */
+(function(){
+  var input = document.getElementById('toolSearch');
+  if (!input) return;
+  var box = document.getElementById('searchBox');
+  var clearBtn = document.getElementById('searchClear');
+  var main = document.getElementById('main');
+  var countEl = document.getElementById('searchCount');
+  var emptyEl = document.getElementById('searchEmpty');
+  var secs = [].slice.call(main.querySelectorAll('section.sec'));
+  var tiles = [].slice.call(main.querySelectorAll('.tool, .mt'));
+  var slice = function(list){ return [].slice.call(list); };
+
+  /* 预取匹配文本：可见名称（含核心磁贴副标题）+ title 说明 + data-kw 同义词 */
+  tiles.forEach(function(el){
+    el.__hay = (el.textContent + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('data-kw') || ''))
+      .toLowerCase().replace(/\s+/g, ' ');
+  });
+  /* 栏目标题右侧的计数：搜索时显示命中数，清空后还原 */
+  secs.forEach(function(sec){
+    var el = sec.querySelector('.sec-head .count');
+    if (el) sec.__count = { el: el, text: el.textContent };
+  });
+
+  function apply(){
+    var raw = input.value.trim();
+    var toks = raw ? raw.toLowerCase().split(/\s+/).filter(Boolean) : [];
+    var total = 0;
+    secs.forEach(function(sec){
+      var shown = 0;
+      slice(sec.querySelectorAll('.tool, .mt')).forEach(function(el){
+        var hit = !toks.length || toks.every(function(t){ return el.__hay.indexOf(t) >= 0; });
+        el.hidden = !hit;
+        if (hit) shown++;
+      });
+      /* 磁贴组内一个都没命中时整组隐藏，避免空网格占位 */
+      slice(sec.querySelectorAll('.tool-hub')).forEach(function(hub){
+        hub.hidden = !slice(hub.querySelectorAll('.mt')).some(function(x){ return !x.hidden; });
+      });
+      sec.hidden = toks.length > 0 && shown === 0;
+      if (!sec.hidden) total += shown;
+      if (sec.__count) sec.__count.el.textContent = toks.length ? shown : sec.__count.text;
+    });
+    box.classList.toggle('has', !!raw);
+    countEl.hidden = !toks.length;
+    countEl.textContent = toks.length ? '找到 ' + total + ' 个功能' : '';
+    emptyEl.hidden = !toks.length || total > 0;
+    if (toks.length && total === 0){
+      emptyEl.textContent = '没有找到「' + raw + '」，试试「水印」「PDF」「工资条」「二维码」。';
+    }
+  }
+
+  input.addEventListener('input', apply);
+  input.addEventListener('keydown', function(e){
+    if (e.key === 'Escape'){ input.value = ''; apply(); input.blur(); }
+  });
+  clearBtn.addEventListener('click', function(){ input.value = ''; apply(); input.focus(); });
+  document.addEventListener('keydown', function(e){
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(tag)){ e.preventDefault(); input.focus(); }
+  });
+  apply();
+})();
+</script>
 
 <!-- 百度自动推送：用户访问即向百度提交本页 URL -->
 <script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>

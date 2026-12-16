@@ -17,7 +17,7 @@
 
 ## PDF 工具
 
-- [PDF 处理](https://aidagongren.com/pdf-studio/)（原：PDF 工作台）：按单一功能命名的 PDF 工具，入口一目了然——合并 PDF（多文件按顺序合成一个）、拆分 PDF（按页码范围或全部拆单页 ZIP）、加水印（文字/图片、平铺/单个、范围边距）、**去水印**（先检测每页内容流：水印为「文字指令」时列出候选——跨页重复/斜排/大字号/浅色短文本——勾选后整段删除文字指令与水印/图章注释；水印印在图片里或扫描件会如实提示「去不掉」，不破坏原文件）、加页码（页码/贝茨编号）、PDF 转图片（72/96/150/300 DPI、页码范围）、提取文字图片、压缩（DPI 档位与自定义画质）、电子签名（拖放定位、缩放、透明度、多枚盖章）。深链 `?tool=merge|split|watermark|unwm|number|toimg|extract|compress|sign|meta`
+- [PDF 处理](https://aidagongren.com/pdf-studio/)（原：PDF 工作台）：按单一功能命名的 PDF 工具，入口一目了然——合并 PDF（多文件按顺序合成一个）、拆分 PDF（按页码范围或全部拆单页 ZIP）、加水印（文字/图片、平铺/单个、范围边距）、**去水印**（先检测每页内容流：水印为「文字指令」时列出候选——跨页重复/斜排/大字号/浅色短文本——勾选后整段删除文字指令与水印/图章注释；水印印在图片里或扫描件会如实提示「去不掉」，不破坏原文件）、**涂黑遮挡**（识别文字层里的手机号/身份证号/银行卡号/统一社会信用代码/邮箱/¥金额/日期并默认勾选，可加自定义词与预览拖拽框选；涂黑页整页重渲染后填黑，遮盖处文字彻底删除不可复制，未涂黑页原样复制保留文字层）、加页码（页码/贝茨编号）、PDF 转图片（72/96/150/300 DPI、页码范围）、提取文字图片、压缩（DPI 档位与自定义画质）、**表单填写**（读取 PDF 表单域——文本/复选/单选/下拉，中文按 /V+NeedAppearances 保真，可选压平，只导出所选文件）、**拼版打印**（一页印 2/4/6/9 张，A4/A3 横纵、间距与边距可调、可选裁切边框，等比缩放居中且保留文字层）、电子签名（拖放定位、缩放、透明度、多枚盖章）。深链 `?tool=merge|split|watermark|unwm|redact|form|number|toimg|extract|compress|nup|sign|meta`
 - 图片转 PDF 归入[图片处理工作台](https://aidagongren.com/studio/?tool=pdf)（与加水印、打码、裁剪同一编辑器，单图 1 页 / 多图逐页）
 - 旧版独立页（[PDF 合并拆分](https://aidagongren.com/pdf-merge/)、[PDF 加水印页码](https://aidagongren.com/pdf-stamp/)、[PDF 转图片](https://aidagongren.com/pdf-to-image/)、[图片转 PDF](https://aidagongren.com/image-to-pdf/)、[PDF 压缩](https://aidagongren.com/pdf-compress/)、[PDF 提取](https://aidagongren.com/pdf-extract/)、[PDF 电子签名](https://aidagongren.com/pdf-sign/)）已全部并入对应工作台，链接自动跳转。
 
@@ -29,3 +29,4 @@
 ## 单据处理（原：单据工坊）
 
 - [单据处理](https://aidagongren.com/quote/)：一页九单在线生成报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条——表单填写、行项目自动算金额、自动合计与中文大写金额（央行票据规则）、单据编号自动生成（QT/SH/RC/PL/BX/YJ/PO/DZ/GZ+日期+序号）、多公司抬头预设、A4 实时预览；报销单自动统计单据张数、对账单支持期初余额与滚动余额、工资条支持 Excel/CSV 批量导入（表头含姓名即可，应发工资/基本工资自动识别，一页 6 条带裁切线）；打印对话框「另存为 PDF」输出文字可复制的单据（系统字体渲染），SheetJS 导出 Excel；localStorage 自动存草稿，单据 JSON 可导出给同事改；全部本地处理
+- [发票台账](https://aidagongren.com/invoice-ledger/)：批量导入数电发票（全电发票）XML 或 JSON，自动提取发票号码、开票日期、销售方、购买方、不含税金额、税额、价税合计与项目摘要，按发票号码自动去重，按日期倒序汇总为台账，一键导出带 UTF-8 BOM 的 CSV（Excel 双击即开，末行合计）；只读 XML/JSON，PDF/OFD 版式发票需先在开票平台下载 XML；全部本地解析不上传
