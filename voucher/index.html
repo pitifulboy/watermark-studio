@@ -162,6 +162,10 @@
   .lb-close:hover{background:rgba(255,255,255,.28)}
   .lb-hint{color:#94a3b8;font-size:11.5px}
   .qitem .th{cursor:zoom-in}
+  /* 拖拽调序 */
+  .qitem.dragging{opacity:.35}
+  .qitem.drop-before{box-shadow:0 -3px 0 0 var(--primary)}
+  .qitem.drop-after{box-shadow:0 3px 0 0 var(--primary)}
   @media print{.lightbox{display:none!important}}
   .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
     padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
@@ -232,7 +236,7 @@
     <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple hidden>
 
     <div id="queueWrap" hidden>
-      <div class="sec-t">凭证队列<span style="font-weight:400;color:var(--muted);font-size:11.5px" id="qCount"></span>
+      <div class="sec-t">凭证队列<span style="font-weight:400;color:var(--muted);font-size:11.5px" id="qCount"></span><span style="font-weight:400;color:var(--muted);font-size:11px">拖拽可调序</span>
         <button class="ibtn danger" id="btnClearAll" type="button" style="margin-left:auto">清空全部</button></div>
       <div class="queue" id="queue"></div>
       <div class="frow" style="margin-top:10px">
@@ -995,7 +999,7 @@ function renderQueue(){
   const inv = IMGS.filter(x => x.kind === 'inv').length;
   $('qCount').textContent = '（' + IMGS.length + ' 个：发票 ' + inv + ' · 截图 ' + (IMGS.length-inv) + '）';
   $('qStat').textContent = '发票 = 单独占 1 块 · 截图 = ' + (OPT.perBlock==='auto' ? '自动 3~5' : OPT.perBlock) + ' 张并排占 1 块（点队列里的 发票/截图 按钮可改）';
-  $('queue').innerHTML = IMGS.map((im,i) => '<div class="qitem">'
+  $('queue').innerHTML = IMGS.map((im,i) => '<div class="qitem" draggable="true" data-qi="' + i + '">'
     + '<span class="no">' + (i+1) + '</span>'
     + '<img class="th" src="' + im.url + '" alt="" data-lb="' + i + '" title="点击放大复核（←/→ 切换，Esc 关闭）">'
     + '<div class="meta"><div class="nm">' + escHtml(im.name) + '</div>'
@@ -1005,8 +1009,8 @@ function renderQueue(){
     + 'title="布局调整：发票 = 单独占一个 A5 块；截图 = 与其他截图并排拼在一个 A5 块。点击切换">'
     + (im.kind==='inv' ? '发票' : '截图') + '</button>'
     + '<button data-rot="' + i + '" title="旋转 90°">⟳</button>'
-    + '<button data-up="' + i + '" title="上移">↑</button>'
-    + '<button data-dn="' + i + '" title="下移">↓</button>'
+    + '<button data-up="' + i + '" title="上移一位">↑</button>'
+    + '<button data-dn="' + i + '" title="下移一位">↓</button>'
     + '<button class="del" data-del="' + i + '" title="删除">×</button>'
     + '</div></div>').join('');
 }
@@ -1043,6 +1047,59 @@ $('btnClearAll').onclick = () => {
   renderQueue(); renderPreview();
   toast('已清空');
 };
+
+/* ── 拖拽调序：拖缩略图到目标位置，落点蓝线指示；一次拖放替代 ↑↓ 连点 ── */
+let dragIdx = -1;
+function dragMark(idx, cls){
+  $('queue').querySelectorAll('.qitem').forEach(el => {
+    el.classList.remove('drop-before', 'drop-after');
+    if(el.dataset.qi === String(idx) && cls) el.classList.add(cls);
+  });
+}
+function dragReset(){
+  dragIdx = -1;
+  $('queue').querySelectorAll('.qitem').forEach(el =>
+    el.classList.remove('dragging', 'drop-before', 'drop-after'));
+}
+$('queue').addEventListener('dragstart', e => {
+  const item = e.target.closest('.qitem');
+  if(!item) return;
+  dragIdx = +item.dataset.qi;
+  item.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try{ e.dataTransfer.setData('text/plain', item.dataset.qi); }catch(err){}
+});
+$('queue').addEventListener('dragover', e => {
+  if(dragIdx < 0) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const item = e.target.closest('.qitem');
+  if(!item || +item.dataset.qi === dragIdx){ dragMark(-1, null); return; }
+  const r = item.getBoundingClientRect();
+  dragMark(+item.dataset.qi, e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+});
+$('queue').addEventListener('drop', e => {
+  if(dragIdx < 0) return;
+  e.preventDefault();
+  const item = e.target.closest('.qitem');
+  if(item && +item.dataset.qi !== dragIdx){
+    const target = +item.dataset.qi;
+    const r = item.getBoundingClientRect();
+    let to = e.clientY < r.top + r.height / 2 ? target : target + 1;
+    if(to > dragIdx) to--;                        /* 移除自身后的索引修正 */
+    if(to !== dragIdx && to !== dragIdx + 1){
+      const moved = IMGS.splice(dragIdx, 1)[0];
+      IMGS.splice(to, 0, moved);
+      OPT.sort = 'manual';                        /* 与 ↑↓ 一致：调序即转手动 */
+      $('f_sort').value = 'manual';
+      saveOpt();
+      renderQueue(); renderPreview();
+      toast('已调序，分块与页码已重排');
+    }
+  }
+  dragReset();
+});
+$('queue').addEventListener('dragend', dragReset);
 
 /* ── 设置同步 ── */
 function syncOptForm(){
