@@ -244,7 +244,23 @@
 
 <footer>© 发票排版打印 · 所有处理均在浏览器本地完成，适合报销发票、证件、截图等敏感图片批量排版。<span id="busuanzi_container_page_pv" style="display:none;color:#9aa3b2;font-family:ui-monospace,Consolas,monospace;font-size:12px"> · 本页访问 <span id="busuanzi_value_page_pv"></span> 次</span></footer>
 
-<script src="pdf-lib.min.js"></script>
+<script>
+/* ── pdf-lib 惰性加载：首屏零库，点击生成 PDF 时按需拉取 ── */
+let _pdflibP = null;
+function ensurePDFLib(){
+  if(window.PDFLib) return Promise.resolve(true);
+  if(!_pdflibP){
+    _pdflibP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/pdf-lib.min.js';
+      s.onload = () => window.PDFLib ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _pdflibP = null; rej(new Error('组件加载失败')); };
+      document.head.appendChild(s);
+    }).catch(e => { return false; });
+  }
+  return _pdflibP;
+}
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const MM_PER_INCH = 25.4;
@@ -512,6 +528,9 @@ $('pdfBtn').onclick = async () => {
   if (!n) return;
   const btn = $('pdfBtn'); btn.disabled = true; btn.textContent = '⏳ 正在生成…';
   try {
+    btn.textContent = '⏳ 加载组件…';
+    if(!await ensurePDFLib()){ btn.disabled = false; btn.textContent = '⬇ 导出多页 PDF'; return; }
+    btn.textContent = '⏳ 正在生成…';
     const { PDFDocument, rgb, StandardFonts } = PDFLib;
     const doc = await PDFDocument.create();
     doc.setTitle('图片A4排版打印');

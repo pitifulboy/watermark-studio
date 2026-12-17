@@ -337,8 +337,6 @@
   <div class="lb-hint">← / → 或两侧按钮切换 · Esc 关闭</div>
 </div>
 
-<script src="./pdf.min.js"></script>
-<script src="./jszip.min.js"></script>
 <script>
 /*CORE-BEGIN（纯逻辑，node 可单测）*/
 'use strict';
@@ -843,6 +841,22 @@ if(typeof module !== 'undefined' && module.exports){
 /*UI-BEGIN（界面 + 交互 + 渲染）*/
 'use strict';
 const $ = id => document.getElementById(id);
+/* ── pdf.js + JSZip 惰性加载：首屏零库，首次导入文件时按需拉取 ── */
+let _vlibsP = null;
+function ensureVLibs(){
+  if(window.pdfjsLib && window.JSZip) return Promise.resolve(true);
+  if(!_vlibsP){
+    toast('加载处理组件…');
+    _vlibsP = Promise.all([
+      new Promise((res, rej) => { const s=document.createElement('script'); s.src='../vendor/pdf.min.js'; s.onload=res; s.onerror=()=>{ _vlibsP=null; rej(new Error('pdf.js')); }; document.head.appendChild(s); }),
+      new Promise((res, rej) => { const s=document.createElement('script'); s.src='../vendor/jszip.min.js'; s.onload=res; s.onerror=()=>{ _vlibsP=null; rej(new Error('JSZip')); }; document.head.appendChild(s); }),
+    ]).then(() => {
+      try { pdfjsLib.GlobalWorkerOptions.workerSrc = '../vendor/pdf.worker.min.js'; } catch(e){}
+      return true;
+    }).catch(e => { toast('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _vlibsP;
+}
 const LS_KEY = 'voucher_settings_v2';
 
 let IMGS = []; /* {url,w,h,name,sizeKB,kind:'inv'|'shot',time,uploadIdx,isPdf,bytes,type} */
@@ -920,6 +934,7 @@ async function addFiles(list){
     /^image\//.test(f.type) || /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
   if(!files.length){ toast('请选择图片（JPG / PNG / WebP 等）或 PDF'); return; }
   if(IMGS.length + files.length > 200){ toast('最多 200 个文件'); return; }
+  if(!await ensureVLibs()) return;
   busy++;
   toast('正在导入 ' + files.length + ' 个文件…');
   for(const f of files){
@@ -1395,7 +1410,7 @@ function startGuide(){
 document.getElementById('guideBtn').onclick = startGuide;
 
 /* ── 初始化 ── */
-if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js';
+/* workerSrc 已在 ensureVLibs 惰性加载后设置 */
 applyPrintPaper();
 syncOptForm();
 renderQueue();

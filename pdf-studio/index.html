@@ -743,9 +743,6 @@
   <p>这是一款免费在线 PDF 处理工具，把合并、拆分、加水印、去水印、涂黑遮挡、加页码、PDF 转图片、提取文字图片、压缩与电子签名按单一功能入口排列，进来就能找到要用的功能。多个文件导入后进入统一队列，可拖拽重排、删页、旋转、复制页与插入空白页，处理完一次导出。「去水印」会先检测水印是否为内容流中的文字指令：是则勾选去除，否则如实提示去不掉。「涂黑遮挡」自动识别手机号、身份证号、银行卡号、信用代码、邮箱、金额与日期，也可手动框选，涂黑页整页重渲染，遮盖处文字被彻底删除而不仅是盖一个可复制的黑块。图片转 PDF 请使用<a href="../studio/?tool=pdf">图片处理工作台</a>。全部处理在浏览器本地完成，文件不上传服务器，打开即用无需注册。</p>
 </section>
 
-<script src="./pdf.min.js"></script>
-<script src="./pdf-lib.min.js"></script>
-<script src="./jszip.min.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -1139,11 +1136,28 @@ function pdfRedactCore(){
 }
 if (typeof module !== 'undefined' && module.exports){ module.exports = { pdfRedactCore }; }
 /*CORE-END*/
-const { PDFDocument, degrees } = PDFLib;
-const A4 = [595.28, 841.89];
-
-/* pdf.js worker：加载失败降级主线程 */
-try { pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.js'; } catch (e) { /* file:// 降级 */ }
+/* ── vendor 惰性加载：首屏零库，首次添加文件时按需拉取（pdf.js 读 + pdf-lib 写 + JSZip 打包）── */
+let PDFDocument, degrees, WM;
+let _libsP = null;
+function ensureLibs(){
+  if(window.__libsReady) return Promise.resolve(true);
+  if(!_libsP){
+    notice('加载处理组件…');
+    _libsP = Promise.all([
+      new Promise((res, rej) => { const s=document.createElement('script'); s.src='../vendor/pdf.min.js'; s.onload=res; s.onerror=()=>{ _libsP=null; rej(new Error('pdf.js')); }; document.head.appendChild(s); }),
+      new Promise((res, rej) => { const s=document.createElement('script'); s.src='../vendor/pdf-lib.min.js'; s.onload=res; s.onerror=()=>{ _libsP=null; rej(new Error('pdf-lib')); }; document.head.appendChild(s); }),
+      new Promise((res, rej) => { const s=document.createElement('script'); s.src='../vendor/jszip.min.js'; s.onload=res; s.onerror=()=>{ _libsP=null; rej(new Error('JSZip')); }; document.head.appendChild(s); }),
+    ]).then(() => {
+      try { pdfjsLib.GlobalWorkerOptions.workerSrc = '../vendor/pdf.worker.min.js'; } catch(e){}
+      ({ PDFDocument, degrees } = PDFLib);
+      WM = pdfWmCore(PDFLib);
+      window.__libsReady = true;
+      return true;
+    }).catch(e => { notice('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _libsP;
+}
+let A4 = [595.28, 841.89];
 
 /* ── 状态 ── */
 const state = {
@@ -1239,6 +1253,7 @@ async function addFiles(list){
   const pdfs = arr.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
   if (!pdfs.length){ notice('请选择 PDF 文件', 'warn'); return; }
   if (state.files.length + pdfs.length > 20) notice('最多支持 20 个 PDF，超出部分会忽略', 'warn');
+  if(!await ensureLibs()) return;
   const addedFiles = [];
   for (const f of pdfs){
     if (state.files.length >= 20) break;
@@ -1702,7 +1717,7 @@ $('wmFile').onchange = async () => {
 };
 
 /* ── 去水印：检测 → 勾选 → 去除下载 ── */
-const WM = pdfWmCore(PDFLib);
+/* WM 已在 ensureLibs 惰性加载后赋值 */
 state.unwm = {};   // fileId → {status:'text'|'clean'|'scan'|'error', cands, annots, checked:Set, pickAnnots}
 $('unwmScanBtn').onclick = scanUnwm;
 async function scanUnwm(){

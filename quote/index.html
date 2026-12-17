@@ -316,7 +316,6 @@
 </section>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="./xlsx.full.min.js"></script>
 <script>
 /*CORE-BEGIN（纯逻辑，node 可单测）*/
 'use strict';
@@ -586,6 +585,22 @@ if(typeof module !== 'undefined' && module.exports){
 /*UI-BEGIN（界面 + 交互 + 渲染）*/
 'use strict';
 const $ = id => document.getElementById(id);
+/* ── SheetJS 惰性加载：首屏零库，首次导入/导出 Excel 时按需拉取 ── */
+let _xlsxP = null;
+function ensureXLSX(){
+  if(window.XLSX) return Promise.resolve(true);
+  if(!_xlsxP){
+    toast('加载 Excel 组件…');
+    _xlsxP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/xlsx.full.min.js';
+      s.onload = () => window.XLSX ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _xlsxP = null; rej(new Error('组件加载失败')); };
+      document.head.appendChild(s);
+    }).catch(e => { toast('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _xlsxP;
+}
 const LS_KEY = 'quote_workbench_v1', LS_CO = 'quote_companies_v1', LS_SEQ = 'quote_seq_v1';
 
 let S = loadState();
@@ -1101,8 +1116,9 @@ $('btnPayClear').onclick = () => {
   renderPayTable(); scheduleSave(); renderPreview(); toast('名单已清空');
 };
 $('btnPayImport').onclick = () => $('payFile').click();
-$('payFile').onchange = e => {
+$('payFile').onchange = async e => {
   const f = e.target.files[0]; if(!f) return;
+  if(!await ensureXLSX()){ e.target.value=''; return; }
   const rd = new FileReader();
   rd.onload = () => {
     try{
@@ -1169,7 +1185,8 @@ $('btnPdf').onclick = () => {
 };
 
 /* ── Excel 导出（SheetJS，行项目/工资表 + 单据信息双工作表） ── */
-$('btnXlsx').onclick = () => {
+$('btnXlsx').onclick = async () => {
+  if(!await ensureXLSX()) return;
   const data = collectData();
   if(data.docType === 'payslip'){ exportPayXlsx(data); return; }
   const t = calcTotals(data.docType, data.items, data.discountType, data.discountVal, data.taxRate, data.opening);
