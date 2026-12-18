@@ -161,6 +161,22 @@
     color:#fff;font-size:20px;width:38px;height:38px;border-radius:8px;z-index:201}
   .lb-close:hover{background:rgba(255,255,255,.28)}
   .lb-hint{color:#94a3b8;font-size:11.5px}
+  /* 框选取数：选框层与图片精确重合（显示尺寸由 JS 显式设定） */
+  #lbWrap{position:relative;display:none;line-height:0}
+  #lbOv{position:absolute;inset:0;cursor:crosshair;touch-action:none;display:none}
+  #lbOv.on{display:block}
+  #lbSel{position:absolute;display:none;border:1.5px dashed #f97316;background:rgba(249,115,22,.14);pointer-events:none}
+  #lbSel.busy{border-color:#f59e0b;animation:vbus 1s infinite}
+  @keyframes vbus{50%{opacity:.45}}
+  #lbOcr.act{background:#2563eb;color:#fff;border-color:#2563eb}
+  /* 金额明细：框选/手动录入，合计自动同步封面 */
+  .amt-row{display:flex;gap:8px;align-items:center;margin-top:6px}
+  .amt-row .amt-v{width:110px;font-family:var(--mono);padding:5px 8px;border:1px solid var(--line);border-radius:5px}
+  .amt-row .amt-n{flex:1;padding:5px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px;min-width:0}
+  .amt-sum{display:flex;justify-content:space-between;align-items:center;margin-top:8px;
+    padding:7px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:13px}
+  .amt-sum b{font-family:var(--mono);color:#1d4ed8}
+  .amt-empty{color:var(--muted);font-size:12px;padding:4px 0}
   .qitem .th{cursor:zoom-in}
   /* 拖拽调序 */
   .qitem.dragging{opacity:.35}
@@ -293,6 +309,10 @@
       <div class="frow"><div class="fi"><label>报销事由</label><input id="f_rReason" type="text" placeholder="如：12 月市内交通费"></div></div>
       <div class="frow"><div class="fi"><label>金额合计（元，大写自动生成）</label><input id="f_rAmount" type="number" min="0" step="0.01"></div></div>
     </div>
+    <div class="sec-t">金额明细<span style="font-weight:400;color:var(--muted);font-size:11px">点大图里的「框选取数」自动录入，或手动添加</span>
+      <button class="ibtn" id="btnAmtAdd" type="button" style="margin-left:auto">+ 添加</button></div>
+    <div id="amtList"></div>
+    <div class="amt-sum" id="amtSumRow" hidden><span>合计（自动写入封面金额）</span><b id="amtSumV">￥0.00</b></div>
   </section>
 
   <section class="panel" aria-label="A4 预览">
@@ -332,9 +352,13 @@
   <button class="lb-close" id="lbClose" type="button" aria-label="关闭放大">×</button>
   <button class="lb-nav l" id="lbPrev" type="button" aria-label="上一张">‹</button>
   <button class="lb-nav r" id="lbNext" type="button" aria-label="下一张">›</button>
-  <img id="lbImg" src="" alt="凭证大图">
-  <div class="lb-bar"><span class="no" id="lbNo"></span><span id="lbSeq"></span><span class="nm" id="lbName"></span></div>
-  <div class="lb-hint">← / → 或两侧按钮切换 · Esc 关闭</div>
+  <div id="lbWrap">
+    <img id="lbImg" src="" alt="凭证大图">
+    <div id="lbOv"><div id="lbSel"></div></div>
+  </div>
+  <div class="lb-bar"><span class="no" id="lbNo"></span><span id="lbSeq"></span><span class="nm" id="lbName"></span>
+    <button class="ibtn" id="lbOcr" type="button" title="在图上框选金额区域，识别后填入金额明细（本机识别，文件不上传）">框选取数</button></div>
+  <div class="lb-hint">← / → 或两侧按钮切换 · Esc 关闭 · 框选模式可拖拽框选金额</div>
 </div>
 
 <script>
@@ -1230,6 +1254,21 @@ function coverPageHtml(opts){
   const row = (l,v,big) => '<tr>'
     + '<td style="border:0.8pt solid #94a3b8;background:#eff6ff;padding:9pt 12pt;font-size:10.5pt;font-weight:600;width:130pt;color:#334155">'+l+'</td>'
     + '<td style="border:0.8pt solid #94a3b8;padding:9pt 12pt;font-size:'+(big?'12pt':'10.5pt')+';'+(big?'font-weight:700':'')+'">'+v+'</td></tr>';
+  /* 金额明细表：有明细时打印到封面（框选取数 + 手动录入共用） */
+  const items = (OPT.amts || []).filter(a => Number(a.v) > 0);
+  let detail = '';
+  if(items.length){
+    const th = t => '<th style="border:0.8pt solid #94a3b8;background:#f1f5f9;padding:5pt 8pt;font-size:9pt;text-align:left;color:#475569">'+t+'</th>';
+    const td = (t,w) => '<td style="border:0.8pt solid #cbd5e1;padding:4pt 8pt;font-size:9pt;'+(w?'width:'+w+'pt':'')+'">'+t+'</td>';
+    detail = '<div style="margin-top:14pt">'
+      + '<div style="font-size:10pt;font-weight:700;color:#334155;margin-bottom:6pt">金额明细（' + items.length + ' 笔，合计 ￥'
+      + amt.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}) + '）</div>'
+      + '<table style="width:100%;border-collapse:collapse">'
+      + '<tr>' + th('#') + th('金额（元）') + th('备注 / 来源') + '</tr>'
+      + items.slice(0, 12).map((a, i) => '<tr>' + td(i + 1, 24) + td(Number(a.v).toFixed(2), 90) + td(escHtml(a.note || '')) + '</tr>').join('')
+      + (items.length > 12 ? '<tr>' + td('…', 24) + td('', 90) + td('共 ' + items.length + ' 笔，其余见附件') + '</tr>' : '')
+      + '</table></div>';
+  }
   return '<div class="page" style="' + pageSizeAttr() + '"><div style="padding:'+(opts.margin+10)+'pt '+(opts.margin+20)+'pt 0">'
     + '<div style="font-size:18pt;font-weight:700;text-align:center;letter-spacing:.25em;margin-bottom:26pt">报销凭证封面</div>'
     + '<table style="width:100%;border-collapse:collapse">'
@@ -1241,6 +1280,7 @@ function coverPageHtml(opts){
     + row('大写金额', amt > 0 ? numToUpper(amt) : '＿＿＿＿＿＿＿＿＿＿＿＿', true)
     + row('日期', escHtml(todayStr()))
     + '</table>'
+    + detail
     + '<div style="display:flex;justify-content:space-between;margin-top:40pt;font-size:10pt;color:#475569">'
     + '<span>报销人签字：＿＿＿＿＿＿</span><span>负责人审批：＿＿＿＿＿＿</span><span>财务审核：＿＿＿＿＿＿</span></div>'
     + '<div style="margin-top:26pt;font-size:9pt;color:#94a3b8">附件明细见后续页面，A5 分块模式下沿虚线裁开即可。</div>'
@@ -1263,12 +1303,27 @@ function closeLightbox(){
 function renderLightbox(){
   const im = IMGS[LB.idx];
   if(!im){ closeLightbox(); return; }
-  $('lbImg').src = im.url;
+  const img = $('lbImg');
+  img.src = im.url;
+  /* 显式设定显示尺寸：选框层（lbOv）与图片精确重合，框选取数坐标依赖这一点 */
+  const k = Math.min(window.innerWidth * 0.88 / im.w, window.innerHeight * 0.74 / im.h, 1);
+  img.style.width = Math.round(im.w * k) + 'px';
+  img.style.height = Math.round(im.h * k) + 'px';
+  $('lbWrap').style.display = 'block';
+  setOcrMode(false);
   $('lbSeq').textContent = '第 ' + (LB.idx + 1) + ' / ' + IMGS.length + ' 张 · ' + im.w + '×' + im.h;
   $('lbName').textContent = im.name;
   $('lbNo').textContent = (OPT.labels ? (OPT.prefix || '附件') + ' ' + (Math.max(1, OPT.start||1) + LB.idx) : '编号未启用');
   $('lbPrev').disabled = LB.idx === 0;
   $('lbNext').disabled = LB.idx === IMGS.length - 1;
+}
+/* 框选取数模式开关 */
+function setOcrMode(on){
+  LB.ocr = on;
+  $('lbOv').classList.toggle('on', on);
+  $('lbOcr').classList.toggle('act', on);
+  $('lbSel').style.display = 'none';
+  $('lbOcr').textContent = on ? '退出框选' : '框选取数';
 }
 function lbStep(d){
   if(!LB.open) return;
@@ -1285,8 +1340,330 @@ document.addEventListener('keydown', e => {
   if(!LB.open) return;
   if(e.key === 'ArrowLeft'){ e.preventDefault(); lbStep(-1); }
   else if(e.key === 'ArrowRight'){ e.preventDefault(); lbStep(1); }
-  else if(e.key === 'Escape') closeLightbox();
+  else if(e.key === 'Escape'){ setOcrMode(false); closeLightbox(); }
 });
+
+/* ── 框选取数：灯箱内框选金额 → 双遍识别竞选 → 填入金额明细（全程本机，文件不上传） ── */
+let tessP = null;
+function loadScriptOnce(src){
+  if(window.Tesseract) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res;
+    s.onerror = () => rej(new Error('识别引擎脚本加载失败'));
+    document.head.appendChild(s);
+  });
+}
+async function ensureTess(){
+  await loadScriptOnce('../vendor/tesseract.min.js');
+  if(!tessP){
+    tessP = Tesseract.createWorker('eng', 1, {
+      workerPath: '../vendor/worker.min.js',
+      corePath: '../vendor',           /* 目录：按 SIMD 支持自动挑选 wasm */
+      langPath: '../vendor/',          /* 拼接为 ../vendor/eng.traineddata.gz */
+    }).then(async w => {
+      await w.setParameters({ tessedit_char_whitelist: '0123456789.,' });
+      return w;
+    }).catch(err => { tessP = null; throw err; });
+  }
+  return tessP;
+}
+function makeCanvas(w, h){
+  const x = document.createElement('canvas');
+  x.width = w; x.height = h;
+  return x;
+}
+function padWhite(cv, m){
+  /* 垫白边：Tesseract 边缘清理会丢弃贴边细小组件（如小数点） */
+  const x = makeCanvas(cv.width + m * 2, cv.height + m * 2);
+  const cx = x.getContext('2d');
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, x.width, x.height);
+  cx.drawImage(cv, m, m);
+  return x;
+}
+function toGray(cv){
+  const cx = cv.getContext('2d');
+  const id = cx.getImageData(0, 0, cv.width, cv.height);
+  const d = id.data;
+  const hist = new Array(256).fill(0);
+  for(let i = 0; i < d.length; i += 4){
+    /* alpha 与白底合成：透明像素 RGB=0 会被误判为纯黑，Otsu 全盘失效 */
+    const a = d[i + 3] / 255;
+    const g = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) * a + 255 * (1 - a) | 0;
+    d[i] = d[i + 1] = d[i + 2] = g;
+    d[i + 3] = 255;
+    hist[g]++;
+  }
+  cx.putImageData(id, 0, 0);
+  return { cv, data: d, hist };
+}
+function otsu(hist, total){
+  let sum = 0; for(let i = 0; i < 256; i++) sum += i * hist[i];
+  let sumB = 0, wB = 0, best = 0, thr = 128;
+  for(let t = 0; t < 256; t++){
+    wB += hist[t]; if(!wB) continue;
+    const wF = total - wB; if(!wF) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB, mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if(between > best){ best = between; thr = t; }
+  }
+  return thr;
+}
+function preprocessOcr(srcImg, natW, natH, rect){
+  const S = 3;
+  let r = { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
+  /* ① 1x 灰度 → Otsu → 墨迹外接框收边：框选常带入大片空白或「实付¥」等上下文 */
+  const c1 = makeCanvas(r.w, r.h);
+  c1.getContext('2d').drawImage(srcImg, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+  const g1 = toGray(c1);
+  const thr1 = otsu(g1.hist, r.w * r.h);
+  const d1 = g1.data;
+  let darkCnt = 0;
+  for(let i = 0; i < d1.length; i += 4) if(d1[i] < thr1) darkCnt++;
+  const inkIsDark = darkCnt <= r.w * r.h * 0.5;
+  let x0 = r.w, y0 = r.h, x1 = -1, y1 = -1;
+  for(let y = 0; y < r.h; y++){
+    const row = y * r.w * 4;
+    for(let x = 0; x < r.w; x++){
+      const g = d1[row + x * 4];
+      if(inkIsDark ? g < thr1 : g >= thr1){
+        if(x < x0) x0 = x;
+        if(x > x1) x1 = x;
+        if(y < y0) y0 = y;
+        if(y > y1) y1 = y;
+      }
+    }
+  }
+  if(x1 >= 0){
+    const PAD = 4;
+    const nx = Math.max(0, r.x + x0 - PAD), ny = Math.max(0, r.y + y0 - PAD);
+    const nw = Math.min(natW, r.x + x1 + PAD + 1) - nx;
+    const nh = Math.min(natH, r.y + y1 + PAD + 1) - ny;
+    r = { x: nx, y: ny, w: nw, h: nh };
+  }
+  /* ② 放大 3 倍（小字号错误率随字高骤降）+ 灰度化 */
+  const w = Math.max(1, Math.round(r.w * S));
+  const h = Math.max(1, Math.round(r.h * S));
+  const c = makeCanvas(w, h);
+  const cx = c.getContext('2d');
+  cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+  cx.drawImage(srcImg, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  const g = toGray(c);
+  /* ③ Otsu 二值化 + 深色占比判断（>55% → 白字深底，反色统一为黑字白底） */
+  const thr = otsu(g.hist, w * h);
+  const p = new Uint8ClampedArray(g.data);
+  let dark = 0;
+  for(let i = 0; i < p.length; i += 4){
+    const bin = p[i] > thr ? 255 : 0;
+    p[i] = p[i + 1] = p[i + 2] = bin;
+    p[i + 3] = 255;
+    if(!bin) dark++;
+  }
+  if(dark > w * h * 0.55){
+    for(let i = 0; i < p.length; i += 4){
+      p[i] = 255 - p[i]; p[i + 1] = 255 - p[i + 1]; p[i + 2] = 255 - p[i + 2];
+    }
+  }
+  const b = makeCanvas(w, h);
+  b.getContext('2d').putImageData(new ImageData(p, w, h), 0, 0);
+  /* ④ 退化保护：几乎全白/全黑说明 Otsu 失效，交回灰度版让 Tesseract 自行阈值 */
+  const fr = dark / (w * h);
+  return { out: padWhite((fr < 0.002 || fr > 0.998) ? g.cv : b, 16) };
+}
+/* 金额竞选：白名单遍出纯净数字（货币符会被幻觉成数字）；无白名单遍保留 ¥/$ 上下文。
+   规则：紧邻货币符号/非数字字符 +分，带小数点 +分，两遍一致 +分 */
+function pickAmount(freeText, wlText){
+  const re = /\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}|\d+/g;
+  const pool = new Map();
+  let m;
+  while((m = re.exec(freeText))){
+    const v = m[0];
+    const prev = m.index > 0 ? freeText[m.index - 1] : '';
+    let s = 1 + 0.2 * Math.min(v.replace(/\D/g, '').length, 8);
+    if(v.includes('.')) s += 1;
+    if(/[¥￥$£]/.test(prev)) s += 1.5;
+    else if(prev && /\D/.test(prev)) s += 0.5;
+    else if(!prev) s += 0.3;
+    pool.set(v, { s, src: 'free' });
+  }
+  re.lastIndex = 0;
+  while((m = re.exec(wlText))){
+    const v = m[0];
+    const e = pool.get(v);
+    if(e){ e.s += 0.8; e.src = 'both'; }
+    else pool.set(v, { s: 2.2, src: 'wl' });
+  }
+  const arr = [...pool.entries()].sort((a, b) => b[1].s - a[1].s);
+  return { chosen: arr.length ? arr[0][0] : '', candidates: arr.slice(0, 4).map(e => e[0]) };
+}
+function collectWords(data){
+  if(data.words && data.words.length) return data.words;
+  const out = [];
+  for(const b of data.blocks || [])
+    for(const p of b.paragraphs || [])
+      for(const l of p.lines || [])
+        for(const w of l.words || []) out.push(w);
+  return out;
+}
+/* 候选 token 置信度：取其所在单词的置信度（整图置信度会被货币符/中文垃圾拖低） */
+function tokenConf(data, token){
+  const digits = (token || '').replace(/\D/g, '');
+  const words = collectWords(data);
+  if(words.length && digits){
+    let best = null;
+    for(const w of words){
+      if(!w || !w.text) continue;
+      const wd = w.text.replace(/\D/g, '');
+      if(wd && (wd.includes(digits) || digits.includes(wd))){
+        if(!best || w.confidence > best.confidence) best = w;
+      }
+    }
+    if(best) return Math.round(best.confidence);
+  }
+  return Math.round(data.confidence || 0);
+}
+/* 框选手势（Pointer 统一鼠标/触摸，坐标以图片自身矩形为基准） */
+function lbPos(e){
+  const r = $('lbImg').getBoundingClientRect();
+  return {
+    x: Math.min(Math.max(e.clientX - r.left, 0), r.width),
+    y: Math.min(Math.max(e.clientY - r.top, 0), r.height),
+  };
+}
+let selDrag = null;
+function lbDrawSel(){
+  const s = $('lbSel');
+  s.style.display = 'block';
+  s.style.left = Math.min(selDrag.x0, selDrag.x1) + 'px';
+  s.style.top = Math.min(selDrag.y0, selDrag.y1) + 'px';
+  s.style.width = Math.abs(selDrag.x1 - selDrag.x0) + 'px';
+  s.style.height = Math.abs(selDrag.y1 - selDrag.y0) + 'px';
+}
+$('lbOcr').onclick = () => setOcrMode(!LB.ocr);
+$('lbOv').addEventListener('pointerdown', e => {
+  if(!LB.ocr) return;
+  e.preventDefault();
+  $('lbOv').setPointerCapture(e.pointerId);
+  const p = lbPos(e);
+  selDrag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  lbDrawSel();
+});
+$('lbOv').addEventListener('pointermove', e => {
+  if(!selDrag) return;
+  const p = lbPos(e);
+  selDrag.x1 = p.x; selDrag.y1 = p.y;
+  lbDrawSel();
+});
+$('lbOv').addEventListener('pointerup', e => {
+  if(!selDrag) return;
+  const p = lbPos(e);
+  selDrag.x1 = p.x; selDrag.y1 = p.y;
+  const dispW = Math.abs(selDrag.x1 - selDrag.x0), dispH = Math.abs(selDrag.y1 - selDrag.y0);
+  $('lbSel').style.display = 'none';
+  const drag = selDrag; selDrag = null;
+  if(dispW < 8 || dispH < 4) return; /* 误触过滤 */
+  const img = $('lbImg');
+  const k = img.naturalWidth / img.getBoundingClientRect().width;
+  recognizeAmt({
+    x: Math.round(Math.min(drag.x0, drag.x1) * k),
+    y: Math.round(Math.min(drag.y0, drag.y1) * k),
+    w: Math.round(dispW * k),
+    h: Math.round(dispH * k),
+  });
+});
+async function recognizeAmt(rect){
+  const im = IMGS[LB.idx];
+  if(!im) return;
+  const sel = $('lbSel');
+  sel.style.display = 'block';
+  sel.className = 'busy';
+  /* 按原图坐标复现选框 */
+  const img = $('lbImg');
+  const dispK = img.getBoundingClientRect().width / img.naturalWidth;
+  sel.style.left = rect.x * dispK + 'px';
+  sel.style.top = rect.y * dispK + 'px';
+  sel.style.width = rect.w * dispK + 'px';
+  sel.style.height = rect.h * dispK + 'px';
+  try{
+    toast('首次使用需加载识别模型（约 4MB，本机运行）…');
+    const worker = await ensureTess();
+    toast('识别中…');
+    await worker.setParameters({ tessedit_pageseg_mode: '7' });
+    const proc = preprocessOcr(img, img.naturalWidth, img.naturalHeight, rect);
+    const OUT = { text: true, blocks: true };
+    const rWl = await worker.recognize(proc.out, {}, OUT);
+    await worker.setParameters({ tessedit_char_whitelist: '' });
+    const rFree = await worker.recognize(proc.out, {}, OUT);
+    await worker.setParameters({ tessedit_char_whitelist: '0123456789.,' });
+    const { chosen, candidates } = pickAmount(rFree.data.text, rWl.data.text);
+    /* 置信度：词级 + 一致性信号。两遍独立识别出同一串 → 强证据（下限 80%） */
+    let conf = Math.max(tokenConf(rWl.data, chosen), tokenConf(rFree.data, chosen));
+    if(chosen && rWl.data.text.includes(chosen) && rFree.data.text.includes(chosen)) conf = Math.max(conf, 80);
+    const v = chosen ? parseFloat(chosen.replace(/,/g, '')) : NaN;
+    window.__lastOcr = { wl: rWl.data.text, free: rFree.data.text, chosen, candidates, conf };
+    addAmt(isFinite(v) ? v : '',
+      (im.name || '凭证') + ' · ' + (OPT.labels ? (OPT.prefix || '附件') + (Math.max(1, OPT.start||1) + LB.idx) : '第' + (LB.idx + 1) + '张')
+      + (chosen ? '' : '（未识别，请手填）'));
+    toast(chosen
+      ? '识别到 ' + chosen + '（' + conf + '%），已填入金额明细，请核对'
+      : '该区域未识别出数字，已添加空白行，请手动填写金额');
+  }catch(e){
+    toast('识别失败：' + (e.message || e));
+  }finally{
+    sel.className = '';
+    setTimeout(() => { if(!sel.className) sel.style.display = 'none'; }, 1200);
+  }
+}
+
+/* ── 金额明细：框选/手动录入，合计自动同步封面「金额合计」，封面打印明细表 ── */
+if(!Array.isArray(OPT.amts)) OPT.amts = [];
+function addAmt(v, note){
+  OPT.amts.push({ v: v === '' ? '' : Number(v), note: note || '' });
+  saveOpt(); renderAmts();
+}
+function delAmt(i){
+  OPT.amts.splice(i, 1);
+  saveOpt(); renderAmts();
+}
+function amtSum(){
+  return OPT.amts.reduce((s, a) => s + (Number(a.v) || 0), 0);
+}
+function renderAmts(){
+  const box = $('amtList');
+  if(!OPT.amts.length){
+    box.innerHTML = '<div class="amt-empty">暂无金额：点队列缩略图放大凭证后「框选取数」，或点「+ 添加」手动填写</div>';
+  }else{
+    box.innerHTML = OPT.amts.map((a, i) =>
+      '<div class="amt-row">'
+      + '<input class="amt-v" data-i="' + i + '" type="number" min="0" step="0.01" placeholder="金额（元）" value="' + (a.v === '' ? '' : a.v) + '">'
+      + '<input class="amt-n" data-i="' + i + '" type="text" placeholder="备注 / 来源" value="' + escHtml(a.note).replace(/"/g, '&quot;') + '">'
+      + '<button class="ibtn danger" data-del="' + i + '" type="button" aria-label="删除本笔">✕</button></div>').join('');
+    box.querySelectorAll('.amt-v').forEach(el => el.addEventListener('input', () => {
+      OPT.amts[+el.dataset.i].v = el.value === '' ? '' : Number(el.value);
+      syncAmtSum();
+    }));
+    box.querySelectorAll('.amt-n').forEach(el => el.addEventListener('input', () => {
+      OPT.amts[+el.dataset.i].note = el.value;
+      saveOpt(); renderPreview();
+    }));
+    box.querySelectorAll('[data-del]').forEach(el => el.addEventListener('click', () => delAmt(+el.dataset.del)));
+  }
+  $('amtSumRow').hidden = OPT.amts.length === 0;
+  syncAmtSum();
+}
+function syncAmtSum(){
+  const sum = amtSum();
+  $('amtSumV').textContent = '￥' + sum.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /* 合计自动写入封面金额；封面仍可手动改，明细变动时以明细合计为准 */
+  if(sum > 0){
+    OPT.rAmount = String(Math.round(sum * 100) / 100);
+    $('f_rAmount').value = OPT.rAmount;
+  }
+  saveOpt();
+  renderPreview();
+}
+$('btnAmtAdd').onclick = () => addAmt('', '手动填写');
 
 /* ── 打印 ── */
 $('btnPdf').onclick = () => {
@@ -1415,6 +1792,10 @@ applyPrintPaper();
 syncOptForm();
 renderQueue();
 renderPreview();
+renderAmts();
+/* E2E 钩子 */
+window.__amts = () => OPT.amts;
+window.__sum = () => amtSum();
 </script>
 <!-- 百度自动推送 -->
 <script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
