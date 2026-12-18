@@ -187,6 +187,10 @@
   .qitem.dragging{opacity:.35}
   .qitem.drop-before{box-shadow:0 -3px 0 0 var(--primary)}
   .qitem.drop-after{box-shadow:0 3px 0 0 var(--primary)}
+  /* 预览画布拖动调序：拖图片到目标图上落位 */
+  img[data-pi]{cursor:grab}
+  img[data-pi].dragging{opacity:.35}
+  img[data-pi].drag-over{outline:2.5px dashed var(--primary);outline-offset:2px}
   @media print{.lightbox{display:none!important}}
   .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
     padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
@@ -265,7 +269,9 @@
           <select id="f_sort">
             <option value="order">上传顺序</option>
             <option value="time">拍摄 / 文件时间（旧→新）</option>
-            <option value="manual">手动（用 ↑↓ 调整）</option>
+            <option value="name">文件名称（A→Z，数字按大小）</option>
+            <option value="kind">凭证类型（发票在前，截图在后）</option>
+            <option value="manual">手动（拖拽调整）</option>
           </select></div>
         <div class="fi"><label style="visibility:hidden">占位</label>
           <div style="font-size:11.5px;color:var(--muted);line-height:1.7" id="qStat"></div></div>
@@ -513,6 +519,21 @@ function amtStr(v){
   const n = Number(v);
   return (isFinite(n) && n > 0) ? ' ￥' + n.toFixed(2) : '';
 }
+/* ── 排序核心（纯逻辑，不动原数组）：order 上传序 / name 文件名自然序 /
+   time 拍摄/文件时间旧→新 / kind 凭证类型（发票在前，组内按时间）/ manual 保持当前 ── */
+function sortImgs(list, mode){
+  const out = list.slice();
+  const tk = x => x.time || '9999-12-31 23:59';   /* 无时间的排最后 */
+  const byTime = (a, b) => tk(a).localeCompare(tk(b)) || a.uploadIdx - b.uploadIdx;
+  if(mode === 'name'){
+    out.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh', { numeric:true }) || a.uploadIdx - b.uploadIdx);
+  }else if(mode === 'time'){
+    out.sort(byTime);
+  }else if(mode === 'kind'){
+    out.sort((a, b) => ((b.kind === 'inv') - (a.kind === 'inv')) || byTime(a, b));
+  }
+  return out;                                   /* order / manual：原顺序 */
+}
 /* ── A5 分块排版：A4 上下两块 + 裁切线 ──
    items:[{kind:'inv'|'shot', w,h}]
    opts:{margin,gap,labelH,labels,prefix,start,perBlock}
@@ -712,7 +733,7 @@ function numToUpper(n){
 const LOAD_LIMIT = { maxEdge:2000, quality:0.85 };
 if(typeof module !== 'undefined' && module.exports){
   module.exports = { PG, BLOCK_H, CUT_GAP, fitBox, layoutAuto, layoutGrid, layoutPages,
-    classifyKind, shotRows, chunkShots, layoutA5, exifTime, numToUpper, LOAD_LIMIT };
+    classifyKind, shotRows, chunkShots, amtStr, sortImgs, layoutA5, exifTime, numToUpper, LOAD_LIMIT };
 }
 /*CORE-END*/
 </script>
@@ -1066,12 +1087,9 @@ async function importPdf(f){
 
 /* ── 排序 ── */
 function applySort(){
-  if(OPT.sort === 'time'){
-    IMGS.sort((a, b) => String(a.time||'').localeCompare(String(b.time||'')) || a.uploadIdx - b.uploadIdx);
-  } else if(OPT.sort === 'order'){
-    IMGS.sort((a, b) => a.uploadIdx - b.uploadIdx);
-  }
-  /* manual：保持当前顺序不动 */
+  const s = sortImgs(IMGS, OPT.sort);
+  IMGS.length = 0;
+  IMGS.push(...s);
 }
 
 /* ── 队列 ── */
@@ -1087,7 +1105,7 @@ function renderQueue(){
   if(!IMGS.length){ $('qStat').textContent = ''; return; }
   const inv = IMGS.filter(x => x.kind === 'inv').length;
   $('qCount').textContent = '（' + IMGS.length + ' 个：发票 ' + inv + ' · 截图 ' + (IMGS.length-inv) + '）';
-  $('qStat').textContent = '点行放大复核，在图上点一下录金额、右键切换 发票/截图 · 发票 = 单独占 1 块 · 截图 = ' + (OPT.perBlock==='auto' ? '自动 3~5' : OPT.perBlock) + ' 张并排占 1 块';
+  $('qStat').textContent = '点行放大复核，图上点一下录金额、右键切换 发票/截图 · 拖队列行或预览里的图可调序 · 发票 = 单独占 1 块 · 截图 = ' + (OPT.perBlock==='auto' ? '自动 3~5' : OPT.perBlock) + ' 张并排占 1 块';
   $('queue').innerHTML = IMGS.map((im,i) => {
     const n = Number(im.amt);
     const hasAmt = isFinite(n) && n > 0;
@@ -1203,6 +1221,53 @@ $('queue').addEventListener('drop', e => {
 });
 $('queue').addEventListener('dragend', dragReset);
 
+/* ── 预览画布拖动调序：拖一张图放到目标图上，按落点在目标中线前/后插入；调序即转手动 ── */
+let pvDrag = -1;
+const pagesEl = $('pages');
+function pvDragClear(){
+  pvDrag = -1;
+  pagesEl.querySelectorAll('img[data-pi]').forEach(el => el.classList.remove('dragging', 'drag-over'));
+}
+pagesEl.addEventListener('dragstart', e => {
+  const img = e.target.closest('img[data-pi]');
+  if(!img) return;
+  pvDrag = +img.dataset.pi;
+  img.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try{ e.dataTransfer.setData('text/plain', img.dataset.pi); }catch(err){}
+});
+pagesEl.addEventListener('dragover', e => {
+  if(pvDrag < 0) return;
+  const img = e.target.closest('img[data-pi]');
+  if(!img) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  pagesEl.querySelectorAll('img[data-pi]').forEach(el => el.classList.remove('drag-over'));
+  if(+img.dataset.pi !== pvDrag) img.classList.add('drag-over');
+});
+pagesEl.addEventListener('drop', e => {
+  const img = e.target.closest('img[data-pi]');
+  const drag = pvDrag;
+  pvDragClear();
+  if(drag < 0 || !img) return;
+  e.preventDefault();
+  const target = +img.dataset.pi;
+  if(target === drag) return;
+  const r = img.getBoundingClientRect();
+  let to = e.clientX < r.left + r.width / 2 ? target : target + 1;
+  if(to > drag) to--;                           /* 移除自身后的索引修正 */
+  if(to !== drag && to !== drag + 1){
+    const moved = IMGS.splice(drag, 1)[0];
+    IMGS.splice(to, 0, moved);
+    OPT.sort = 'manual';                        /* 与队列拖拽一致：调序即转手动 */
+    $('f_sort').value = 'manual';
+    saveOpt();
+    renderQueue(); renderPreview();
+    toast('已调序，排版已重排');
+  }
+});
+pagesEl.addEventListener('dragend', pvDragClear);
+
 /* ── 设置同步 ── */
 function syncOptForm(){
   $('f_mode').value = OPT.mode;
@@ -1295,7 +1360,7 @@ function renderPreview(){
     pg.blocks.forEach(bl => {
       bl.cells.forEach(c => {
         const im = IMGS[c.i];
-        h += '<img src="' + im.url + '" data-pi="' + c.i + '" title="点击录入金额 · 右键切换 发票/截图" style="position:absolute;left:'+c.x+'pt;top:'+c.y+'pt;width:'+c.w+'pt;height:'+c.h+'pt;object-fit:contain">';
+        h += '<img src="' + im.url + '" data-pi="' + c.i + '" draggable="true" title="点击录入金额 · 右键切换 发票/截图 · 拖到其他图上可调序" style="position:absolute;left:'+c.x+'pt;top:'+c.y+'pt;width:'+c.w+'pt;height:'+c.h+'pt;object-fit:contain">';
         if(c.label) h += '<div style="position:absolute;left:'+c.x+'pt;top:'+(bl.labelY||0)+'pt;width:'+c.w+'pt;text-align:center;font-size:7.5pt;color:#475569;overflow:hidden;white-space:nowrap">' + escHtml(c.label) + '</div>';
       });
       if(bl.label) h += '<div style="position:absolute;left:0;right:0;top:'+(bl.labelY||0)+'pt;text-align:center;font-size:9pt;color:#475569">' + escHtml(bl.label) + '</div>';
@@ -1531,7 +1596,7 @@ function saveBytes(bytes, name){
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
   { sel:'#dropZone', t:'这里是本页要干的事', d:'把付款截图、购买记录、发票图片或发票 PDF 批量导入——支持点击选择、拖拽，或直接 Ctrl+V 粘贴截图。' },
-  { sel:'#f_sort', t:'按时间排好顺序', d:'默认按上传顺序；选「拍摄 / 文件时间」可自动按时间先后排（截图取粘贴时刻）；手动微调用队列里的 ↑↓。' },
+  { sel:'#f_sort', t:'按需要的方式排序', d:'默认按上传顺序；可按「拍摄 / 文件时间」先后、「文件名称」自然序，或「凭证类型」把发票排前面、截图排后面。想手动微调：直接在预览或队列里拖拽图片即可（会自动切成手动模式）。' },
   { sel:'#f_mode', t:'A5 分块是默认排版', d:'A4 上下两块 + 虚线裁切线，发票 1 张占 1 块、截图 3~5 张挤 1 块；纸张可选 A4 / A5 直接 / Letter。' },
   { sel:'#f_perblock', t:'调整截图拼块密度', d:'「自动」会把截图均摊成每块 3~5 张；也可固定每块 3 / 4 / 5 张。想让某几张拼一起，把它们的顺序调到相邻即可。' },
   { sel:'#pages', t:'点图片录金额', d:'在预览里点任意凭证图片即可录入金额：金额显示在对应图片下方、汇总进封面明细表，方便财务逐笔核对；右键图片可切换 发票/截图。' },
