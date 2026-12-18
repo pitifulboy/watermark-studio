@@ -7,7 +7,7 @@
            → 自动识别类型（发票 vs 截图，可手动改判）
            → 排序（上传顺序 / 拍摄时间 EXIF / 手动）
            → A4 排版：默认「A5 分块」——每页上下两块 + 虚线裁切线，
-             发票 1 张占 1 块，截图 3~5 张挤 1 块，打印后裁成 A5
+             发票 1 张占 1 块，截图 3~5 张挤 1 块（单行并排不换行），打印后裁成 A5
            → 可选封面汇总页（张数/金额合计自动、大写自动）
            → 打印存 PDF 或导出 Word（.docx，可再编辑）
   定位:    与 /photo-print/（固定网格拼版）差异：报销场景自动分块 + 编号 + 封面
@@ -470,12 +470,14 @@ function classifyKind(isPdf, w, h){
   return (ar >= 1.2 && ar <= 2.6) ? 'inv' : 'shot';
 }
 /* ── 截图块内行布局：块内张数 → 每行张数（从上到下） ──
-   1→[1] 2→[2] 3→[3]（竖长截图并排） 4→[2,2] 5→[3,2] */
+   1~5 张一律单行并排（1→[1] … 5→[5]），不换行 */
 function shotRows(n){
   if(n <= 0) return [];
-  if(n <= 3) return [n];
-  if(n === 4) return [2,2];
-  return [3,2];
+  if(n <= 5) return [n];
+  /* 防御：分块已保证 ≤5，超出时按每行 3 张并排 */
+  const rows = [];
+  for(let r = n; r > 0; r -= 3) rows.push(Math.min(3, r));
+  return rows;
 }
 /* ── 截图分块：n 张按「每块 3~5 张」分（张数→块大小数组） ──
    auto：k=ceil(n/5) 块，尽量均摊（12→[4,4,4]，11→[4,4,3]，7→[4,3]） */
@@ -752,11 +754,12 @@ function buildDocx(model, JSZipCtor){
   }
   const labelP = (text, size) => '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="40" w:after="0"/></w:pPr>'
     + '<w:r><w:rPr><w:sz w:val="' + (size||16) + '"/><w:color w:val="475569"/></w:rPr><w:t xml:space="preserve">' + esc(text) + '</w:t></w:r></w:p>';
-  /* 块内容：发票=1 图；截图=嵌套表格（行布局 [n] / [2,2] / [3,2]） */
+  /* 块内容：发票=1 图；截图=嵌套表格（行布局 1~5 张单行并排 [n]） */
   function shotRowsDocx(n){
-    if(n <= 3) return [n];
-    if(n === 4) return [2,2];
-    return [3,2];
+    if(n <= 5) return [n];
+    const rows = [];
+    for(let r = n; r > 0; r -= 3) rows.push(Math.min(3, r));
+    return rows;
   }
   function blockContent(bl){
     let h = '';
