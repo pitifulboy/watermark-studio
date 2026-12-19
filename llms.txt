@@ -8,7 +8,7 @@
 
 ## 图片工具
 
-- [图片处理工作台](https://aidagongren.com/studio/)：PS 式三区编辑器（左功能、中画布、右参数），加水印（文字/Logo、平铺/单个、拖拽定位）、打码马赛克、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看拍摄时间、设备、GPS 定位，导出自动抹除）、图片转 PDF（单图 1 页/多图逐页）、多图批量 ZIP 导出；深链 `?tool=watermark|mosaic|crop|rotate|resize|exif|pdf`
+- [图片处理工作台](https://aidagongren.com/studio/)：PS 式三区编辑器（左功能、中画布、右参数），加水印（文字/Logo、平铺三样式：整齐/砖纹交错/随机抖动+旋转微差、双层叠加：文字平铺+Logo角标、场景预设、参数模板、拖拽定位）、打码马赛克、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看拍摄时间、设备、GPS 定位，导出自动抹除）、图片转 PDF（单图 1 页/多图逐页）、多图批量 ZIP 导出；深链 `?tool=watermark|mosaic|crop|rotate|resize|exif|pdf`
 - [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、自由拼图（拖动/缩放/旋转/图层）、九宫格切图
 - 旧独立页（[图片加水印](https://aidagongren.com/watermark/)、[图片压缩改尺寸](https://aidagongren.com/compress/)、[批量裁剪旋转](https://aidagongren.com/transform/)、[图片打码](https://aidagongren.com/mosaic/)）已并入图片处理工作台，链接自动跳转。
 
