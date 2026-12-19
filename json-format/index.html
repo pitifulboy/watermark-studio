@@ -50,8 +50,12 @@
   header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
   header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
 
-  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 420px;gap:20px;align-items:start}
-  @media(max-width:960px){main{grid-template-columns:1fr}}
+  main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .op-list .btn,.op-list .btn.ghost{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 6px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
 
@@ -157,22 +161,16 @@
 </header>
 
 <main id="main">
-  <!-- 左：输入与操作 -->
+  <!-- 左：操作导航 -->
   <section class="card">
-    <div class="toolbar">
-      <span style="font-size:13px;color:var(--muted)">缩进</span>
-      <div class="seg" id="indentSeg">
-        <button data-v="2" class="on">2 空格</button>
-        <button data-v="4">4 空格</button>
-      </div>
-      <label class="chk"><input type="checkbox" id="sortKeys"> 键排序（递归 A→Z）</label>
+    <div class="op-lb">格式化选项</div>
+    <div class="seg" id="indentSeg">
+      <button data-v="2" class="on">2 空格</button>
+      <button data-v="4">4 空格</button>
     </div>
-    <div class="editor-wrap" id="editorWrap">
-      <textarea id="src" spellcheck="false" placeholder='在此粘贴 JSON，例如：{"name":"AI打工人","ok":true}'></textarea>
-    </div>
-    <div class="drop-hint">可直接粘贴 JSON 文本，或把 .json 文件拖进上方输入框（≤5MB）</div>
-    <div class="status" id="status" aria-live="polite"></div>
-    <div class="btn-row">
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="sortKeys"> 键排序（递归 A→Z）</label>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
       <button class="btn" id="fmtBtn">格式化</button>
       <button class="btn ghost" id="minBtn">压缩（去空白）</button>
       <button class="btn ghost" id="copyCompactBtn">复制 · 紧凑单行</button>
@@ -181,7 +179,16 @@
     </div>
   </section>
 
-  <!-- 右：树形视图与统计 -->
+  <!-- 中：输入 -->
+  <section class="card">
+    <div class="editor-wrap" id="editorWrap">
+      <textarea id="src" spellcheck="false" placeholder='在此粘贴 JSON，例如：{"name":"AI打工人","ok":true}'></textarea>
+    </div>
+    <div class="drop-hint">可直接粘贴 JSON 文本，或把 .json 文件拖进输入框（≤5MB）</div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+
+  <!-- 右：结果视图与统计 -->
   <section class="card">
     <div class="view-bar">
       <div class="seg" id="viewSeg">

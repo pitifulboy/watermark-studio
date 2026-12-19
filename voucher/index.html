@@ -8,7 +8,7 @@
            → 排序（上传顺序 / 拍摄时间 EXIF / 文件名 / 类型分组 / 画布拖动）
            → A4 排版：默认「A5 分块」——每页上下两块 + 虚线裁切线，
              发票 1 张占 1 块，截图 3~5 张挤 1 块（单行并排不换行），打印后裁成 A5
-           → 点画布图片放大查看并录入金额（金额随图展示，财务逐笔核对）；支持画布全屏
+           → 点画布图片放大查看并录入金额（金额随图展示，财务逐笔核对）；全屏整理模式：凭证依次排列，拖动调序、放大录金额，退出后回到排版
            → 打印存 PDF 或导出 Word（.docx，可再编辑）
   定位:    与 /photo-print/（固定网格拼版）差异：报销场景自动分块 + 编号 + 随图金额
   架构:    pdf.js（发票 PDF 渲染）+ JSZip（docx 打包）自托管本目录；
@@ -25,7 +25,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="applicable-device" content="pc,mobile">
-<meta name="description" content="免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别发票与截图，按拍摄时间排序，A4 上下分两个 A5 块并带裁切线（发票一张一块、截图 3~5 张一块），自动标附件编号，点图放大录金额随图展示，支持画布全屏排版，打印存 PDF 或一键导出 Word 文档再打印。全部浏览器本地处理，图片不上传服务器。">
+<meta name="description" content="免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别发票与截图，按拍摄时间排序，A4 上下分两个 A5 块并带裁切线（发票一张一块、截图 3~5 张一块），自动标附件编号，点图放大录金额随图展示，全屏模式凭证依次排列便于排序录金额，打印存 PDF 或一键导出 Word 文档再打印。全部浏览器本地处理，图片不上传服务器。">
 <meta name="keywords" content="报销图片整理,报销凭证整理,发票粘贴单,报销单附件,发票排版,凭证打印,票据排版打印,附件排版,报销凭证word,凭证整理导出word,报销工具">
 <link rel="canonical" href="https://aidagongren.com/voucher/">
 <meta property="og:type" content="website">
@@ -57,7 +57,7 @@
   header .back:hover{color:var(--primary)}
 
   main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;
-    display:grid;grid-template-columns:minmax(360px,430px) 1fr;gap:18px;align-items:start}
+    display:grid;grid-template-columns:225px minmax(0,1fr) 300px;gap:16px;align-items:start}
   @media(max-width:1080px){main{grid-template-columns:1fr}}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
   .panel h2{font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);
@@ -114,6 +114,8 @@
     header,.bar,.pv-t,.faq,footer,.dropzone-panel,.panel h2{display:none !important}
     main{display:block;padding:0;max-width:none}
     .pv{zoom:1}
+    #fsList,#amtDlg,.toast{display:none !important}
+    #pages{display:block !important}
     .page{border:none;margin:0;page-break-after:always}
     .page:last-child{page-break-after:auto}
     @page{size:A4;margin:0}
@@ -170,12 +172,29 @@
   img[data-pi]{cursor:grab}
   img[data-pi].dragging{opacity:.35}
   img[data-pi].drag-over{outline:2.5px dashed var(--primary);outline-offset:2px}
-  /* 全屏排版：全屏下画布铺满深色底，页面按视口缩放（zoom 由 JS 计算） */
+  /* 全屏整理：进入全屏即脱离排版预览，凭证依次排列成清单（排序/放大/录金额），退出恢复 A4 排版 */
   #pvPanel:fullscreen{background:#0f172a;overflow:auto;padding:14px}
-  #pvPanel:fullscreen .pv{zoom:1;max-width:none}
-  #pvPanel:fullscreen .page{box-shadow:0 6px 30px rgba(0,0,0,.45);border-color:transparent;margin:0 auto 14px}
+  #pvPanel:fullscreen #pages{display:none}
   #pvPanel:fullscreen .bar{position:sticky;top:0;z-index:5;background:#0f172a;padding:8px;border-radius:8px}
   #pvPanel:fullscreen .bar .hint{color:#94a3b8}
+  #pvPanel:fullscreen #pvTitle{color:#cbd5e1;border-color:#334155}
+  #pvPanel:fullscreen #pvTitle span{color:#94a3b8}
+  #pvPanel:fullscreen #fsStat{display:inline}
+  #fsStat{display:none;margin-left:auto;color:#cbd5e1;font-size:12.5px;align-self:center}
+  #fsList{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:10px;padding-bottom:20px}
+  #fsList[hidden]{display:none}
+  .fs-item{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);
+    border-radius:10px;padding:10px 14px;cursor:grab}
+  .fs-item.dragging{opacity:.4}
+  .fs-item.drag-over{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .fs-item .no{font-family:var(--mono);background:var(--primary);color:#fff;border-radius:6px;
+    padding:3px 9px;font-size:12.5px;flex-shrink:0;white-space:nowrap}
+  .fs-item img{width:150px;height:110px;object-fit:contain;background:#f1f5f9;border-radius:6px;flex-shrink:0;cursor:pointer}
+  .fs-meta{flex:1;min-width:0;font-size:12.5px;color:var(--muted);line-height:1.8}
+  .fs-meta .nm{color:var(--ink);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fs-amt{font-family:var(--mono);font-size:14px;color:#1d4ed8;white-space:nowrap}
+  .fs-item .ibtn{flex-shrink:0}
+  .fs-empty{color:#94a3b8;text-align:center;padding:80px 20px;font-size:14px;line-height:2}
   @media print{.lightbox{display:none!important}}
   .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
     padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
@@ -207,7 +226,7 @@
 {"@context":"https://schema.org","@type":"SoftwareApplication",
  "name":"报销图片/凭证整理","applicationCategory":"BusinessApplication",
  "url":"https://aidagongren.com/voucher/",
- "description":"免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别分类与排序，A4 按 A5 分块排版带裁切线，自动附件编号、点图放大录金额随图展示、画布全屏排版，打印存 PDF 或导出 Word，浏览器本地处理不上传。",
+ "description":"免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别分类与排序，A4 按 A5 分块排版带裁切线，自动附件编号、点图放大录金额随图展示、全屏依次排列整理（调序/录金额），打印存 PDF 或导出 Word，浏览器本地处理不上传。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
  "operatingSystem":"Web","inLanguage":"zh-CN"}
 </script>
@@ -237,32 +256,74 @@
 </header>
 
 <main>
-  <section class="panel dropzone-panel" aria-label="凭证导入与设置">
-    <h2>1 · 导入凭证（图片 / PDF / Ctrl+V 粘贴）</h2>
+  <aside class="panel" aria-label="凭证导入与排序">
+    <h2>1 · 导入凭证</h2>
     <div class="drop" id="dropZone" role="button" tabindex="0" aria-label="点击选择、拖入文件，或直接 Ctrl+V 粘贴截图">
-      <b>点击选择 / 拖入文件 / Ctrl+V 粘贴</b><br>
-      <span class="mini">微信或截图工具截完图直接 Ctrl+V 即可 · 支持多选 · JPG / PNG / WebP / PDF · 全程本机处理不上传</span>
+      <b>点击 / 拖入 / Ctrl+V</b><br>
+      <span class="mini">微信或截图工具截完图直接粘贴 · JPG / PNG / WebP / PDF · 本机处理</span>
     </div>
     <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple hidden>
 
     <div id="queueWrap" hidden>
-      <div class="frow" style="margin-top:10px">
-        <div class="fi"><label>排序方式</label>
-          <select id="f_sort">
-            <option value="order">上传顺序</option>
-            <option value="time">拍摄 / 文件时间（旧→新）</option>
-            <option value="name">文件名称（A→Z，数字按大小）</option>
-            <option value="kind">凭证类型（发票在前，截图在后）</option>
-            <option value="manual">手动（拖拽调整）</option>
-          </select></div>
-        <div class="fi" style="flex:.9"><label style="visibility:hidden">占位</label>
-          <div style="font-size:11.5px;color:var(--muted);line-height:1.7" id="qStat"></div></div>
-        <div class="fi" style="flex:0"><label style="visibility:hidden">占位</label>
-          <button class="ibtn danger" id="btnClearAll" type="button">清空全部</button></div>
-      </div>
+      <div class="sec-t">排序方式</div>
+      <div class="fi"><select id="f_sort">
+        <option value="order">上传顺序</option>
+        <option value="time">拍摄 / 文件时间（旧→新）</option>
+        <option value="name">文件名称（A→Z，数字按大小）</option>
+        <option value="kind">凭证类型（发票在前，截图在后）</option>
+        <option value="manual">手动（拖拽调整）</option>
+      </select></div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:8px" id="qStat"></div>
+      <div style="margin-top:10px"><button class="ibtn danger" id="btnClearAll" type="button">清空全部</button></div>
     </div>
 
-    <h2 style="margin-top:16px">2 · 排版设置</h2>
+    <div class="sec-t">金额统计</div>
+    <div style="font-size:11.5px;color:var(--muted);line-height:1.7">点预览里的图片先放大查看，再录金额；金额显示在对应图片下方，财务可直接核对</div>
+    <div class="amt-sum" id="amtSumRow" hidden><span>已录合计</span><b id="amtSumV">￥0.00</b></div>
+  </aside>
+
+  <section class="panel" aria-label="A4 预览" id="pvPanel">
+    <div class="bar">
+      <button class="btn pri" id="btnPdf">打印 / 存 PDF</button>
+      <button class="btn" id="btnDocx">导出 Word (.docx)</button>
+      <button class="btn" id="btnFs" title="全屏整理：凭证依次排列，拖动调序、点图放大录金额；退出全屏回到排版预览">⛶ 全屏整理</button>
+      <span id="fsStat"></span>
+    </div>
+    <h2 id="pvTitle" style="font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)">A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
+    <div class="pv" id="pages"></div>
+    <div id="fsList" hidden></div>
+    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：微信/截图工具截完直接 Ctrl+V；画布里点图放大录金额、拖图调序、右键切换 发票/截图；「⛶ 全屏整理」把凭证依次排列成清单，专注排序和录金额，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
+
+    <!-- 浮层放在 pvPanel 内：全屏时浏览器只渲染本面板子树，灯箱/金额弹窗/toast 必须在其中才可见；fixed 定位在非全屏下表现不变 -->
+    <div class="toast" id="toast" role="status"></div>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="凭证放大复核">
+      <button class="lb-close" id="lbClose" type="button" aria-label="关闭放大">×</button>
+      <button class="lb-nav l" id="lbPrev" type="button" aria-label="上一张">‹</button>
+      <button class="lb-nav r" id="lbNext" type="button" aria-label="下一张">›</button>
+      <div id="lbWrap"><img id="lbImg" src="" alt="凭证大图" title="点击录入金额 · 右键切换 发票/截图"></div>
+      <div class="lb-bar"><span class="no" id="lbNo"></span><span id="lbSeq"></span><span class="nm" id="lbName"></span>
+        <button class="ibtn" id="lbRot" type="button" title="旋转 90°">⟳ 旋转</button>
+        <button class="ibtn danger" id="lbDel" type="button" title="从凭证中删除这张">删除</button></div>
+      <div class="lb-hint">点击图片录入金额 · 右键图片切换 发票/截图 · ← / → 切换 · Esc 关闭</div>
+    </div>
+
+    <div id="amtDlg" role="dialog" aria-modal="true" aria-label="录入金额" hidden>
+      <div class="amt-card">
+        <div class="amt-t" id="amtDlgTitle">附件</div>
+        <div class="amt-irow"><input id="amtDlgInput" type="number" min="0" step="0.01" placeholder="输入金额" inputmode="decimal"><span>元</span></div>
+        <div class="amt-orow">
+          <button class="ibtn danger" id="amtDlgClr" type="button">清除</button>
+          <span style="flex:1"></span>
+          <button class="btn" id="amtDlgNo" type="button">取消</button>
+          <button class="btn pri" id="amtDlgOk" type="button">确定</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="排版参数">
+    <h2>2 · 排版参数</h2>
     <div class="frow">
       <div class="fi"><label>排版模式</label>
         <select id="f_mode">
@@ -286,28 +347,12 @@
           <option value="5">固定 5 张</option>
         </select></div>
       <div class="fi"><label>页边距 (pt)</label><input id="f_margin" type="number" min="10" max="90" step="2" value="36"></div>
-    </div>
-    <div class="frow">
       <div class="fi"><label>图间距 (pt)</label><input id="f_gap" type="number" min="0" max="60" step="2" value="10"></div>
       <div class="fi" style="flex:.6"><label class="chk"><input type="checkbox" id="f_labels" checked> 显示编号</label></div>
       <div class="fi"><label>编号前缀</label><input id="f_prefix" type="text" value="附件"></div>
       <div class="fi"><label>起始编号</label><input id="f_start" type="number" min="1" step="1" value="1"></div>
     </div>
-
-    <div class="sec-t">金额录入<span style="font-weight:400;color:var(--muted);font-size:11px">点预览里的图片先放大查看，再录金额；金额显示在对应图片下方，财务可直接核对</span></div>
-    <div class="amt-sum" id="amtSumRow" hidden><span>已录合计</span><b id="amtSumV">￥0.00</b></div>
-  </section>
-
-  <section class="panel" aria-label="A4 预览" id="pvPanel">
-    <div class="bar">
-      <button class="btn pri" id="btnPdf">打印 / 存 PDF</button>
-      <button class="btn" id="btnDocx">导出 Word (.docx)</button>
-      <button class="btn" id="btnFs" title="全屏预览：看图更清楚，录金额、拖动调序更从容">⛶ 全屏排版</button>
-      <span class="hint" id="barHint">微信/截图工具截完直接 Ctrl+V · 存 PDF：打印对话框选「另存为 PDF」，边距「无」；虚线为 A5 裁切线</span>
-    </div>
-    <h2 style="font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)">A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
-    <div class="pv" id="pages"></div>
-  </section>
+  </aside>
 </main>
 
 <footer>
@@ -330,31 +375,6 @@
   <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">和「发票排版打印」工具有什么区别？</h3>
   <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">报销图片/凭证整理面向报销场景：自动区分发票与截图（发票一张占一块、截图 3~5 张挤一块）、按拍摄时间排序、自动附件编号、点图放大录入金额并随图展示、可导出 Word。若需每页固定 2/4/6/9 张的网格拼版，请用「发票排版打印」工具。</p>
 </section>
-<div class="toast" id="toast" role="status"></div>
-
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="凭证放大复核">
-  <button class="lb-close" id="lbClose" type="button" aria-label="关闭放大">×</button>
-  <button class="lb-nav l" id="lbPrev" type="button" aria-label="上一张">‹</button>
-  <button class="lb-nav r" id="lbNext" type="button" aria-label="下一张">›</button>
-  <div id="lbWrap"><img id="lbImg" src="" alt="凭证大图" title="点击录入金额 · 右键切换 发票/截图"></div>
-  <div class="lb-bar"><span class="no" id="lbNo"></span><span id="lbSeq"></span><span class="nm" id="lbName"></span>
-    <button class="ibtn" id="lbRot" type="button" title="旋转 90°">⟳ 旋转</button>
-    <button class="ibtn danger" id="lbDel" type="button" title="从凭证中删除这张">删除</button></div>
-  <div class="lb-hint">点击图片录入金额 · 右键图片切换 发票/截图 · ← / → 切换 · Esc 关闭</div>
-</div>
-
-<div id="amtDlg" role="dialog" aria-modal="true" aria-label="录入金额" hidden>
-  <div class="amt-card">
-    <div class="amt-t" id="amtDlgTitle">附件</div>
-    <div class="amt-irow"><input id="amtDlgInput" type="number" min="0" step="0.01" placeholder="输入金额" inputmode="decimal"><span>元</span></div>
-    <div class="amt-orow">
-      <button class="ibtn danger" id="amtDlgClr" type="button">清除</button>
-      <span style="flex:1"></span>
-      <button class="btn" id="amtDlgNo" type="button">取消</button>
-      <button class="btn pri" id="amtDlgOk" type="button">确定</button>
-    </div>
-  </div>
-</div>
 
 <script>
 /*CORE-BEGIN（纯逻辑，node 可单测）*/
@@ -1115,7 +1135,20 @@ let pvDrag = -1;
 const pagesEl = $('pages');
 function pvDragClear(){
   pvDrag = -1;
-  pagesEl.querySelectorAll('img[data-pi]').forEach(el => el.classList.remove('dragging', 'drag-over'));
+  pvPanel.querySelectorAll('[data-pi]').forEach(el => el.classList.remove('dragging', 'drag-over'));
+}
+/* 落位共用（画布图片 / 全屏清单行）：drag 移到 target 前/后，落位即转手动排序 */
+function applyPvMove(drag, target, after){
+  let to = after ? target + 1 : target;
+  if(to > drag) to--;                           /* 移除自身后的索引修正 */
+  if(to === drag || to === drag + 1) return;    /* 原位 / 紧后落点 = 无变化 */
+  const moved = IMGS.splice(drag, 1)[0];
+  IMGS.splice(to, 0, moved);
+  OPT.sort = 'manual';
+  $('f_sort').value = 'manual';
+  saveOpt();
+  renderQueue(); renderPreview();
+  toast('已调序，排版已重排');
 }
 pagesEl.addEventListener('dragstart', e => {
   const img = e.target.closest('img[data-pi]');
@@ -1141,36 +1174,89 @@ pagesEl.addEventListener('drop', e => {
   if(drag < 0 || !img) return;
   e.preventDefault();
   const target = +img.dataset.pi;
-  if(target === drag) return;
   const r = img.getBoundingClientRect();
-  let to = e.clientX < r.left + r.width / 2 ? target : target + 1;
-  if(to > drag) to--;                           /* 移除自身后的索引修正 */
-  if(to !== drag && to !== drag + 1){
-    const moved = IMGS.splice(drag, 1)[0];
-    IMGS.splice(to, 0, moved);
-    OPT.sort = 'manual';                        /* 与队列拖拽一致：调序即转手动 */
-    $('f_sort').value = 'manual';
-    saveOpt();
-    renderQueue(); renderPreview();
-    toast('已调序，排版已重排');
-  }
+  applyPvMove(drag, target, e.clientX >= r.left + r.width / 2);
 });
 pagesEl.addEventListener('dragend', pvDragClear);
 
-/* ── 全屏排版：整个右侧预览面板进全屏，页面按视口等比缩放；看图、录金额、拖动调序更从容，退出即恢复 ── */
+/* ── 全屏整理清单：凭证按当前顺序逐条排列；整行可拖调序（上半行=插前/下半行=插后），
+      点行放大（灯箱内录金额）、「录金额」按钮直接录、右键切换 发票/截图 ── */
+const fsListEl = $('fsList');
+function renderFsList(){
+  if(!IMGS.length){
+    fsListEl.innerHTML = '<div class="fs-empty">还没有凭证<br>退出全屏，先在左侧「导入凭证」添加图片或 PDF（支持 Ctrl+V 粘贴）</div>';
+    $('fsStat').textContent = '';
+    return;
+  }
+  const start = Math.max(1, OPT.start || 1);
+  fsListEl.innerHTML = IMGS.map((im, i) => {
+    const no = OPT.labels ? escHtml(OPT.prefix || '附件') + ' ' + (start + i) : '第 ' + (i + 1) + ' 张';
+    const amt = Number(im.amt) > 0 ? '￥' + Number(im.amt).toFixed(2) : '未录金额';
+    return '<div class="fs-item" draggable="true" data-pi="' + i + '">'
+      + '<span class="no">' + no + '</span>'
+      + '<img src="' + im.url + '" draggable="false" alt="' + escHtml(im.name || '') + '" title="点击放大查看，放大后再点图片录金额">'
+      + '<div class="fs-meta"><div class="nm">' + escHtml(im.name || '未命名') + '</div>'
+      + '<div>' + (im.kind === 'inv' ? '发票（独占一块）' : '截图（拼块并排）') + ' · ' + (im.sizeKB || '')
+      + ' · 拖动本行调序 · 右键切换 发票/截图</div></div>'
+      + '<span class="fs-amt">' + amt + '</span>'
+      + '<button class="ibtn" type="button" data-amt="' + i + '">录金额</button>'
+      + '</div>';
+  }).join('');
+  const entered = IMGS.filter(x => Number(x.amt) > 0).length;
+  $('fsStat').textContent = '共 ' + IMGS.length + ' 个凭证 · 已录 ' + entered + ' 笔 · 合计 ￥'
+    + amtSum().toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+fsListEl.addEventListener('click', e => {
+  const row = e.target.closest('.fs-item'); if(!row) return;
+  const i = +row.dataset.pi;
+  if(e.target.closest('[data-amt]')){ openAmtDlg(i); return; }
+  openLightbox(i);
+});
+fsListEl.addEventListener('contextmenu', e => {
+  const row = e.target.closest('.fs-item'); if(!row) return;
+  e.preventDefault();
+  toggleKind(+row.dataset.pi);
+});
+fsListEl.addEventListener('dragstart', e => {
+  const row = e.target.closest('.fs-item'); if(!row) return;
+  pvDrag = +row.dataset.pi;
+  row.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try{ e.dataTransfer.setData('text/plain', row.dataset.pi); }catch(err){}
+});
+fsListEl.addEventListener('dragover', e => {
+  if(pvDrag < 0) return;
+  const row = e.target.closest('.fs-item'); if(!row) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  fsListEl.querySelectorAll('.fs-item').forEach(el => el.classList.remove('drag-over'));
+  if(+row.dataset.pi !== pvDrag) row.classList.add('drag-over');
+});
+fsListEl.addEventListener('drop', e => {
+  const row = e.target.closest('.fs-item');
+  const drag = pvDrag;
+  pvDragClear();
+  if(drag < 0 || !row) return;
+  e.preventDefault();
+  const r = row.getBoundingClientRect();
+  applyPvMove(drag, +row.dataset.pi, e.clientY >= r.top + r.height / 2);
+});
+fsListEl.addEventListener('dragend', pvDragClear);
+
+/* ── 全屏整理：pvPanel 进全屏后脱离排版预览，切换为依次排列的凭证清单（fsList），
+      专注排序 / 放大 / 录金额；退出全屏恢复 A4 排版预览与右侧参数。灯箱/金额弹窗/toast 均已放在本面板内 ── */
 const pvPanel = $('pvPanel');
 function fsEl(){ return document.fullscreenElement || document.webkitFullscreenElement; }
 function fitPages(){
   const on = !!fsEl();
-  $('btnFs').textContent = on ? '⤢ 退出全屏' : '⛶ 全屏排版';
-  if(!on){
-    pvPanel.querySelectorAll('.page').forEach(el => el.style.zoom = '');
-    return;
-  }
-  const p = paperOf(OPT.paper || 'a4');
-  const pw = p.W * 96 / 72, ph = p.H * 96 / 72;   /* pt → px */
-  const k = Math.min((window.innerHeight - 96) / ph, (window.innerWidth - 72) / pw, 1);
-  pvPanel.querySelectorAll('.page').forEach(el => el.style.zoom = k);
+  $('btnFs').textContent = on ? '⤢ 退出全屏' : '⛶ 全屏整理';
+  $('pvTitle').innerHTML = on
+    ? '全屏整理 · 凭证依次排列 <span style="font-weight:400;font-size:11px">拖动整行调序 · 点图放大录金额 · 退出全屏后按右侧参数排版</span>'
+    : 'A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span>';
+  $('pages').style.display = on ? 'none' : '';
+  fsListEl.hidden = !on;
+  pvPanel.querySelectorAll('.page').forEach(el => el.style.zoom = '');
+  if(on) renderFsList();
 }
 function toggleFs(){
   if(fsEl()){
@@ -1260,6 +1346,7 @@ function renderPreview(){
     box.innerHTML = '<div class="page" style="' + sz + '"><div class="empty-tip" style="position:absolute;top:300pt;left:0;right:0">'
       + '把付款截图 / 发票图片 / 发票 PDF 拖进来，或直接 <b>Ctrl+V 粘贴</b>截图<br>自动分类排版（默认上下两块 A5，虚线为裁切线）</div>'
       + pageFoot() + '</div>';
+    if(fsEl()) fitPages();                        /* 全屏中删空也要刷新整理清单 */
     return;
   }
   const multi = pages.length > 1;
@@ -1283,7 +1370,7 @@ function renderPreview(){
     return h;
   }).join('');
   box.innerHTML = html;
-  if(fsEl()) fitPages();                          /* 全屏中重渲染后按视口重算缩放 */
+  if(fsEl()) fitPages();                          /* 全屏中重渲染后同步刷新整理清单 */
 }
 function pageFoot(){
   return '<div style="position:absolute;bottom:16pt;left:36pt;right:36pt;display:flex;justify-content:space-between;font-size:7.5pt;color:#94a3b8">'
@@ -1468,9 +1555,8 @@ const GUIDE = [
   { sel:'#f_sort', t:'按需要的方式排序', d:'默认按上传顺序；可按「拍摄 / 文件时间」先后、「文件名称」自然序，或「凭证类型」把发票排前面、截图排后面。想手动微调：直接在预览里拖拽图片即可（会自动切成手动模式）。' },
   { sel:'#f_mode', t:'A5 分块是默认排版', d:'A4 上下两块 + 虚线裁切线，发票 1 张占 1 块、截图 3~5 张挤 1 块；纸张可选 A4 / A5 直接 / Letter。' },
   { sel:'#f_perblock', t:'调整截图拼块密度', d:'「自动」会把截图均摊成每块 3~5 张；也可固定每块 3 / 4 / 5 张。想让某几张拼一起，把它们的顺序调到相邻即可。' },
-  { sel:'#pages', t:'点图片放大并录金额', d:'在预览里点任意凭证图片会先放大查看，再点一下大图录金额：金额显示在对应图片下方，方便财务逐笔核对；右键图片可切换 发票/截图，放大后还能旋转和删除。' },
-  { sel:'#btnFs', t:'全屏排版更从容', d:'凭证多的时候点「⛶ 全屏排版」，画布铺满屏幕，看图、录金额、拖动调序都更清楚；按 Esc 或再点一次按钮退出，排版自动恢复。' },
-  { sel:'#btnDocx', t:'打印或导出 Word', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」；「导出 Word」生成 .docx，可用 Word / WPS 打开再编辑打印。' },
+  { sel:'#pages', t:'点图片放大并录金额', d:'预览里点任意凭证图片先放大查看，再点一下大图录金额：金额显示在对应图片下方，方便财务逐笔核对；右键图片可切换 发票/截图，放大后还能旋转和删除。凭证多时点「⛶ 全屏整理」：凭证依次排列成清单，拖动整行调序、点图放大录金额更从容，退出全屏回到排版预览。' },
+  { sel:'#btnDocx', t:'打印或导出 Word', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」；「导出 Word」生成 .docx，可用 Word / WPS 打开再编辑打印。所有处理都在本机完成，凭证不上传。' },
 ];
 function startGuide(){
   function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }

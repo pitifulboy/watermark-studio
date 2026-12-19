@@ -52,8 +52,12 @@
   header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
   header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
 
-  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 400px;gap:20px;align-items:start}
-  @media(max-width:960px){main{grid-template-columns:1fr}}
+  main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .op-list .btn,.op-list .btn.ghost{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 6px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
   .group{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
@@ -70,7 +74,7 @@
   .flags input{accent-color:var(--primary);width:15px;height:15px;cursor:pointer}
   .flags .fdesc{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:11px;color:var(--muted)}
 
-  textarea#testText{width:100%;height:200px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
+  textarea#testText{width:100%;height:280px;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;
     font-family:var(--mono);font-size:13px;line-height:1.6;background:#f8fafc;color:var(--ink);
     outline:none;resize:vertical;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;white-space:pre;overflow:auto}
   textarea#testText:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
@@ -93,9 +97,9 @@
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
   .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 
-  .preset{display:flex;flex-wrap:wrap;gap:8px}
-  .preset button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;
-    font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
+  .preset{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .preset button{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 12px;
+    font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .preset button:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
 
   #matchList{max-height:420px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.9}
@@ -157,7 +161,13 @@
 </header>
 
 <main id="main">
-  <!-- 左：正则与测试文本 -->
+  <!-- 左：常用正则速查 -->
+  <section class="card">
+    <div class="op-lb">常用正则速查（点击填入）</div>
+    <div class="preset" id="presets"></div>
+  </section>
+
+  <!-- 中：正则与测试文本 -->
   <section class="card">
     <div class="group">
       <label class="fl" for="pattern">正则表达式（直接写表达式本体，不需两端斜杠）</label>
@@ -174,26 +184,23 @@
       <label class="fl" for="testText">测试文本</label>
       <textarea id="testText" spellcheck="false"></textarea>
     </div>
-    <div class="status" id="status" aria-live="polite"></div>
-    <div class="group" style="margin-top:14px;padding-top:14px">
-      <label class="fl">匹配高亮</label>
-      <div id="hl"></div>
-    </div>
-    <div class="btn-row">
-      <button class="btn" id="copyJsBtn">复制 JS 代码片段</button>
-      <button class="btn ghost" id="clearBtn">清空</button>
-    </div>
   </section>
 
-  <!-- 右：速查库 / 匹配列表 -->
+  <!-- 右：匹配结果与操作 -->
   <section class="card">
+    <div class="status" id="status" aria-live="polite"></div>
     <div class="group">
-      <h2>常用正则速查（点击填入）</h2>
-      <div class="preset" id="presets"></div>
+      <label class="fl">匹配高亮</label>
+      <div id="hl"></div>
     </div>
     <div class="group">
       <h2>匹配结果与捕获组</h2>
       <div id="matchList"></div>
+    </div>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="copyJsBtn">复制 JS 代码片段</button>
+      <button class="btn ghost" id="clearBtn">清空</button>
     </div>
   </section>
 </main>
@@ -444,7 +451,7 @@ runMatch();
 const GUIDE = [
   { sel:'#pattern', t:'输入正则表达式', d:'直接写表达式本体（如 1[3-9]\\d{9}），不用两端斜杠；g / i / m / s / u 五个 flags 在下方勾选。' },
   { sel:'#testText', t:'粘贴测试文本', d:'在测试文本框粘贴要检验的内容，输入即实时匹配，不用点任何按钮。' },
-  { sel:'#presets', t:'用常用正则速查', d:'不想手写？右侧内置手机号、邮箱、身份证、URL、IP 等 14 条常用正则，点击自动填入并附示例文本。' },
+  { sel:'#presets', t:'用常用正则速查', d:'不想手写？左侧内置手机号、邮箱、身份证、URL、IP 等 14 条常用正则，点击自动填入并附示例文本。' },
   { sel:'#hl', t:'看匹配高亮', d:'命中的片段黄底标出，上方状态栏显示命中数量与耗时；正则写错会直接提示语法错误。' },
   { sel:'#matchList', t:'逐条看捕获组', d:'每个匹配列出位置、原文与 $1、$2 等捕获组的值，命名分组也会一并展示。' },
   { sel:'#copyJsBtn', t:'复制 JS 代码片段', d:'一键生成 new RegExp 形式的代码直接粘进项目；正则有灾难性回溯风险时，1 秒超时保护会自动中断。所有处理都在本机完成，文件不上传。' },

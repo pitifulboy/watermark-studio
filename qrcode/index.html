@@ -55,14 +55,24 @@
   header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
   header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
 
-  main{max-width:1080px;margin:0 auto;padding:24px}
-  @media(max-width:720px){main{padding:14px}}
+  main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;display:grid;
+    grid-template-columns:225px minmax(0,1fr) 300px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}
+    .side-top,.side-sub,.col-mid,.col-right{grid-column:auto;grid-row:auto}}
+  #genPanel,#scanPanel,#genGrid{display:contents}
+  .side-top{grid-column:1;grid-row:1;min-width:0}
+  .side-sub{grid-column:1;grid-row:2;min-width:0}
+  .col-mid{grid-column:2;grid-row:1;min-width:0}
+  .col-right{grid-column:3;grid-row:1;min-width:0}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .op-list .btn,.op-list .btn.ghost{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 6px}
 
-  /* 顶部页签 */
-  .tabs{display:flex;gap:10px;margin-bottom:16px}
-  .tabs button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 26px;
+  /* 功能切换（左栏竖排） */
+  .tabs{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+  .tabs button{width:100%;border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 16px;
     font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .tabs button:hover{border-color:var(--primary);color:var(--primary)}
   .tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
@@ -113,8 +123,6 @@
   .notice.ok{display:block;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
 
   /* 生成预览 */
-  #genGrid{display:grid;grid-template-columns:1fr 340px;gap:20px}
-  @media(max-width:900px){#genGrid{grid-template-columns:1fr}}
   .preview-wrap{display:flex;align-items:center;justify-content:center;min-height:320px;
     background:#f1f5f9;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
   .preview-wrap canvas{max-width:100%;max-height:420px;box-shadow:0 2px 12px rgba(15,23,42,.18);
@@ -177,32 +185,33 @@
 </header>
 
 <main id="main">
-  <div class="tabs" role="tablist">
-    <button id="tabGen" class="on" role="tab">二维码生成</button>
-    <button id="tabScan" role="tab">二维码识别</button>
-  </div>
+  <!-- 左：功能切换（常驻） -->
+  <section class="card side-top">
+    <div class="op-lb">功能切换</div>
+    <div class="tabs" role="tablist">
+      <button id="tabGen" class="on" role="tab">二维码生成</button>
+      <button id="tabScan" role="tab">二维码识别</button>
+    </div>
+  </section>
 
-  <!-- ── 生成面板 ── -->
+  <!-- ── 生成面板（display:contents 展开为三栏） ── -->
   <div id="genPanel">
     <div id="genGrid">
-      <section class="card">
+      <section class="card side-sub">
         <div class="group">
           <h2>二维码内容（网址或文本）</h2>
-          <textarea id="qrText" rows="5" placeholder="输入网址或任意文本，如 https://example.com ，生成后可下载 PNG / SVG"></textarea>
+          <textarea id="qrText" rows="7" placeholder="输入网址或任意文本，如 https://example.com ，生成后可下载 PNG / SVG"></textarea>
           <div class="hint"><span id="charCount">0</span> 个字符 · 内容过长时请调低容错等级</div>
           <div class="notice err" id="genErr" aria-live="polite"></div>
         </div>
+      </section>
+      <section class="card col-mid">
         <div class="preview-wrap" id="genPreviewWrap">
           <div class="empty-hint" id="genEmpty">输入内容后自动生成二维码预览</div>
           <canvas id="qrCanvas" class="hidden"></canvas>
         </div>
-        <div class="btn-row">
-          <button class="btn" id="dlPng" disabled>⬇ 下载 PNG</button>
-          <button class="btn" id="dlSvg" disabled>⬇ 下载 SVG</button>
-        </div>
       </section>
-
-      <aside class="card">
+      <section class="card col-right">
         <div class="group">
           <h2>尺寸</h2>
           <div class="row"><label for="qrSize">边长</label><input type="range"  id="qrSize" min="256" max="1024" step="32" value="512"><span class="val" id="qrSizeV">512px</span></div>
@@ -223,13 +232,22 @@
           <div class="row"><label for="quiet">边距</label><input type="range"  id="quiet" min="0" max="80" value="20"><span class="val" id="quietV">20px</span></div>
           <div class="hint">边距为二维码四周留白，建议 ≥10px 以便手机扫描</div>
         </div>
-      </aside>
+        <div class="op-lb">下载</div>
+        <div class="op-list">
+          <button class="btn" id="dlPng" disabled>⬇ 下载 PNG</button>
+          <button class="btn" id="dlSvg" disabled>⬇ 下载 SVG</button>
+        </div>
+      </section>
     </div>
   </div>
 
-  <!-- ── 识别面板 ── -->
+  <!-- ── 识别面板（display:contents 展开为三栏） ── -->
   <div id="scanPanel" class="hidden">
-    <section class="card">
+    <section class="card side-sub">
+      <div class="op-lb">识别说明</div>
+      <p class="hint">把含二维码的图片上传、拖拽或 Ctrl+V 粘贴到中间区域，浏览器本地批量解码（最多 20 张）。</p>
+    </section>
+    <section class="card col-mid">
       <div id="drop">
         <div class="big">点击上传 / 拖拽 / Ctrl+V 粘贴二维码图片</div>
         <div class="small">支持 PNG / JPG / WebP，可批量（最多 20 张），全部在浏览器本地解码</div>
@@ -237,25 +255,29 @@
       </div>
       <div class="notice err" id="scanErr" aria-live="polite"></div>
       <div class="stat-line" id="scanStat" aria-live="polite"></div>
-      <div class="btn-row">
-        <button class="btn ghost" id="clearScan">清空结果</button>
-        <button class="btn" id="exportTxt" disabled>⬇ 导出全部结果 txt</button>
-      </div>
       <div id="resultList"></div>
       <div class="empty-hint hidden" id="scanEmpty" style="padding:20px"></div>
     </section>
+    <section class="card col-right">
+      <div class="op-lb">结果操作</div>
+      <div class="op-list">
+        <button class="btn ghost" id="clearScan" disabled>清空结果</button>
+        <button class="btn" id="exportTxt" disabled>⬇ 导出全部结果 txt</button>
+      </div>
+      <p class="hint">识别出的网址可直接点击打开，每条结果可单独复制。</p>
+    </section>
   </div>
-
-  <!-- SEO 功能说明区 -->
-  <section class="seo-note" style="margin-top:20px">
-    <h2 style="font-size:14px;color:var(--ink);margin-bottom:6px">关于这个二维码工具</h2>
-    <p style="font-size:13px;color:var(--muted);line-height:1.7">
-      这是一个免费在线<strong>二维码生成</strong>与<strong>二维码识别</strong>工具：输入网址或文本即可生成网址二维码，
-      自定义尺寸、颜色、容错等级与边距，支持下载 PNG 和 SVG 高清图；上传或粘贴含二维码的图片即可在浏览器本地完成
-      <strong>二维码解析</strong>，识别出的网址可直接点击打开。所有生成与解码均在本地处理，图片与文本不上传服务器，无需注册登录。
-    </p>
-  </section>
 </main>
+
+<!-- SEO 功能说明区 -->
+<section class="seo-note" style="max-width:1440px;margin:0 auto;padding:0 24px 24px">
+  <h2 style="font-size:14px;color:var(--ink);margin-bottom:6px">关于这个二维码工具</h2>
+  <p style="font-size:13px;color:var(--muted);line-height:1.7">
+    这是一个免费在线<strong>二维码生成</strong>与<strong>二维码识别</strong>工具：输入网址或文本即可生成网址二维码，
+    自定义尺寸、颜色、容错等级与边距，支持下载 PNG 和 SVG 高清图；上传或粘贴含二维码的图片即可在浏览器本地完成
+    <strong>二维码解析</strong>，识别出的网址可直接点击打开。所有生成与解码均在本地处理，图片与文本不上传服务器，无需注册登录。
+  </p>
+</section>
 
 <footer>© AI 打工人工具箱 · 二维码生成与识别均在浏览器本地完成，适合对链接、名片、WiFi 等内容做码。<span id="busuanzi_container_page_pv" style="display:none;color:#9aa3b2;font-family:ui-monospace,Consolas,monospace;font-size:12px"> · 本页访问 <span id="busuanzi_value_page_pv"></span> 次</span></footer>
 
@@ -547,10 +569,10 @@ $('clearScan').onclick = () => {
 
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
-  { sel:'#qrText', t:'输入网址或文本，立刻出码', d:'内容贴进输入框，下方自动生成二维码；右侧可调边长、容错等级、前景背景色与边距，边距建议 ≥10px 方便手机扫码。' },
+  { sel:'#qrText', t:'输入网址或文本，立刻出码', d:'内容贴进左栏输入框，中间立即生成二维码预览；右侧可调边长、容错等级、前景背景色与边距，边距建议 ≥10px 方便手机扫码。' },
   { sel:'#dlPng', t:'下载 PNG 或 SVG', d:'日常分享用「下载 PNG」；要印刷或放进名片选「下载 SVG」，无限放大不糊。' },
-  { sel:'#tabScan', t:'反向用：识别二维码图片', d:'切到「二维码识别」页签，点击上传、拖拽或 Ctrl+V 粘贴含码图片，一次最多 20 张；识别出的网址直接点击打开、可一键复制，多张结果能导出 txt 存档。' },
-  { sel:'#tabGen', t:'生成与识别互不干扰', d:'两个页签来回切，各自的结果与设置都保留。所有处理都在本机完成，图片与文本不上传服务器。' },
+  { sel:'#tabScan', t:'反向用：识别二维码图片', d:'左侧切到「二维码识别」，点击上传、拖拽或 Ctrl+V 粘贴含码图片，一次最多 20 张；识别出的网址直接点击打开、可一键复制，多张结果能导出 txt 存档。' },
+  { sel:'#tabGen', t:'生成与识别互不干扰', d:'左侧两个入口来回切，各自的结果与设置都保留。所有处理都在本机完成，图片与文本不上传服务器。' },
 ];
 function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function startGuide(){

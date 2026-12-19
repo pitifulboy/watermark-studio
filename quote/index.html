@@ -46,29 +46,34 @@
   header .back{margin-left:auto;font-size:13px;color:var(--muted);text-decoration:none}
   header .back:hover{color:var(--primary)}
 
-  main{max-width:1440px;margin:0 auto;padding:18px 24px 40px}
+  main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr);padding:14px}}
 
-  /* 单据类型 Tab */
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-  .tab{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 20px;
-    font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s}
+  /* 三栏通用：左栏竖排操作清单（对齐全站 op-list 模式） */
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .op-list .btn{width:100%}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:0 0 8px}
+
+  /* 左栏：单据类型竖排清单 */
+  .tabs{display:flex;flex-direction:column;gap:8px}
+  .tab{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 12px;
+    font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s;
+    display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%}
   .tab:hover{border-color:var(--primary);color:var(--primary)}
   .tab.on{background:var(--primary);border-color:var(--primary);color:#fff}
-  .tab .no{font-family:var(--mono);font-size:11px;font-weight:400;opacity:.8;margin-left:6px}
+  .tab .no{font-family:var(--mono);font-size:10px;font-weight:400;opacity:.75;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  /* 工具条 */
-  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  /* 右栏：导出与存档按钮 */
   .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 16px;
     font-size:13px;font-weight:600;cursor:pointer;color:var(--ink);transition:all .15s}
   .btn:hover{border-color:var(--primary);color:var(--primary)}
   .btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
   .btn.pri:hover{background:var(--primary-dark);color:#fff}
   .btn:disabled{opacity:.5;cursor:not-allowed}
-  .bar .hint{font-size:12px;color:var(--muted);align-self:center;margin-left:4px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px}
 
-  /* 双栏：左表单 右预览 */
-  .wrap{display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:18px;align-items:start}
-  @media(max-width:1080px){.wrap{grid-template-columns:1fr}}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
   .panel h2{font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);
     margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
@@ -106,20 +111,20 @@
   .totals .cap{font-size:12.5px;color:var(--ink);text-align:left;background:var(--primary-soft);
     border:1px dashed var(--primary);border-radius:6px;padding:4px 10px;margin-top:4px}
 
-  /* 预览 */
-  .pv{zoom:.62}
-  @media(max-width:1500px){.pv{zoom:.52}}
-  @media(max-width:1080px){.pv{zoom:.42}}
+  /* 预览：右栏 330px，A4 页宽 595pt 按 zoom 缩放适配（595.28pt≈794px，×.37≈294px） */
+  .pv{zoom:.37}
+  @media(max-width:1080px){.pv{zoom:.6}}
+  @media(max-width:640px){.pv{zoom:.37}}
   .page{width:595.28pt;height:841.89pt;background:#fff;border:1px solid var(--line);
     margin:0 auto 14px;position:relative;color:#1e293b;
     font-family:"Microsoft YaHei","PingFang SC",sans-serif;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pv-t{font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px}
   @media print{
     body{background:#fff}
-    header,main .form-panel,.bar,.tabs,.pv-t,.faq,footer{display:none !important}
-    main{padding:0;max-width:none}
-    .wrap{display:block}
+    header,.side-nav,.form-panel,.side-tools,.faq,footer{display:none !important}
+    main{display:block;padding:0;max-width:none}
+    .side-right{border:none;background:none;padding:0}
+    .side-right h2{display:none}
     .pv{zoom:1}
     .page{border:none;margin:0;page-break-after:always}
     .page:last-child{page-break-after:auto}
@@ -196,20 +201,14 @@
 </header>
 
 <main>
-  <div class="tabs" id="tabs" role="tablist" aria-label="单据类型"></div>
+  <!-- 左：单据类型导航（竖排清单） -->
+  <nav class="panel side-nav" aria-label="单据类型导航">
+    <div class="op-lb">单据类型</div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="单据类型"></div>
+  </nav>
 
-  <div class="bar">
-    <button class="btn pri" id="btnPdf">打印 / 存 PDF</button>
-    <button class="btn" id="btnXlsx">导出 Excel</button>
-    <span class="hint">存 PDF：打印对话框选「另存为 PDF」，边距选「无」</span>
-    <button class="btn" id="btnSaveJson" style="margin-left:auto">存为 JSON</button>
-    <button class="btn" id="btnLoadJson">读入 JSON</button>
-    <button class="btn" id="btnReset">清空重填</button>
-    <input type="file" id="jsonFile" accept=".json,application/json" hidden>
-  </div>
-
-  <div class="wrap">
-    <section class="panel form-panel" id="formPanel" aria-label="单据表单">
+  <!-- 中：表单工作区 -->
+  <section class="panel form-panel" id="formPanel" aria-label="单据表单">
       <h2>单据信息</h2>
       <div class="frow">
         <div class="fi" style="flex:1.4"><label>单据编号</label>
@@ -285,11 +284,23 @@
       </div>
     </section>
 
-    <section class="panel" aria-label="单据预览">
+    <!-- 右：A4 预览 + 导出与存档 -->
+    <aside class="panel side-right" aria-label="单据预览与导出">
       <h2>A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
       <div class="pv" id="pages"></div>
-    </section>
-  </div>
+      <div class="side-tools">
+        <div class="op-lb">导出与存档</div>
+        <div class="op-list">
+          <button class="btn pri" id="btnPdf">打印 / 存 PDF</button>
+          <button class="btn" id="btnXlsx">导出 Excel</button>
+          <button class="btn" id="btnSaveJson">存为 JSON</button>
+          <button class="btn" id="btnLoadJson">读入 JSON</button>
+          <button class="btn" id="btnReset">清空重填</button>
+          <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+        </div>
+        <div class="hint">存 PDF：打印对话框选「另存为 PDF」，边距选「无」</div>
+      </div>
+    </aside>
 </main>
 
 <footer>
@@ -1287,11 +1298,11 @@ function exportPayXlsx(data){
 
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
-  { sel:'#tabs', t:'一页生成九种单据', d:'报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条，点顶部页签即切换，单据编号与栏目自动跟着变。' },
-  { sel:'#formPanel', t:'左侧填表，右侧看成品', d:'编号按「前缀-日期-序号」自动生成、可手改；带 * 的必填项填好，公司信息可「存为预设」下次直接选用。' },
+  { sel:'#tabs', t:'一页生成九种单据', d:'报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条，点左侧清单即切换，单据编号与栏目自动跟着变。' },
+  { sel:'#formPanel', t:'中间填表，右侧看成品', d:'编号按「前缀-日期-序号」自动生成、可手改；带 * 的必填项填好，公司信息可「存为预设」下次直接选用。' },
   { sel:'#itemsTable', t:'行项目自动算金额', d:'填数量和单价，金额、小计、折扣、税额与中文大写全部自动算好；行可增删、上下移动调整顺序。' },
-  { sel:'#pages', t:'A4 预览即打印效果', d:'右侧预览与打印输出完全一致，行数多时自动分页，末页自动带汇总、大写金额与签收区；工资条一页 6 条带裁切虚线。' },
-  { sel:'#btnPdf', t:'打印存 PDF 或导出 Excel', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」（边距选无）；「导出 Excel」得到明细 + 单据信息双表。切到「工资条」页签还能整份 Excel / CSV 导入名单。所有处理都在本机完成，文件不上传。' },
+  { sel:'#pages', t:'A4 预览即打印效果', d:'右侧预览与打印输出完全一致（按栏宽自动缩小显示，打印仍是原大 A4），行数多时自动分页，末页自动带汇总、大写金额与签收区；工资条一页 6 条带裁切虚线。' },
+  { sel:'#btnPdf', t:'打印存 PDF 或导出 Excel', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」（边距选无）；「导出 Excel」得到明细 + 单据信息双表。切到左侧「工资条」类型还能整份 Excel / CSV 导入名单。所有处理都在本机完成，文件不上传。' },
 ];
 function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function startGuide(){

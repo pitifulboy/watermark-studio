@@ -72,7 +72,28 @@
   header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
   .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
 
-  main{max-width:1120px;margin:0 auto;padding:18px 24px 40px}
+  main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr);padding:14px}}
+
+  /* 三栏通用：panel 卡片 + 左/右栏竖排操作清单（对齐全站 op-list 模式） */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .op-list .btn{width:100%;display:flex;align-items:center;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 8px}
+  .op-lb:first-child{margin-top:0}
+
+  /* 左栏：导入区 + 统计卡竖排（.stats 单列定义见下方原规则处） */
+  .side .drop{padding:20px 14px}
+  .side .drop .big{font-size:13.5px;line-height:1.6}
+  .side .drop .small{font-size:11.5px}
+
+  /* 右栏：操作与规则说明 */
+  .side-r .tips{font-size:12px;color:var(--muted);line-height:1.7;margin-top:10px}
+  .side-note{font-size:12.5px;color:var(--muted);line-height:1.9}
+  .side-note ul{padding-left:18px;margin:0}
+  .side-note li{margin:4px 0}
+  .side-note b{color:var(--ink);font-weight:600}
   .notice{font-size:13px;border-radius:8px;padding:9px 12px;margin-bottom:12px;display:none;border:1px solid var(--line);background:#fff}
   .notice.show{display:block}
   .notice.ok{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
@@ -85,23 +106,19 @@
   .drop .big{font-size:15px;font-weight:600;color:var(--primary);margin-bottom:6px}
   .drop .small{font-size:12.5px;color:var(--muted);line-height:1.8}
 
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
-  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .stats{display:grid;grid-template-columns:1fr;gap:8px;margin:0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
   .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.4px}
-  .stat .v{font-size:20px;font-weight:700;margin-top:4px;font-family:var(--mono);letter-spacing:-.02em}
+  .stat .v{font-size:18px;font-weight:700;margin-top:4px;font-family:var(--mono);letter-spacing:-.02em}
   .stat .v.sm{font-size:16px}
   .stat.money .v{color:var(--primary)}
 
-  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 12px}
   .btn{border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:7px;
     padding:8px 14px;font-size:13px;cursor:pointer;min-height:36px}
   .btn:hover:not(:disabled){background:var(--primary-dark);border-color:var(--primary-dark)}
   .btn.ghost{background:#fff;color:var(--muted);border-color:var(--line)}
   .btn.ghost:hover:not(:disabled){color:var(--primary);border-color:var(--primary);background:#fff}
   .btn:disabled{opacity:.45;cursor:not-allowed}
-  .bar .grow{margin-left:auto}
-  .bar .tips{font-size:12px;color:var(--muted)}
-
   .table-wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
   table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:900px}
   th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -112,10 +129,10 @@
   td.mid{max-width:220px;overflow:hidden;text-overflow:ellipsis}
   .empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
 
-  .seo-note{margin-top:26px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note{max-width:1440px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
   .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
   .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
-  footer{border-top:1px solid var(--line);margin-top:20px;padding:22px 0 10px;font-size:12.5px;
+  footer{max-width:1440px;margin:20px auto 0;border-top:1px solid var(--line);padding:22px 24px 10px;font-size:12.5px;
     color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
   @media (max-width:640px){
     header{padding:12px 16px}
@@ -158,67 +175,84 @@
 </header>
 
 <main id="main">
-  <div class="notice" id="noticeBox"></div>
-
-  <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入发票 XML / JSON 文件">
-    <div class="big">点此选择发票文件，或把文件拖进来</div>
-    <div class="small">支持数电发票 / 全电发票的 <b>.xml</b> 与 <b>.json</b>，可一次多选 · 单文件 ≤ 20MB<br>
-      PDF / OFD 版式发票不含结构化数据，需先在开票平台下载 XML</div>
-  </div>
-  <input type="file" id="fileInput" accept=".xml,text/xml,application/xml,.json,application/json" multiple hidden>
-
-  <div class="stats">
-    <div class="stat"><div class="k">发票张数</div><div class="v" id="stCount">0</div></div>
-    <div class="stat money"><div class="k">价税合计</div><div class="v" id="stTotal">¥0.00</div></div>
-    <div class="stat"><div class="k">不含税金额</div><div class="v sm" id="stAmount">¥0.00</div></div>
-    <div class="stat"><div class="k">税额合计</div><div class="v sm" id="stTax">¥0.00</div></div>
-  </div>
-
-  <div class="bar">
-    <button class="btn" id="csvBtn" disabled>⬇ 导出台账 CSV</button>
-    <button class="btn ghost" id="clearBtn" disabled>清空</button>
-    <span class="tips" id="tipText">导入后按发票号码自动去重</span>
-    <span class="grow"></span>
-    <span class="tips">CSV 带 UTF-8 BOM，Excel 双击即开</span>
-  </div>
-
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>#</th><th>发票号码</th><th>开票日期</th><th>销售方</th><th>购买方</th>
-          <th>不含税</th><th>税额</th><th>价税合计</th><th>项目摘要</th><th>来源文件</th>
-        </tr>
-      </thead>
-      <tbody id="tbody">
-        <tr><td colspan="10" class="empty">还没有发票。导入 XML 后，这里会按开票日期排序列出每张发票。</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <section class="seo-note">
-    <h2>发票台账能做什么</h2>
-    <p>把开票平台下载的一批数电发票 XML 一起拖进来，工具会读出每张发票的<b>发票号码、开票日期、销售方、购买方、不含税金额、税额、价税合计</b>和项目摘要，按发票号码自动去重，生成一张可以导出的台账表。报销、对账、月末汇总都不用手工抄一遍。</p>
-    <h3>只读 XML / JSON，不上传</h3>
-    <p>解析全部在浏览器里完成，文件不会离开你的电脑；关掉页面数据即消失，不留服务器副本。</p>
-    <h3>和站内其他工具怎么配合</h3>
-    <p>发票照片和截图需要打印报销单时，用「报销凭证整理」自动排版成 A4；扫描件要做成可搜索 PDF 用 PDF 工具的「提取文字」；需要自己开单则用「单据处理」生成报价单、收据、对账单等九类单据。</p>
-    <h2>常见问题</h2>
-    <h3>数电发票的 XML 从哪里来？</h3>
-    <p>在电子发票服务平台或开票软件里下载发票时，选择「XML」格式（与 PDF、OFD 并列交付）。本工具只读 XML 或 JSON，不上传、不联网。</p>
-    <h3>支持 PDF 或 OFD 格式的发票吗？</h3>
-    <p>暂不支持。PDF/OFD 是版式文件，需要先转换成 XML 才能结构化读取；OFD 阅读能力在规划中。扫描件发票请用「报销凭证整理」按图片排版打印。</p>
-    <h3>同一张发票导入两次会重复统计吗？</h3>
-    <p>不会。工具按发票号码自动去重，重复导入只会提示跳过，不会重复计入合计。</p>
-    <h3>导出的 CSV 在 Excel 里会乱码吗？</h3>
-    <p>不会。导出时写入 UTF-8 BOM，Excel 双击即按中文正确解析；金额列保留两位小数，末行为合计。</p>
+  <!-- 左：导入与统计 -->
+  <section class="panel side-l" aria-label="导入发票与统计">
+    <div class="op-lb">导入发票</div>
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入发票 XML / JSON 文件">
+      <div class="big">点此选择发票文件，或把文件拖进来</div>
+      <div class="small">支持数电发票 / 全电发票的 <b>.xml</b> 与 <b>.json</b>，可一次多选 · 单文件 ≤ 20MB<br>
+        PDF / OFD 版式发票不含结构化数据，需先在开票平台下载 XML</div>
+    </div>
+    <input type="file" id="fileInput" accept=".xml,text/xml,application/xml,.json,application/json" multiple hidden>
+    <div class="op-lb">实时统计</div>
+    <div class="stats">
+      <div class="stat"><div class="k">发票张数</div><div class="v" id="stCount">0</div></div>
+      <div class="stat money"><div class="k">价税合计</div><div class="v" id="stTotal">¥0.00</div></div>
+      <div class="stat"><div class="k">不含税金额</div><div class="v sm" id="stAmount">¥0.00</div></div>
+      <div class="stat"><div class="k">税额合计</div><div class="v sm" id="stTax">¥0.00</div></div>
+    </div>
   </section>
 
-  <footer>
-    <span>本地处理 · 不上传服务器 · 无需注册</span>
-    <span>发票台账 v1.0.0</span>
-  </footer>
+  <!-- 中：台账明细 -->
+  <section class="mid" aria-label="台账明细">
+    <div class="notice" id="noticeBox"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>发票号码</th><th>开票日期</th><th>销售方</th><th>购买方</th>
+            <th>不含税</th><th>税额</th><th>价税合计</th><th>项目摘要</th><th>来源文件</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="10" class="empty">还没有发票。导入 XML 后，这里会按开票日期排序列出每张发票。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 右：导出操作与规则说明 -->
+  <aside class="panel side-r" aria-label="导出与说明">
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="csvBtn" disabled>⬇ 导出台账 CSV</button>
+      <button class="btn ghost" id="clearBtn" disabled>清空</button>
+    </div>
+    <div class="tips" id="tipText">导入后按发票号码自动去重</div>
+    <div class="op-lb">规则说明</div>
+    <div class="side-note">
+      <ul>
+        <li>按<b>发票号码</b>自动去重：重复导入只提示跳过，不重复计入合计</li>
+        <li>按<b>开票日期</b>倒序排列，同日按号码升序</li>
+        <li>CSV 带 UTF-8 BOM，Excel 双击即开不乱码，末行自动带合计</li>
+      </ul>
+    </div>
+  </aside>
 </main>
+
+<section class="seo-note">
+  <h2>发票台账能做什么</h2>
+  <p>把开票平台下载的一批数电发票 XML 一起拖进来，工具会读出每张发票的<b>发票号码、开票日期、销售方、购买方、不含税金额、税额、价税合计</b>和项目摘要，按发票号码自动去重，生成一张可以导出的台账表。报销、对账、月末汇总都不用手工抄一遍。</p>
+  <h3>只读 XML / JSON，不上传</h3>
+  <p>解析全部在浏览器里完成，文件不会离开你的电脑；关掉页面数据即消失，不留服务器副本。</p>
+  <h3>和站内其他工具怎么配合</h3>
+  <p>发票照片和截图需要打印报销单时，用「报销凭证整理」自动排版成 A4；扫描件要做成可搜索 PDF 用 PDF 工具的「提取文字」；需要自己开单则用「单据处理」生成报价单、收据、对账单等九类单据。</p>
+  <h2>常见问题</h2>
+  <h3>数电发票的 XML 从哪里来？</h3>
+  <p>在电子发票服务平台或开票软件里下载发票时，选择「XML」格式（与 PDF、OFD 并列交付）。本工具只读 XML 或 JSON，不上传、不联网。</p>
+  <h3>支持 PDF 或 OFD 格式的发票吗？</h3>
+  <p>暂不支持。PDF/OFD 是版式文件，需要先转换成 XML 才能结构化读取；OFD 阅读能力在规划中。扫描件发票请用「报销凭证整理」按图片排版打印。</p>
+  <h3>同一张发票导入两次会重复统计吗？</h3>
+  <p>不会。工具按发票号码自动去重，重复导入只会提示跳过，不会重复计入合计。</p>
+  <h3>导出的 CSV 在 Excel 里会乱码吗？</h3>
+  <p>不会。导出时写入 UTF-8 BOM，Excel 双击即按中文正确解析；金额列保留两位小数，末行为合计。</p>
+</section>
+
+<footer>
+  <span>本地处理 · 不上传服务器 · 无需注册</span>
+  <span>发票台账 v1.0.0</span>
+</footer>
 
 <script>
 /* 百度自动推送（与全站一致） */
@@ -513,7 +547,7 @@ render();
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
   { sel:'#drop', t:'批量导入数电发票 XML / JSON', d:'把开票平台下载的 .xml 或 .json 发票文件点选、拖进来，一次可多选；PDF / OFD 版式发票不含结构化数据，需先在开票平台下载 XML。' },
-  { sel:'#stTotal', t:'合计自动统计', d:'张数、价税合计、不含税金额、税额在上方统计卡实时更新，报销对账不用再按计算器。' },
+  { sel:'#stTotal', t:'合计自动统计', d:'张数、价税合计、不含税金额、税额在左侧统计卡实时更新，报销对账不用再按计算器。' },
   { sel:'#tbody', t:'台账明细自动生成', d:'号码、日期、购销方、金额、税额自动提取，按开票日期倒序排列；同一号码重复导入只提示跳过，不会重复计入合计。' },
   { sel:'#csvBtn', t:'一键导出 CSV 台账', d:'导出带 UTF-8 BOM 的 CSV，Excel 双击打开不乱码，末行自动带合计；「清空」可重开一册。所有处理都在本机完成，发票文件不上传。' },
 ];

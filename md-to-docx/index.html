@@ -49,10 +49,16 @@
   header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
   header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
 
-  main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
-  @media(max-width:960px){main{grid-template-columns:1fr}}
+  main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px;display:flex;flex-direction:column}
+  /* 三栏布局配件（对齐 json-format 模式） */
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .op-list .btn,.op-list .btn.ghost{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 6px}
+  .op-lb:first-child{margin-top:0}
   .card h2{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}
   .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
 
@@ -63,10 +69,10 @@
     font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--ink);resize:vertical;outline:none}
   #mdInput:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
 
-  #preview{width:100%;height:460px;border:1px solid var(--line);border-radius:8px;padding:16px 20px;
-    overflow:auto;background:#fff;line-height:1.75;font-size:14px}
-  #preview h1{font-size:24px;margin:14px 0 10px} #preview h2{font-size:20px;margin:14px 0 8px}
-  #preview h3{font-size:17px;margin:12px 0 6px} #preview h4{font-size:15px;margin:10px 0 6px}
+  #preview{width:100%;height:420px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;
+    overflow:auto;background:#fff;line-height:1.7;font-size:13px}
+  #preview h1{font-size:19px;margin:12px 0 8px} #preview h2{font-size:16.5px;margin:12px 0 7px}
+  #preview h3{font-size:15px;margin:10px 0 6px} #preview h4{font-size:14px;margin:9px 0 5px}
   #preview p{margin:8px 0} #preview ul,#preview ol{margin:8px 0 8px 22px}
   #preview blockquote{border-left:3px solid var(--primary);background:#f8fafc;padding:6px 12px;margin:10px 0;color:#475569}
   #preview pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;font-family:var(--mono);font-size:12px}
@@ -93,13 +99,13 @@
 
   aside .group{margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
   aside .group:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-  .row label{font-size:13px;color:var(--ink);width:70px;flex-shrink:0}
-  .row select{flex:1;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none}
+  .row{display:block;margin-bottom:10px}
+  .row label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .row select{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none}
   .hint{font-size:11px;color:var(--muted);line-height:1.7}
   .stat{font-family:var(--mono);font-size:12px;color:var(--muted)}
-  footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
-  .seo-note{max-width:1280px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  footer{max-width:1360px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1360px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
   /* ── 无障碍 / 移动端基线 ── */
   .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
@@ -149,27 +155,10 @@
 </header>
 
 <main id="main">
-  <!-- 左：输入 -->
-  <section class="card">
-    <h2>Markdown 输入</h2>
-    <div id="drop">拖入 .md / .txt 文件（≤2MB）或点击选择</div>
-    <textarea id="mdInput" placeholder="# 粘贴或输入 Markdown&#10;&#10;支持：标题 H1~H4、**粗体**、*斜体*、有序/无序列表、表格、&gt; 引用、```代码块```、[链接](url)、![图片](data:URI 或本地上传的文件名)"></textarea>
-    <div class="tip" id="tip" aria-live="polite"></div>
-    <div class="btn-row">
-      <button class="btn ghost" id="sampleBtn">载入示例</button>
-      <button class="btn ghost" id="clearBtn">清空</button>
-      <span class="stat" id="stat" style="margin-left:auto;align-self:center">—</span>
-    </div>
-  </section>
-
-  <!-- 右：预览 + 设置 -->
+  <!-- 左：样式参数 + 示例 + 内嵌图片 -->
   <aside class="card">
-    <h2>实时预览（Word 导出效果近似）</h2>
-    <div id="preview"></div>
-
-    <div style="height:14px"></div>
     <div class="group">
-      <h2 style="font-size:14px">Word 样式选项</h2>
+      <div class="op-lb">Word 样式选项</div>
       <div class="row"><label for="optSize">正文字号</label>
         <select  id="optSize">
           <option value="24" selected>小四（12pt）</option>
@@ -199,7 +188,15 @@
     </div>
 
     <div class="group">
-      <h2 style="font-size:14px">内嵌图片上传</h2>
+      <div class="op-lb">示例</div>
+      <div class="op-list">
+        <button class="btn ghost" id="sampleBtn">载入示例</button>
+        <button class="btn ghost" id="clearBtn">清空</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="op-lb">内嵌图片上传</div>
       <div class="hint" style="margin-bottom:8px">
         Markdown 中的 <code style="font-family:var(--mono)">![说明](data:image/...)</code> 自动内嵌；
         也可在此上传图片后，在 Markdown 里用文件名引用：<code style="font-family:var(--mono)">![图](photo.jpg)</code>。<b>外链图片无法嵌入</b>，导出时会提示。
@@ -207,11 +204,28 @@
       <input type="file" id="imgInput" accept="image/*" multiple>
       <div class="hint" id="imgList" style="margin-top:6px"></div>
     </div>
+  </aside>
 
+  <!-- 中：Markdown 输入 -->
+  <section class="card">
+    <h2>Markdown 输入</h2>
+    <div id="drop">拖入 .md / .txt 文件（≤2MB）或点击选择</div>
+    <textarea id="mdInput" placeholder="# 粘贴或输入 Markdown&#10;&#10;支持：标题 H1~H4、**粗体**、*斜体*、有序/无序列表、表格、&gt; 引用、```代码块```、[链接](url)、![图片](data:URI 或本地上传的文件名)"></textarea>
+    <div class="tip" id="tip" aria-live="polite"></div>
     <div class="btn-row">
+      <span class="stat" id="stat" style="margin-left:auto;align-self:center">—</span>
+    </div>
+  </section>
+
+  <!-- 右：实时预览 + 导出 -->
+  <section class="card">
+    <h2>实时预览（Word 导出效果近似）</h2>
+    <div id="preview"></div>
+    <div class="op-lb" style="margin-top:16px">导出</div>
+    <div class="op-list">
       <button class="btn" id="exportBtn" disabled>⬇ 导出 Word（.docx）</button>
     </div>
-  </aside>
+  </section>
 </main>
 
 <footer>© Markdown 转 Word · 所有转换均在浏览器本地完成，文档内容不出设备。<span id="busuanzi_container_page_pv" style="display:none;color:#9aa3b2;font-family:ui-monospace,Consolas,monospace;font-size:12px"> · 本页访问 <span id="busuanzi_value_page_pv"></span> 次</span></footer>
@@ -620,7 +634,7 @@ updatePreview();
 
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
-  { sel:'#mdInput', t:'左边写 Markdown', d:'粘贴或输入 Markdown（标题、粗斜体、列表、表格、引用、代码块都支持），也可把 .md / .txt 文件拖进上方虚线框（≤2MB）。' },
+  { sel:'#mdInput', t:'中间大框写 Markdown', d:'粘贴或输入 Markdown（标题、粗斜体、列表、表格、引用、代码块都支持），也可把 .md / .txt 文件拖进上方虚线框（≤2MB）。' },
   { sel:'#preview', t:'右边实时预览', d:'输入即时渲染，显示效果与导出的 Word 近似，边写边核对版式。' },
   { sel:'#optSize', t:'调整 Word 样式', d:'正文字号（小四 / 五号）、中文字体（宋体 / 微软雅黑）、行距、页边距都可改，导出按这里的设置生成。' },
   { sel:'#imgInput', t:'内嵌本地图片', d:'在此上传图片后，Markdown 里用 ![图](文件名) 引用即可嵌入 Word；外链图片无法嵌入，页面会提示。' },

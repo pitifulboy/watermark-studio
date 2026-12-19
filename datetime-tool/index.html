@@ -56,12 +56,19 @@
   header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
   header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
 
-  main{max-width:960px;margin:0 auto;padding:24px}
+  main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px;margin-bottom:18px}
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+  /* 三栏布局配件（对齐 json-format 模式） */
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .op-list .btn,.op-list .btn.ghost{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 6px}
+  .op-lb:first-child{margin-top:0}
 
-  .seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-  .seg button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 16px;font-size:13px;
+  .seg{display:flex;flex-direction:column;gap:8px;margin-bottom:0}
+  .seg button{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 12px;font-size:13px;
     font-weight:600;color:var(--muted);cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .seg button:hover{border-color:var(--primary);color:var(--primary)}
   .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
@@ -69,7 +76,7 @@
     outline:2px solid var(--primary);outline-offset:2px}
 
   .panel{display:none}
-  .panel.on{display:block}
+  .panel.on{display:contents}
 
   .row{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
   .row label{font-size:13px;color:var(--ink);width:96px;flex-shrink:0}
@@ -86,8 +93,8 @@
   .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
   .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 
-  .now-box{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px;
-    display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px}
+  .now-box{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:4px;
+    display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:13px}
   .now-box .mono{font-family:var(--mono);font-weight:700;color:var(--primary)}
   .mono{font-family:var(--mono)}
 
@@ -99,8 +106,8 @@
 
   .tip{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
   .tip.warn{color:#b45309}
-  footer{max-width:960px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
-  .seo-note{max-width:960px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  footer{max-width:1360px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:1360px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
   .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
   @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
   /* ── 无障碍 / 移动端基线 ── */
@@ -145,22 +152,21 @@
 </header>
 
 <main id="main">
+  <!-- 左：子工具清单（原横向 seg 改竖排按钮清单）+ 节假日说明 -->
   <section class="card">
+    <div class="op-lb">计算工具</div>
     <div class="seg" id="tabs">
       <button data-p="ts" class="on">时间戳 ⇄ 日期</button>
       <button data-p="diff">日期差 / 工作日</button>
       <button data-p="add">日期加减</button>
       <button data-p="cd">倒计时</button>
     </div>
+    <div class="tip" id="holidayInfo" aria-live="polite" style="margin-top:14px">节假日数据：加载中…</div>
+  </section>
 
-    <!-- 时间戳 ⇄ 日期 -->
-    <div class="panel on" id="panel-ts">
-      <div class="now-box">
-        <span>当前时间戳（秒）<b class="mono" id="nowSec">—</b></span>
-        <span>（毫秒）<b class="mono" id="nowMs">—</b></span>
-        <span>当前日期时间 <b class="mono" id="nowLocal">—</b></span>
-        <button class="btn ghost" id="copyNow" type="button">复制秒级时间戳</button>
-      </div>
+  <!-- 时间戳 ⇄ 日期：中 = 输入/结果，右 = 当前时间/操作 -->
+  <div class="panel on" id="panel-ts">
+    <section class="card">
       <div class="row">
         <label for="tsIn">时间戳输入</label>
         <input type="text"  id="tsIn" placeholder="如 1765430400 或 1765430400000，自动识别秒/毫秒" class="mono" autocomplete="off">
@@ -169,17 +175,32 @@
       <div class="row">
         <label for="dateIn">日期时间输入</label>
         <input type="datetime-local"  id="dateIn" step="1">
-        <button class="btn ghost" id="fillNow" type="button">填入当前时间</button>
       </div>
-      <div class="btn-row">
+      <div class="result" id="resTs" aria-live="polite"></div>
+    </section>
+    <aside class="card">
+      <div class="now-box">
+        <span>当前时间戳（秒）<b class="mono" id="nowSec">—</b></span>
+        <span>（毫秒）<b class="mono" id="nowMs">—</b></span>
+        <span>当前日期时间 <b class="mono" id="nowLocal">—</b></span>
+        <button class="btn ghost" id="copyNow" type="button">复制秒级时间戳</button>
+      </div>
+      <div class="op-lb">转换</div>
+      <div class="op-list">
         <button class="btn" id="tsToD" type="button">时间戳 → 日期</button>
         <button class="btn ghost" id="dToTs" type="button">日期 → 时间戳</button>
       </div>
-      <div class="result" id="resTs" aria-live="polite"></div>
-    </div>
+      <div class="op-lb">快捷</div>
+      <div class="op-list">
+        <button class="btn ghost" id="fillNow" type="button">填入当前时间</button>
+      </div>
+      <div class="tip">输入时间戳或选好日期，点上方按钮换算，结果显示在中间栏。</div>
+    </aside>
+  </div>
 
-    <!-- 日期差 / 工作日 -->
-    <div class="panel" id="panel-diff">
+  <!-- 日期差 / 工作日：中 = 输入/结果，右 = 操作 -->
+  <div class="panel" id="panel-diff">
+    <section class="card">
       <div class="row">
         <label for="d1">起始日期</label>
         <input type="date"  id="d1">
@@ -189,18 +210,23 @@
         <input type="date"  id="d2">
       </div>
       <div class="hint">仅比较日期（按天）。工作日计算已跳过周末与法定节假日，并计入调休上班日。</div>
-      <div class="btn-row">
+      <div class="result" id="resDiff" aria-live="polite"></div>
+    </section>
+    <aside class="card">
+      <div class="op-lb">计算</div>
+      <div class="op-list">
         <button class="btn" id="calcDiff" type="button">计算日期差</button>
       </div>
-      <div class="result" id="resDiff" aria-live="polite"></div>
-    </div>
+      <div class="tip">选中起止日期后点「计算日期差」，相差自然日与工作日一并给出。</div>
+    </aside>
+  </div>
 
-    <!-- 日期加减 -->
-    <div class="panel" id="panel-add">
+  <!-- 日期加减：中 = 输入/结果，右 = 操作/快捷 -->
+  <div class="panel" id="panel-add">
+    <section class="card">
       <div class="row">
         <label for="baseDate">基准日期</label>
         <input type="date"  id="baseDate">
-        <button class="btn ghost" id="fillBase" type="button">填入今天</button>
       </div>
       <div class="row">
         <label for="addN">加减数量</label>
@@ -211,7 +237,6 @@
           <option value="m">月</option>
           <option value="y">年</option>
         </select>
-        <button class="btn ghost" id="addNeg" type="button" style="min-width:64px">切换 ±</button>
       </div>
       <div class="row">
         <label for="addMode">计算模式</label>
@@ -221,28 +246,40 @@
         </select>
       </div>
       <div class="hint" id="addHint">工作日模式仅支持按「天」加减；月/年加减时月末日期自动向月末收敛（如 1月31日 +1月 → 2月28日）</div>
-      <div class="btn-row">
+      <div class="result" id="resAdd" aria-live="polite"></div>
+    </section>
+    <aside class="card">
+      <div class="op-lb">计算</div>
+      <div class="op-list">
         <button class="btn" id="calcAdd" type="button">计算结果日期</button>
       </div>
-      <div class="result" id="resAdd" aria-live="polite"></div>
-    </div>
+      <div class="op-lb">快捷</div>
+      <div class="op-list">
+        <button class="btn ghost" id="fillBase" type="button">填入今天</button>
+        <button class="btn ghost" id="addNeg" type="button">切换 ±</button>
+      </div>
+      <div class="tip">「切换 ±」在加法与减法间切换，按钮文字会显示当前方向。</div>
+    </aside>
+  </div>
 
-    <!-- 倒计时 -->
-    <div class="panel" id="panel-cd">
+  <!-- 倒计时：中 = 输入/结果，右 = 操作 -->
+  <div class="panel" id="panel-cd">
+    <section class="card">
       <div class="row">
         <label for="cdTarget">目标时间</label>
         <input type="datetime-local"  id="cdTarget" step="1">
       </div>
-      <div class="btn-row">
+      <div class="result" id="resCd" aria-live="polite"></div>
+    </section>
+    <aside class="card">
+      <div class="op-lb">倒计时</div>
+      <div class="op-list">
         <button class="btn" id="startCd" type="button">开始倒计时</button>
         <button class="btn ghost" id="stopCd" type="button">停止</button>
       </div>
-      <div class="result" id="resCd" aria-live="polite"></div>
       <div class="tip">每秒实时刷新；同时给出按节假日表折算的剩余工作日。</div>
-    </div>
-
-    <div class="tip" id="holidayInfo" aria-live="polite">节假日数据：加载中…</div>
-  </section>
+    </aside>
+  </div>
 </main>
 
 <footer>© 时间戳与日期计算工具 · 全部计算在浏览器本地完成 · 节假日数据版本 <span class="mono">2025-11-04</span>（国务院办公厅 2025/2026 年放假安排）<span id="busuanzi_container_page_pv" style="display:none;color:#9aa3b2;font-family:ui-monospace,Consolas,monospace;font-size:12px"> · 本页访问 <span id="busuanzi_value_page_pv"></span> 次</span></footer>
@@ -527,11 +564,11 @@ $('stopCd').onclick = () => { if (cdTimer){ clearInterval(cdTimer); cdTimer = nu
 
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
-  { sel:'#tsIn', t:'时间戳 ⇄ 日期互转', d:'把时间戳粘进输入框（秒 / 毫秒自动识别），点「时间戳 → 日期」换算；反方向在右侧选日期点「日期 → 时间戳」。' },
+  { sel:'#tsIn', t:'时间戳 ⇄ 日期互转', d:'把时间戳粘进输入框（秒 / 毫秒自动识别），点右侧「时间戳 → 日期」换算；反方向在中间选好日期，点右侧「日期 → 时间戳」。' },
   { sel:'#nowSec', t:'当前时间戳实时刷新', d:'这里每秒更新当前的秒级与毫秒级时间戳，点「复制秒级时间戳」直接拿去用。' },
-  { sel:'#fillNow', t:'快捷填入当前时间', d:'点「填入当前时间」把此刻填进日期框，不用手动翻日历。' },
+  { sel:'#fillNow', t:'快捷填入当前时间', d:'点右侧「填入当前时间」把此刻填进日期框，不用手动翻日历。' },
   { sel:'#resTs', t:'结果一次看全', d:'转换结果给出标准格式、中文格式、ISO 8601 与星期几，秒级毫秒级一并显示。' },
-  { sel:'#tabs', t:'还有三种日期计算', d:'切到「日期差 / 工作日」算间隔与工作日天数（含法定节假日表），「日期加减」推算 N 天/周/月/年后，「倒计时」盯截止时间。' },
+  { sel:'#tabs', t:'还有三种日期计算', d:'左侧竖排清单切到「日期差 / 工作日」算间隔与工作日天数（含法定节假日表），「日期加减」推算 N 天/周/月/年后，「倒计时」盯截止时间。' },
   { sel:'#holidayInfo', t:'节假日数据说明', d:'工作日计算按内置的 2025~2026 法定节假日与调休表执行，数据版本在页面底部注明。所有处理都在本机完成，文件不上传。' },
 ];
 function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }

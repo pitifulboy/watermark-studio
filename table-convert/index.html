@@ -63,9 +63,14 @@
   header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
   header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
 
-  main{max-width:960px;margin:0 auto;padding:24px}
+  main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px;margin-bottom:18px}
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .op-list .btn,.op-list .btn.ghost{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 6px}
   .card h2{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:12px;
     display:flex;align-items:center;gap:6px}
   .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
@@ -77,7 +82,8 @@
   #drop .small{font-size:12px;color:var(--muted);margin-top:2px}
 
   .conv-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-  .conv-row label{font-size:13px;width:78px;flex-shrink:0}
+  .conv-row label{font-size:13px;flex-shrink:0}
+  .conv-row select{flex:1 1 auto;min-width:0}
   .conv-row select,.conv-row input[type=number]{border:1px solid var(--line);border-radius:6px;padding:7px 10px;
     font-size:13px;background:#fff;color:var(--ink);outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   .conv-row select:focus,.conv-row input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
@@ -90,8 +96,8 @@
     font-family:var(--mono);font-size:13px;line-height:1.6;resize:vertical;background:#fff;color:var(--ink);
     outline:none;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
   textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
-  #srcText{min-height:200px}
-  #outText{min-height:200px;background:#f8fafc}
+  #srcText,#outText{height:420px}
+  #outText{background:#f8fafc}
 
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
     background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
@@ -150,37 +156,27 @@
 </header>
 
 <main id="main">
+  <!-- 左：格式与选项 -->
   <section class="card">
-    <h2>输入</h2>
-    <div id="drop">
-      <div class="big">点击选择 或 拖入 .csv / .json / .yaml / .yml / .txt 文件</div>
-      <div class="small">输入上限 5MB，UTF-8（BOM 自动剥离），纯本地解析</div>
-      <input type="file" id="fileInput" accept=".csv,.json,.yaml,.yml,.txt,.tsv" hidden>
-    </div>
-    <textarea id="srcText" class="mono" placeholder="粘贴 CSV / JSON / YAML 内容，然后在下方选择源格式与目标格式"></textarea>
-    <div class="tip">CSV 引擎为自实现 RFC4180 解析器（引号转义、多行单元格、自定义分隔符、BOM 剥离完整支持）；YAML 由自托管 js-yaml 驱动。</div>
-  </section>
-
-  <section class="card">
-    <h2>转换</h2>
-    <div class="conv-row">
+    <div class="op-lb">转换选项</div>
+    <div class="conv-row" style="margin-top:10px">
       <label for="srcFmt">源格式</label>
-      <select  id="srcFmt">
+      <select id="srcFmt">
         <option value="csv">CSV</option>
         <option value="json">JSON</option>
         <option value="yaml">YAML</option>
       </select>
-      <span class="arrow">→</span>
-      <label style="width:auto" for="dstFmt">目标格式</label>
-      <select  id="dstFmt">
+    </div>
+    <div class="conv-row">
+      <label for="dstFmt">目标格式</label>
+      <select id="dstFmt">
         <option value="json">JSON</option>
         <option value="yaml">YAML</option>
         <option value="csv">CSV</option>
       </select>
-      <button class="btn" id="goBtn" type="button">开始转换</button>
     </div>
     <div class="conv-row" id="csvOpts">
-      <label style="width:auto">CSV 选项</label>
+      <label>CSV 选项</label>
       <span class="chk"><input type="checkbox" id="hasHeader" checked> 首行为表头</span>
       <span class="chk">分隔符
         <select id="delim" style="width:auto">
@@ -191,7 +187,7 @@
       </span>
     </div>
     <div class="conv-row" id="outOpts">
-      <label style="width:auto">输出选项</label>
+      <label>输出选项</label>
       <span class="chk">JSON 缩进
         <select id="jsonIndent" style="width:auto">
           <option value="2">2 空格</option>
@@ -209,14 +205,29 @@
     <div class="tip" id="ruleTip">规则说明：嵌套结构（对象）转 CSV 时按键路径扁平化为 <span class="mono">a.b.c</span> 列名；数组值以 JSON 字符串保存为单元格；CSV 无表头时自动生成 col1、col2… 列名。单元格内的数字/布尔值按字符串保留（无损）。</div>
   </section>
 
+  <!-- 中：输入 -->
   <section class="card">
-    <h2>输出预览</h2>
+    <div class="op-lb">输入</div>
+    <div id="drop" style="margin-top:10px">
+      <div class="big">点击选择 或 拖入 .csv / .json / .yaml / .yml / .txt 文件</div>
+      <div class="small">输入上限 5MB，UTF-8（BOM 自动剥离），纯本地解析</div>
+      <input type="file" id="fileInput" accept=".csv,.json,.yaml,.yml,.txt,.tsv" hidden>
+    </div>
+    <textarea id="srcText" class="mono" placeholder="粘贴 CSV / JSON / YAML 内容，然后在左栏选择源格式与目标格式"></textarea>
+    <div class="tip">CSV 引擎为自实现 RFC4180 解析器（引号转义、多行单元格、自定义分隔符、BOM 剥离完整支持）；YAML 由自托管 js-yaml 驱动。</div>
+  </section>
+
+  <!-- 右：操作与输出 -->
+  <section class="card">
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="goBtn" type="button">开始转换</button>
+      <button class="btn ghost" id="copyBtn" type="button" disabled>复制结果</button>
+      <button class="btn ghost" id="dlBtn" type="button" disabled>⬇ 下载结果文件</button>
+    </div>
+    <div class="op-lb">输出预览</div>
     <textarea id="outText" class="mono" readonly placeholder="转换结果将显示在这里"></textarea>
     <div class="tip" id="convTip" aria-live="polite"></div>
-    <div class="btn-row">
-      <button class="btn" id="copyBtn" type="button" disabled>复制结果</button>
-      <button class="btn" id="dlBtn" type="button" disabled>⬇ 下载结果文件</button>
-    </div>
   </section>
 </main>
 
@@ -465,8 +476,8 @@ $('dlBtn').onclick = () => {
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
   { sel:'#srcText', t:'粘贴要转换的数据', d:'CSV / JSON / YAML 内容粘进输入框，或把对应文件拖到上方虚线框（≤5MB），导入后源格式自动切换。' },
-  { sel:'#srcFmt', t:'选源格式与目标格式', d:'左边选内容现在的格式，右边选要转成的格式；两边相同时目标项会自动禁用，不会选重。' },
-  { sel:'#goBtn', t:'点「开始转换」', d:'结果出现在下方输出框；转换失败会给出具体原因，比如 JSON 语法错在哪。' },
+  { sel:'#srcFmt', t:'选源格式与目标格式', d:'左栏先选内容现在的格式，再选要转成的格式；两边相同时目标项会自动禁用，不会选重。' },
+  { sel:'#goBtn', t:'点「开始转换」', d:'结果显示在右栏输出框；转换失败会给出具体原因，比如 JSON 语法错在哪。' },
   { sel:'#hasHeader', t:'CSV 选项按数据勾选', d:'首行是不是表头、分隔符用逗号 / 分号 / Tab，涉及 CSV 的转换方向按实际情况调整。' },
   { sel:'#outText', t:'结果可复制可下载', d:'「复制结果」进剪贴板，「⬇ 下载结果文件」按目标格式存成文件。' },
   { sel:'#ruleTip', t:'嵌套数据转 CSV 的规则', d:'嵌套对象的键拍平成 a.b.c 列名，数组值存成 JSON 字符串，规则在这里写明。所有处理都在本机完成，文件不上传。' },
