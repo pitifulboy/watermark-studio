@@ -4,7 +4,8 @@
   ─────────────────────────────────────────────────────────
   版本:    v1.4.0 (2026-12-16)
   职责:    按「单一任务」命名的功能入口（合并/拆分/水印/去水印/涂黑/
-           表单填写/页码/转图片/提取/压缩/拼版/签名/信息），右侧竖排清单一眼可辨；
+           表单填写/页码/转图片/提取/压缩/拼版/签名/信息），左侧竖排功能清单 +
+           右侧参数面板，中间实时预览；
            多 PDF 统一页面队列：重排、删页、旋转、复制、空白页，
            水印 / 页码（页码范围+边距）、元数据、压缩（DPI 档位）、
            转图片（DPI+页选）、文本与内嵌图片提取、
@@ -78,26 +79,31 @@
   .notice .box.warn{border-color:#fde68a;background:#fffbeb;color:#92400e}
   .notice .box.err{border-color:#fecaca;background:#fef2f2;color:#991b1b}
 
-  .layout{display:grid;grid-template-columns:238px minmax(0,1fr) 348px;gap:16px;
+  .layout{display:grid;grid-template-columns:216px minmax(0,1fr) 348px;gap:16px;
     max-width:1440px;margin:0 auto;padding:14px 24px 28px;align-items:start}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
 
   /* 左：文件 + 页面 */
   .rail{padding:12px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;position:sticky;top:84px}
   .rail h2{font-size:12px;color:var(--muted);letter-spacing:.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
-  .rail h2 .cnt{font-family:var(--mono);color:var(--primary);background:var(--primary-soft);
+  .cnt{font-family:var(--mono);color:var(--primary);background:var(--primary-soft);
     border-radius:4px;padding:0 5px;font-size:11px}
-  .rail h2 .grow{margin-left:auto}
+  .rail .rail-add{width:100%;margin-top:2px}
   .file-chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;
-    padding:5px 7px;margin-bottom:6px;font-size:12px;background:#f8fafc}
+    padding:5px 7px;font-size:12px;background:#f8fafc;flex-shrink:0;max-width:240px}
   .file-chip .fn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .file-chip .fc{font-family:var(--mono);font-size:10px;color:var(--muted);flex-shrink:0}
   .file-chip .fx{border:none;background:none;color:var(--danger);cursor:pointer;font-size:12px;padding:2px 4px;min-height:22px}
   .file-empty{font-size:11px;color:var(--muted);padding:2px 0 8px;line-height:1.6}
   .rail-sep{height:1px;background:var(--line);margin:10px 0 10px}
-  .page-list{overflow:auto;flex:1;min-height:120px;padding-right:2px}
+  /* 中栏画布下方：文件 / 页面横条 */
+  .strip{border-top:1px solid var(--line);background:#f8fafc;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+  .strip-row{display:flex;align-items:center;gap:8px;min-height:30px}
+  .strip-label{font-size:11px;color:var(--muted);letter-spacing:.5px;flex-shrink:0;display:flex;align-items:center;gap:4px}
+  .file-strip{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0}
+  .page-list{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0;padding:2px}
   .pg-card{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;
-    padding:6px;margin-bottom:6px;cursor:pointer;background:#fff;position:relative}
+    padding:6px;cursor:pointer;background:#fff;position:relative;flex-shrink:0}
   .pg-card:hover{border-color:#cbd5e1}
   .pg-card.on{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 2px var(--primary-soft)}
   .pg-card.dragging{opacity:.4}
@@ -125,7 +131,7 @@
   .mini-btn:disabled{opacity:.4;cursor:not-allowed}
   .page-ind{font-family:var(--mono);font-size:12px;color:var(--ink);min-width:78px;text-align:center}
   .zoom{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto}
-  .stage{position:relative;height:600px;background:#eef2f7;overflow:hidden;
+  .stage{position:relative;height:calc(100vh - 420px);min-height:380px;background:#eef2f7;overflow:hidden;
     display:flex;align-items:center;justify-content:center;touch-action:none}
   .view{position:relative;transform-origin:center center;will-change:transform;line-height:0}
   .view canvas{background:#fff;box-shadow:0 3px 16px rgba(15,23,42,.2);border-radius:2px;display:block;max-width:none}
@@ -292,45 +298,9 @@
 <div class="notice"><div class="box" id="noticeBox" aria-live="polite"></div></div>
 
 <main id="main" class="layout">
-  <!-- 左：文件 + 页面 -->
-  <aside class="card rail" aria-label="文件与页面列表">
-    <h2>文件 <span class="cnt" id="fileCount">0</span><span class="grow"></span>
-      <button class="mini-btn" id="addBtn" style="min-height:26px;padding:3px 8px">＋ 添加</button>
-    </h2>
-    <div id="fileList"></div>
-    <div class="rail-sep"></div>
-    <h2>页面 <span class="cnt" id="pageCount">0</span><span class="grow"></span>
-      <button class="mini-btn" id="undoBtn" style="min-height:26px;padding:3px 8px" disabled>↶ 撤销</button>
-    </h2>
-    <div class="page-list" id="pageList"></div>
-    <input type="file" id="pdfInput" accept=".pdf,application/pdf" multiple hidden>
-  </aside>
-
-  <!-- 中：预览 -->
-  <section class="card stage-wrap" aria-label="页面预览">
-    <div class="stage-bar">
-      <button class="mini-btn" id="prevBtn" disabled>‹ 上一页</button>
-      <span class="page-ind" id="pageInd">— / —</span>
-      <button class="mini-btn" id="nextBtn" disabled>下一页 ›</button>
-      <button class="mini-btn" id="fitBtn">适应</button>
-      <button class="mini-btn" id="zoomOutBtn" aria-label="缩小">−</button>
-      <button class="mini-btn" id="zoomInBtn" aria-label="放大">＋</button>
-      <span class="zoom" id="zoomLabel">100%</span>
-    </div>
-    <div class="stage" id="stage" tabindex="0" aria-label="预览区：滚轮缩放，拖动平移，←/→ 翻页">
-      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="涂黑遮挡层" hidden></div></div>
-      <div class="empty-hint" id="emptyHint">
-        <div class="big" id="emptyBig">添加 PDF 文件</div>
-        <div class="small" id="emptySmall">点击上传 或 拖拽 PDF 到虚线区域 · 支持多选 · 单个 ≤100MB<br>文件只在浏览器本地解析</div>
-      </div>
-      <div id="drop" role="button" tabindex="0" aria-label="上传 PDF：点击或拖拽到此虚线区域"></div>
-    </div>
-    <div class="stage-foot" id="stageFoot">提示：预览显示原始页面，水印 / 页码 / 签名在导出时叠加；页面可拖拽排序。</div>
-  </section>
-
-  <!-- 右：工具 -->
-  <aside class="card panel" id="panel" aria-label="工具面板">
-    <button class="sheet-handle" id="sheetToggle" aria-expanded="false" aria-controls="panel">参数与导出 <span aria-hidden="true">⌃</span></button>
+  <!-- 左：功能 -->
+  <aside class="card rail" aria-label="功能选择">
+    <h2>功能</h2>
     <div class="tool-list" id="toolTabs" role="tablist" aria-label="选择功能：合并、拆分、水印、去水印、涂黑、表单、页码、转图片、提取、压缩、拼版、签名">
       <button data-tool="merge" class="on" role="tab" aria-selected="true"><b>合并 PDF</b><span>多个文件按顺序合成一个</span></button>
       <button data-tool="split" role="tab"><b>拆分 PDF</b><span>按页码范围拆开或全部拆为单页</span></button>
@@ -346,6 +316,47 @@
       <button data-tool="sign" role="tab"><b>电子签名</b><span>手写签名盖章到页面</span></button>
       <button data-tool="meta" role="tab"><b>PDF 信息</b><span>编辑标题、作者等元数据</span></button>
     </div>
+    <div class="rail-sep"></div>
+    <button class="mini-btn rail-add" id="addBtn">＋ 添加 PDF 文件</button>
+    <input type="file" id="pdfInput" accept=".pdf,application/pdf" multiple hidden>
+  </aside>
+
+  <!-- 中：预览 -->
+  <section class="card stage-wrap" aria-label="页面预览">
+    <div class="stage-bar">
+      <button class="mini-btn" id="prevBtn" disabled>‹ 上一页</button>
+      <span class="page-ind" id="pageInd">— / —</span>
+      <button class="mini-btn" id="nextBtn" disabled>下一页 ›</button>
+      <button class="mini-btn" id="fitBtn">适应</button>
+      <button class="mini-btn" id="zoomOutBtn" aria-label="缩小">−</button>
+      <button class="mini-btn" id="zoomInBtn" aria-label="放大">＋</button>
+      <span class="zoom" id="zoomLabel">100%</span>
+      <button class="mini-btn" id="undoBtn" disabled>↶ 撤销</button>
+    </div>
+    <div class="stage" id="stage" tabindex="0" aria-label="预览区：滚轮缩放，拖动平移，←/→ 翻页">
+      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="涂黑遮挡层" hidden></div></div>
+      <div class="empty-hint" id="emptyHint">
+        <div class="big" id="emptyBig">添加 PDF 文件</div>
+        <div class="small" id="emptySmall">点击上传 或 拖拽 PDF 到虚线区域 · 支持多选 · 单个 ≤100MB<br>文件只在浏览器本地解析</div>
+      </div>
+      <div id="drop" role="button" tabindex="0" aria-label="上传 PDF：点击或拖拽到此虚线区域"></div>
+    </div>
+    <div class="strip">
+      <div class="strip-row" aria-label="文件列表">
+        <span class="strip-label">文件 <span class="cnt" id="fileCount">0</span></span>
+        <div id="fileList" class="file-strip"></div>
+      </div>
+      <div class="strip-row" aria-label="页面列表">
+        <span class="strip-label">页面 <span class="cnt" id="pageCount">0</span></span>
+        <div class="page-list" id="pageList"></div>
+      </div>
+    </div>
+    <div class="stage-foot" id="stageFoot">提示：预览显示原始页面，水印 / 页码 / 签名在导出时叠加；下方页面卡片可拖拽排序。</div>
+  </section>
+
+  <!-- 右：参数设置 -->
+  <aside class="card panel" id="panel" aria-label="参数设置">
+    <button class="sheet-handle" id="sheetToggle" aria-expanded="false" aria-controls="panel">参数设置 <span aria-hidden="true">⌃</span></button>
 
     <!-- 合并 -->
     <div id="panelOrganize">
@@ -363,7 +374,7 @@
         <div class="btn-row">
           <button class="btn danger wide" id="delBtn">删除当前页</button>
         </div>
-        <div class="hint flush">同时添加多个文件即按顺序合并；拖拽左侧页面卡片可调整顺序，所有操作可用撤销恢复。</div>
+        <div class="hint flush">同时添加多个文件即按顺序合并；拖拽下方页面卡片可调整顺序，所有操作可用撤销恢复。</div>
       </div>
       <div class="group">
         <h3>导出合并结果</h3>
@@ -499,7 +510,7 @@
         <h3>导出</h3>
         <label class="switch"><input type="checkbox" id="fmFlat"> 压平表单（填写内容变固定文字）</label>
         <button class="btn" id="fmGoBtn" style="width:100%">⬇ 导出填写后的 PDF</button>
-        <div class="hint flush" style="margin-left:0">只导出所选文件（不参与左侧页面队列）。压平适合提交存档；<b>含中文或特殊字符时无法压平</b>，会自动保留可编辑域并标记「需要外观更新」，主流阅读器仍能正常显示。XFA 表单不支持。</div>
+        <div class="hint flush" style="margin-left:0">只导出所选文件（不参与画布下方页面队列）。压平适合提交存档；<b>含中文或特殊字符时无法压平</b>，会自动保留可编辑域并标记「需要外观更新」，主流阅读器仍能正常显示。XFA 表单不支持。</div>
       </div>
     </div>
 
@@ -1664,7 +1675,7 @@ const TOOL_HINTS = {
   merge: ['添加 PDF 开始合并', '点击上传 或 拖拽 PDF 到虚线区域，可一次选择多个文件，按列表顺序合并导出'],
   split: ['添加 PDF 开始拆分', '点击上传 或 拖拽 PDF 到虚线区域，可按页码范围拆开，或全部拆为单页 ZIP'],
   redact: ['添加 PDF 开始涂黑', '导入后自动扫描手机号/身份证/银行卡等敏感信息，或在预览上拖拽框选，涂黑处文字会被彻底删除'],
-  form: ['添加含表单的 PDF', '导入后可填写的表单域会列在右侧，填完可压平导出（只导出所选文件）'],
+  form: ['添加含表单的 PDF', '导入后可填写的表单域会列在右侧参数面板，填完可压平导出（只导出所选文件）'],
   nup: ['添加 PDF 开始拼版', '一页印 2/4/6/9 张，等比缩放居中，保留文字层，打印省纸'],
 };
 function activateTool(name){
@@ -3356,10 +3367,10 @@ $('sheetToggle').onclick = () => {
 
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
-  { sel:'#drop', t:'先导入 PDF', d:'点击虚线区上传或直接拖进来，支持一次多个文件（单个 ≤100MB）；左侧是文件与页面队列，中间实时预览。' },
-  { sel:'#toolTabs', t:'右侧工具清单一目了然，点哪个用哪个', d:'合并、拆分、加水印、去水印、涂黑、表单填写、页码、转图片、提取、压缩、拼版、签名、信息共 13 个功能按名字排好，点一个就切到对应参数面板。' },
-  { sel:'#pageList', t:'页面队列随意整理', d:'左侧页面卡片可拖拽排序，每张卡片能旋转、复制、删除；删错了点「撤销」或按 Ctrl+Z 都能恢复。' },
-  { sel:'#toolTabs', t:'新面板「涂黑遮挡」：手机号身份证打码', d:'点右侧「涂黑遮挡」→「扫描敏感信息」，自动识别手机号、身份证、银行卡等并默认勾选；扫描件没文字层就勾「在预览上拖拽框选」手动画黑框。导出时涂黑处文字彻底删除，不可复制、不可搜索。' },
+  { sel:'#drop', t:'先导入 PDF', d:'点击虚线区上传或直接拖进来，支持一次多个文件（单个 ≤100MB）；画布下方是文件与页面队列，实时预览。' },
+  { sel:'#toolTabs', t:'左侧功能清单一目了然，点哪个用哪个', d:'合并、拆分、加水印、去水印、涂黑、表单填写、页码、转图片、提取、压缩、拼版、签名、信息共 13 个功能按名字排好，点一个就切到右侧对应参数面板。' },
+  { sel:'#pageList', t:'页面队列随意整理', d:'画布下方页面卡片可拖拽排序，每张卡片能旋转、复制、删除；删错了点「撤销」或按 Ctrl+Z 都能恢复。' },
+  { sel:'#toolTabs', t:'新面板「涂黑遮挡」：手机号身份证打码', d:'点左侧「涂黑遮挡」→「扫描敏感信息」，自动识别手机号、身份证、银行卡等并默认勾选；扫描件没文字层就勾「在预览上拖拽框选」手动画黑框。导出时涂黑处文字彻底删除，不可复制、不可搜索。' },
   { sel:'#toolTabs', t:'新面板「表单填写」：直接填 PDF 表单', d:'申请表这类含表单域的 PDF 点「表单填写」，可填字段会逐行列出（文本、勾选、下拉都支持），填完可勾「压平」让内容变成固定文字再导出。' },
   { sel:'#exportBtn', t:'改完一次导出', d:'水印、页码、签名都在点「导出 PDF」时叠加；拆分、转图片、压缩、涂黑等有各自的导出按钮。所有处理都在本机完成，文件不上传。' },
 ];

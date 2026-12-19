@@ -54,8 +54,9 @@
     display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
   header h1{font-size:17px;font-weight:700;letter-spacing:.5px}
   header .tagline{font-size:12.5px;color:var(--muted)}
-  header .back{margin-left:auto;font-size:13px;color:var(--muted);text-decoration:none}
-  header .back:hover{color:var(--primary)}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;flex-shrink:0;min-height:32px}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
 
   main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;
     display:grid;grid-template-columns:225px minmax(0,1fr) 300px;gap:16px;align-items:start}
@@ -210,7 +211,7 @@
   .skip-link:focus{top:0}
   /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
   #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
-    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0;margin-left:auto}
   #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
   .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
   .guide-ov.open{display:block}
@@ -257,10 +258,10 @@
 <a class="skip-link" href="#dropZone">跳到导入区</a>
 
 <header>
+  <a class="back" href="../">&#8592; 返回首页</a>
   <div class="logo">贴</div>
   <h1>报销图片/凭证整理</h1>
   <span class="tagline">付款截图 / 发票 PDF → A5 分块 A4 · 打印或导出 Word</span>
-  <a class="back" href="../">← 返回工具箱</a>
   <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
 </header>
 
