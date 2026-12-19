@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  名片生成器（工单 G-062，docs/36 PRD）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-19)
+  职责:    信息表单 → 6 模板 × 5 国际尺寸 × 正反面 canvas 实时预览
+           → 300/600 DPI PNG / 印刷 PDF（3mm 出血+裁切标记，pdf-lib）
+           / A4 十联裁切打印（iframe） / vCard .vcf / 设计 JSON 导出导入
+  架构:    单页零首屏依赖；pdf-lib / qrcode 惰性动态注入；
+           纯函数 CORE（SIZES / vCard / QR payload / A4 联排 / 裁切标记，node 可单测）；
+           卡片绘制 drawCard 统一供预览与导出（同函数不同 DPI）
+  复用:    labels 的 QR 矩阵→canvas 用法 / certificate 三栏骨架 / 打印管线
+-->
+<meta name="description" content="免费在线名片生成器：6 款模板 × 5 种国际标准尺寸（中国 90×54mm 等）正反面设计，Logo 上传、品牌色、vCard 二维码扫码存联系人，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，名片信息不上传，无水印无注册。">
+<title>名片生成器 - 免费在线设计制作 正反面/印刷PDF/vCard二维码 | AI打工人工具箱</title>
+<meta name="keywords" content="名片生成器,名片设计,名片模板,在线名片,免费名片制作,名片印刷,vCard二维码,电子名片,名片尺寸,90x54,名片PDF,正反面名片">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/card/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="名片生成器 - 免费在线设计制作 正反面/印刷PDF/vCard二维码 | AI打工人工具箱">
+<meta property="og:description" content="6 模板 × 5 国际尺寸正反面名片设计，印刷 PDF 出血裁切标记、A4 十联打印、300/600 DPI PNG、vCard 二维码 .vcf，全部本机处理无水印。">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--ok:#16a34a;--danger:#dc2626;
+    --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  a{color:var(--primary);text-decoration:none}
+  button{font-family:inherit}
+  .skip-link{position:absolute;left:-9999px}
+  .skip-link:focus{left:12px;top:12px;background:#fff;padding:6px 12px;border-radius:6px;z-index:99}
+
+  header{display:flex;align-items:center;gap:12px;padding:14px 24px;max-width:1560px;margin:0 auto;flex-wrap:wrap}
+  .back{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;padding:5px 12px;font-size:12.5px;min-height:30px;flex-shrink:0}
+  .back:hover{color:var(--primary);border-color:var(--primary)}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#7c3aed);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0}
+  header h1{font-size:17px;font-weight:700}
+  .tagline{font-size:12.5px;color:var(--muted)}
+  .privacy{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);border:1px solid var(--line);
+    background:#fff;border-radius:999px;padding:3px 10px}
+  .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+
+  main{display:grid;grid-template-columns:330px minmax(0,1fr) 268px;gap:16px;
+    max-width:1560px;margin:0 auto;padding:0 24px 30px;align-items:start}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .side-l{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .side-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .op-lb{font-size:12.5px;font-weight:700;color:var(--ink);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+  .op-lb:first-child{margin-top:0}
+  .op-lb::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--primary)}
+  .frow{margin-bottom:9px}
+  .frow>label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  select,input[type=text],input[type=email],input[type=tel],input[type=url],textarea{width:100%;border:1px solid var(--line);border-radius:7px;
+    padding:6px 9px;font-size:13px;background:#fff;color:var(--ink);min-height:32px}
+  textarea{resize:vertical;line-height:1.7}
+  select:focus,input:focus,textarea:focus{outline:none;border-color:var(--primary)}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.7}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+  .seg .sb{flex:1;border:none;background:#fff;padding:7px 4px;font-size:12.5px;cursor:pointer;color:var(--muted);min-height:34px}
+  .seg .sb+.sb{border-left:1px solid var(--line)}
+  .seg .sb.on{background:var(--primary);color:#fff;font-weight:600}
+  .seg .sb.grd{flex-basis:33%}
+  .req::after{content:' *';color:var(--danger)}
+  .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);cursor:pointer;margin:6px 0}
+  .chk input{width:15px;height:15px;accent-color:var(--primary)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  input[type=color]{width:100%;height:34px;border:1px solid var(--line);border-radius:7px;padding:2px;background:#fff;cursor:pointer}
+
+  .notice{font-size:12.5px;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:none;line-height:1.7}
+  .notice.show{display:block}
+  .notice.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+  .notice.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .notice.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+
+  .mid{display:flex;flex-direction:column;gap:18px;align-items:center}
+  .cardbox{position:relative}
+  .cardbox canvas{display:block;border:1px solid var(--line);border-radius:8px;
+    box-shadow:0 2px 14px rgba(15,23,42,.1);max-width:100%;height:auto}
+  .cardbox .lb{position:absolute;left:10px;top:8px;font-size:11px;color:#fff;background:rgba(15,23,42,.55);
+    border-radius:999px;padding:2px 10px;pointer-events:none}
+  .sidebtns{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+  .sidebtns button{border:1px solid var(--line);background:rgba(255,255,255,.92);color:var(--muted);
+    border-radius:6px;padding:3px 10px;font-size:11.5px;cursor:pointer}
+  .sidebtns button:hover{color:var(--primary);border-color:var(--primary)}
+  .empty{width:100%;max-width:520px;padding:40px 16px;text-align:center;color:var(--muted);font-size:13px;
+    line-height:2;border:1px dashed var(--line);border-radius:12px;background:rgba(255,255,255,.7)}
+
+  .btn{display:block;width:100%;border:none;background:var(--primary);color:#fff;border-radius:8px;
+    padding:9px 12px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:40px}
+  .btn:hover{background:var(--primary-dark)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--muted)}
+  .btn.ghost:hover{color:var(--danger);border-color:var(--danger);background:#fff}
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .tips{border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:11.5px;color:var(--muted);
+    line-height:1.8;background:#fff;margin-top:12px}
+  .tips b{color:var(--ink)}
+
+  .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;
+    opacity:0;pointer-events:none;transition:all .25s;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .seo-note{max-width:1360px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  footer{max-width:1360px;margin:20px auto 0;border-top:1px solid var(--line);padding:22px 24px 10px;
+    font-size:12.5px;color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
+  @media (max-width:1080px){
+    main{grid-template-columns:1fr;padding:0 16px 30px}
+    .side-l,.side-r{position:static;max-height:none}
+    .mid{order:-1}
+  }
+  @media (max-width:640px){
+    header{padding:12px 16px}
+    header .tagline{display:none}
+    .seo-note,footer{padding-left:16px;padding-right:16px}
+  }
+  /* A4 十联打印样式（iframe 内独立定义） */
+  @media print{.guide-ov,#guideBtn,.sidebtns{display:none!important}}
+  /* 使用引导（docs/26 §10） */
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要功能</a>
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo" aria-hidden="true">AI</div>
+  <h1>名片生成器</h1>
+  <div class="tagline">6 模板 · 5 国际尺寸 · 正反面 · 印刷 PDF · vCard 二维码</div>
+  <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理 · 名片信息不上传 · 无水印</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：信息与设计 -->
+  <section class="panel side-l" aria-label="名片信息与设计">
+    <div class="op-lb">名片信息</div>
+    <div class="frow"><label class="req" for="fName">姓名</label><input type="text" id="fName" placeholder="如：王小明" autocomplete="off"></div>
+    <div class="frow"><label for="fTitle">职位</label><input type="text" id="fTitle" placeholder="如：销售经理"></div>
+    <div class="frow"><label for="fCo">公司</label><input type="text" id="fCo" placeholder="如：某某科技有限公司"></div>
+    <div class="row2">
+      <div class="frow"><label for="fTel">电话</label><input type="tel" id="fTel" placeholder="138 0000 0000"></div>
+      <div class="frow"><label for="fWechat">微信</label><input type="text" id="fWechat" placeholder="微信号"></div>
+    </div>
+    <div class="frow"><label for="fMail">邮箱</label><input type="email" id="fMail" placeholder="name@company.com"></div>
+    <div class="frow"><label for="fUrl">网址</label><input type="url" id="fUrl" placeholder="www.company.com"></div>
+    <div class="frow"><label for="fAddr">地址</label><input type="text" id="fAddr" placeholder="某某市某某区某某路 88 号"></div>
+    <div class="frow"><label for="fSlogan">Slogan / 业务一句话（反面）</label><input type="text" id="fSlogan" placeholder="如：让每一单都省心"></div>
+
+    <div class="op-lb">尺寸与模板</div>
+    <div class="row2">
+      <div class="frow"><label for="sizeSel">尺寸标准</label>
+        <select id="sizeSel"></select>
+      </div>
+      <div class="frow"><label for="oriSeg">方向</label>
+        <div class="seg" id="oriSeg" role="group" aria-label="方向">
+          <button type="button" class="sb on" data-v="h">横版</button>
+          <button type="button" class="sb" data-v="v">竖版</button>
+        </div>
+      </div>
+    </div>
+    <div class="frow"><label for="tplSel">模板</label>
+      <select id="tplSel">
+        <option value="minimal">极简 Minimal</option>
+        <option value="classic">商务经典 Classic</option>
+        <option value="sideband">色块侧栏 Sideband</option>
+        <option value="dark">深色 Dark</option>
+        <option value="photo">头像型 Photo</option>
+        <option value="gradient">渐变 Gradient</option>
+      </select>
+    </div>
+
+    <div class="op-lb">品牌与 Logo</div>
+    <div class="row2">
+      <div class="frow"><label for="cBg">背景色</label><input type="color" id="cBg" value="#ffffff"></div>
+      <div class="frow"><label for="cAccent">强调色</label><input type="color" id="cAccent" value="#2563eb"></div>
+    </div>
+    <div class="frow"><label>色板（点按套到强调色）</label><div id="palette" style="display:flex;gap:5px;flex-wrap:wrap"></div></div>
+    <label class="chk"><input type="checkbox" id="cGrad">渐变背景（强调色 → 深化）</label>
+    <div class="frow"><label for="logoInput">Logo / 头像（可选）</label><input type="file" id="logoInput" accept="image/*"></div>
+    <label class="chk"><input type="checkbox" id="cRoundLogo" checked>圆形裁剪 Logo</label>
+
+    <div class="op-lb">二维码</div>
+    <div class="frow"><label for="qrMode">二维码内容</label>
+      <select id="qrMode">
+        <option value="none">不显示二维码</option>
+        <option value="vcard" selected>vCard 联系人（扫码存名片）</option>
+        <option value="url">网址</option>
+        <option value="tel">电话</option>
+        <option value="mail">邮箱</option>
+        <option value="text">自定义文本</option>
+      </select>
+    </div>
+    <div class="frow" id="qrTextRow" style="display:none"><label for="qrText">自定义文本</label><input type="text" id="qrText" placeholder="任意内容"></div>
+    <label class="chk"><input type="checkbox" id="qrFront">二维码放正面角标（默认在反面）</label>
+    <div class="hint">vCard 二维码：手机扫码即可把姓名/公司/电话/邮箱存进通讯录。印刷前请用手机试扫一次确认可读。</div>
+  </section>
+
+  <!-- 中：正反面预览 -->
+  <section class="mid" aria-label="名片正反面预览">
+    <div class="notice" id="noticeBox" aria-live="polite"></div>
+    <div class="cardbox" id="frontBox">
+      <canvas id="cvFront" aria-label="名片正面预览"></canvas>
+      <span class="lb">正面</span>
+      <div class="sidebtns"><button id="dlFrontPng" type="button">⬇ 正面 PNG</button></div>
+    </div>
+    <div class="cardbox" id="backBox">
+      <canvas id="cvBack" aria-label="名片反面预览"></canvas>
+      <span class="lb">反面</span>
+      <div class="sidebtns"><button id="dlBackPng" type="button">⬇ 反面 PNG</button></div>
+    </div>
+  </section>
+
+  <!-- 右：导出 -->
+  <aside class="panel side-r" aria-label="导出与打印">
+    <div class="op-lb">印刷与导出</div>
+    <div class="op-list">
+      <button class="btn" id="pdfBtn">🖨 印刷 PDF（3mm 出血+裁切标记）</button>
+      <button class="btn" id="a4Btn">📄 A4 十联裁切打印（10 张/页）</button>
+      <button class="btn ghost" id="png300Btn">⬇ PNG 300 DPI（正+反）</button>
+      <button class="btn ghost" id="png600Btn">⬇ PNG 600 DPI（正+反）</button>
+      <button class="btn ghost" id="vcfBtn">⬇ vCard 电子名片（.vcf）</button>
+    </div>
+    <div class="op-lb">设计数据</div>
+    <div class="op-list">
+      <button class="btn ghost" id="expJsonBtn">⬇ 导出设计 JSON</button>
+      <button class="btn ghost" id="impJsonBtn">⬆ 导入设计 JSON</button>
+      <button class="btn ghost" id="clearBtn">清空信息</button>
+      <input type="file" id="jsonInput" accept=".json,application/json" hidden>
+    </div>
+    <div class="tips">
+      <b>打印建议</b>：A4 十联打印时在打印对话框选「100% 实际大小 / 无边距」，不要选「适应页面」；纸建议 200–300 g/m² 卡纸，沿红色裁切线裁切。送印厂请用「印刷 PDF」（含 3mm 出血与裁切标记），并告知尺寸标准。<b>隐私</b>：信息仅存本机 localStorage，不上传任何服务器。
+    </div>
+  </aside>
+</main>
+
+<div class="seo-note">
+  <h2>名片生成器：在线设计正反面名片，导出印刷 PDF 与 vCard 二维码</h2>
+  <p>做一批名片要去印厂或淘宝店排队排版？这款免费在线名片生成器填好姓名、公司、电话，右侧立刻出正反面成品预览：6 款模板（极简 / 商务经典 / 色块侧栏 / 深色 / 头像型 / 渐变）× 5 种国际标准尺寸（中国 90×54mm、欧标 85×55mm、美标 3.5×2 英寸、日本 91×55mm、俄韩巴 90×50mm），横竖版式自动适配；品牌色、渐变背景、圆形 Logo、12 色板随手调。</p>
+  <h3>vCard 二维码：扫一扫直接存进通讯录</h3>
+  <p>开启 vCard 二维码后，反面（或正面角标）出现名片码——手机相机扫码即可把姓名、公司、职位、电话、邮箱一次性存进通讯录，比纸质名片更不容易被弄丢。也可以直接导出 .vcf 电子名片文件发给对方。</p>
+  <h3>印刷 PDF：3mm 出血 + 裁切标记，直接送印厂</h3>
+  <p>「印刷 PDF」输出正面 + 反面两页，页面含 3mm 出血与四角裁切标记，按所选尺寸毫米精确出图，印厂拿到即可制版。家用场景用「A4 十联裁切打印」，A4 纸排 10 张带裁切导轨，200–300 克卡纸打完沿红线裁开即用。「PNG 300/600 DPI」适合线上印刷下单上传或临时贴进 PPT。</p>
+  <h3>名片信息不出设备</h3>
+  <p>名片上的手机号、邮箱都是联系方式隐私：全部渲染与导出只在浏览器本地完成，信息自动保存在本机 localStorage（刷新不丢），不上传任何服务器，导出件无水印、无注册。</p>
+</div>
+
+<footer>
+  <span>名片生成器 · 6 模板 × 5 国际尺寸 · 正反面</span>
+  <span>渲染与导出均在浏览器本地完成，名片信息不上传服务器</span>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*CORE-BEGIN（尺寸表 / vCard / QR payload / A4 联排 / 裁切标记 · 纯函数，node 可单测）*/
+'use strict';
+const CD = {};
+
+/* 5 种国际标准尺寸（mm），竖版自动交换 */
+CD.SIZES = [
+  { id: 'cn', name: '中国标准 90×54mm', w: 90, h: 54 },
+  { id: 'eu', name: '欧洲/国际 85×55mm', w: 85, h: 55 },
+  { id: 'us', name: '美国 3.5×2 英寸', w: 88.9, h: 50.8 },
+  { id: 'jp', name: '日本 91×55mm', w: 91, h: 55 },
+  { id: 'ru', name: '俄/韩/巴 90×50mm', w: 90, h: 50 },
+];
+CD.sizeOf = function (id, ori){
+  const s = CD.SIZES.find(x => x.id === id) || CD.SIZES[0];
+  return ori === 'v' ? { w: s.h, h: s.w } : { w: s.w, h: s.h };
+};
+
+/* vCard 3.0（地址不入码以保证码密度，PRD §3.4） */
+CD.vCard = function (f){
+  const L = [];
+  L.push('BEGIN:VCARD', 'VERSION:3.0');
+  L.push('N:' + (f.co || '') + ';' + (f.name || '') + ';;;');
+  L.push('FN:' + [f.title, f.name].filter(Boolean).join(' '));
+  if (f.co) L.push('ORG:' + f.co);
+  if (f.title) L.push('TITLE:' + f.title);
+  if (f.tel) L.push('TEL;TYPE=CELL:' + f.tel);
+  if (f.mail) L.push('EMAIL;TYPE=INTERNET:' + f.mail);
+  if (f.url) L.push('URL:' + (f.url.startsWith('http') ? f.url : 'https://' + f.url));
+  if (f.wechat) L.push('X-WECHAT:' + f.wechat);
+  L.push('END:VCARD');
+  return L.join('\r\n');
+};
+
+/* QR 内容：5 模式 */
+CD.qrPayload = function (mode, f, custom){
+  if (mode === 'vcard') return CD.vCard(f);
+  if (mode === 'url') return f.url ? (f.url.startsWith('http') ? f.url : 'https://' + f.url) : '';
+  if (mode === 'tel') return f.tel ? 'tel:' + f.tel.replace(/\s/g, '') : '';
+  if (mode === 'mail') return f.mail ? 'mailto:' + f.mail : '';
+  if (mode === 'text') return String(custom || '');
+  return '';
+};
+
+/* mm → px */
+CD.mmToPx = function (mm, dpi){ return Math.round(mm / 25.4 * dpi); };
+
+/* A4 十联：2 列 × 5 行，边距 5mm、列/行间距 4mm（90×54 恰好 2×5=10 张）；
+   放不下则自动减联数。返回 {items:[{x,y}], cutLines:[[x1,y1,x2,y2]...], cols, rows}（mm，A4 原点左上） */
+CD.a4Grid = function (cw, ch){
+  const A4W = 210, A4H = 297, M = 5, GAP = 4;
+  const cols = cw * 2 + GAP <= A4W - 2 * M ? 2 : 1;
+  const rows = Math.max(1, Math.floor((A4H - 2 * M + GAP) / (ch + GAP)));
+  const totalW = cols * cw + (cols - 1) * GAP;
+  const startX = (A4W - totalW) / 2;
+  const items = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      items.push({ x: startX + c * (cw + GAP), y: M + r * (ch + GAP) });
+  /* 裁切线：每张卡片四周外扩 2mm 的十字导轨 */
+  const cutLines = [];
+  items.forEach(it => {
+    const l = it.x, t = it.y, r = it.x + cw, b = it.y + ch, o = 2, L = 5;
+    [[l, r, t, b]].forEach(() => {
+      /* 横线：左侧与右侧（上下两条角线） */
+      cutLines.push([l - o - L, t, l - o, t]); cutLines.push([l - o - L, b, l - o, b]);
+      cutLines.push([r + o, t, r + o + L, t]); cutLines.push([r + o, b, r + o + L, b]);
+      /* 竖线：上方与下方 */
+      cutLines.push([l, t - o - L, l, t - o]); cutLines.push([r, t - o - L, r, t - o]);
+      cutLines.push([l, b + o, l, b + o + L]); cutLines.push([r, b + o, r, b + o + L]);
+    });
+  });
+  return { items, cutLines, cols, rows };
+};
+
+/* 印刷页裁切标记（mm）：页面=卡片+2*bleed；每角从页边向内两条短线（距裁切线缩进 1mm，长 4mm） */
+CD.trimMarks = function (cw, ch, bleed){
+  const W = cw + 2 * bleed, H = ch + 2 * bleed;
+  const l = bleed, r = bleed + cw, t = bleed, b = bleed + ch;
+  const len = 4, gap = 1;
+  const lines = [];
+  /* 左上 */
+  lines.push([0, t - gap, l - gap, t - gap]); lines.push([l - gap, 0, l - gap, t - gap]);
+  /* 右上 */
+  lines.push([r + gap, t - gap, W, t - gap]); lines.push([r + gap, 0, r + gap, t - gap]);
+  /* 左下 */
+  lines.push([0, b + gap, l - gap, b + gap]); lines.push([l - gap, b + gap, l - gap, H]);
+  /* 右下 */
+  lines.push([r + gap, b + gap, W, b + gap]); lines.push([r + gap, b + gap, r + gap, H]);
+  return lines;
+};
+
+/* 联系行拼装（空字段自动移除） */
+CD.contactLine = function (f, keys){
+  const map = { tel: '☎', mail: '✉', url: '🌐', wechat: '微信' };
+  const parts = [];
+  (keys || ['tel', 'mail', 'url', 'wechat']).forEach(k => {
+    const v = String(f[k] || '').trim();
+    if (!v) return;
+    parts.push(k === 'wechat' ? map[k] + ' ' + v : v);
+  });
+  return parts.join('  ·  ');
+};
+
+if (typeof module !== 'undefined' && module.exports){ module.exports = CD; }
+/*CORE-END*/
+</script>
+
+<script>
+/*UI-BEGIN（界面 + 卡片绘制 + 导出）*/
+const $ = id => document.getElementById(id);
+function escHtml(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+let toastTimer = 0;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+let noticeTimer = 0;
+function notice(msg, type){
+  const box = $('noticeBox');
+  clearTimeout(noticeTimer);
+  if (!msg){ box.className = 'notice'; box.textContent = ''; return; }
+  box.className = 'notice show ' + (type || 'ok');
+  box.textContent = msg;
+  noticeTimer = setTimeout(() => { box.className = 'notice'; box.textContent = ''; }, 9000);
+}
+
+/* ── 库惰性加载 ── */
+function lazyLib(src, okGlobal){
+  if (window[okGlobal]) return Promise.resolve(true);
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => window[okGlobal] ? res(true) : rej(new Error('组件加载异常'));
+    s.onerror = () => rej(new Error(src));
+    document.head.appendChild(s);
+  }).catch(() => { toast('组件加载失败，请检查网络后重试'); return false; });
+}
+const ensureQR = () => lazyLib('../vendor/qrcode-gen.min.js', 'qrcode');
+const ensurePDFLib = () => lazyLib('../vendor/pdf-lib.min.js', 'PDFLib');
+
+/* ── 状态（localStorage 自动保存） ── */
+const STORE_KEY = 'card-design-v1';
+const FIELDS = ['name','title','co','tel','wechat','mail','url','addr','slogan'];
+const PALETTE = ['#2563eb','#0ea5e9','#059669','#16a34a','#d97706','#dc2626','#db2777','#7c3aed','#1f2937','#0f766e','#b45309','#475569'];
+const DEF = {
+  fields: { name: '', title: '', co: '', tel: '', wechat: '', mail: '', url: '', addr: '', slogan: '' },
+  size: 'cn', ori: 'h', tpl: 'minimal',
+  cBg: '#ffffff', cAccent: '#2563eb', grad: false,
+  roundLogo: true, logo: null,            // logo: dataURL
+  qrMode: 'vcard', qrText: '', qrFront: false,
+};
+let S = load();
+function load(){
+  try {
+    const j = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (j && j.fields) return Object.assign(JSON.parse(JSON.stringify(DEF)), j);
+  } catch(e){ /* 忽略 */ }
+  return JSON.parse(JSON.stringify(DEF));
+}
+let saveTimer = 0;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch(e){ /* 忽略 */ }
+  }, 300);
+}
+
+function fields(){
+  const f = {};
+  f.name = $('fName').value.trim();
+  f.title = $('fTitle').value.trim();
+  f.co = $('fCo').value.trim();
+  f.tel = $('fTel').value.trim();
+  f.wechat = $('fWechat').value.trim();
+  f.mail = $('fMail').value.trim();
+  f.url = $('fUrl').value.trim();
+  f.addr = $('fAddr').value.trim();
+  f.slogan = $('fSlogan').value.trim();
+  return f;
+}
+
+/* ── QR 矩阵 → 离屏 canvas（qrcode-generator：自动升 type + UTF-8，可 drawImage） ── */
+const _qrCache = new Map();
+function qrCanvas(text, px){
+  if (!text || !window.qrcode) return null;
+  let qr = _qrCache.get(text);
+  if (!qr){
+    try{
+      qr = window.qrcode(0, 'M');
+      qr.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
+      qr.addData(text);
+      qr.make();
+      _qrCache.set(text, qr);
+      if (_qrCache.size > 20) _qrCache.delete(_qrCache.keys().next().value);
+    } catch(e){ return null; }
+  }
+  const n = qr.getModuleCount();
+  const c = document.createElement('canvas');
+  c.width = px; c.height = px;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, px, px);
+  g.fillStyle = '#000';
+  const cell = px / n;
+  for (let r = 0; r < n; r++)
+    for (let col = 0; col < n; col++)
+      if (qr.isDark(r, col)) g.fillRect(col * cell, r * cell, cell + .5, cell + .5);
+  return c;
+}
+
+/* ── 文字自适应：maxW 内尽量大，返回实际字号 ── */
+function fitFont(ctx, text, maxW, base, min){
+  let size = base;
+  ctx.font = '600 ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+  while (size > min && ctx.measureText(text).width > maxW){
+    size -= Math.max(1, (size - min) / 4);
+    ctx.font = '600 ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+  }
+  return size;
+}
+function fontStr(size, bold){
+  return (bold ? '700 ' : '400 ') + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+}
+function darken(hex, k){
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => Math.max(0, Math.min(255, Math.round(v * (1 - k))));
+  return '#' + [f(n >> 16 & 255), f(n >> 8 & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function loadLogo(){
+  return new Promise(res => {
+    if (!S.logo) return res(null);
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = S.logo;
+  });
+}
+
+/* ── 卡片绘制：drawCard(ctx, W, H, mm, side, f, extras) ──
+   mm：1mm = 多少 px（随画布 DPI 变化）；extras: {logo, qr} */
+async function drawCard(ctx, W, H, mm, side, f){
+  const logo = await loadLogo();
+  const qrMode = S.qrMode;
+  const qrOn = qrMode !== 'none' && ((side === 'back' && !S.qrFront) || (side === 'front' && S.qrFront));
+  const qr = qrOn ? qrCanvas(CD.qrPayload(qrMode, f, S.qrText), Math.round(22 * mm)) : null;
+  const bg = S.cBg, ac = S.cAccent, dk = darken(ac, .35);
+  const M = 8 * mm;                       /* 安全区 8mm（>3mm 出血要求） */
+  const FF = '"PingFang SC","Microsoft YaHei",sans-serif';
+
+  /* 背景 */
+  if (side === 'front' && (S.tpl === 'gradient' || S.grad)){
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, ac); g.addColorStop(1, darken(ac, .45));
+    ctx.fillStyle = g;
+  } else if (side === 'back'){
+    ctx.fillStyle = S.tpl === 'dark' ? '#111827' : (S.tpl === 'gradient' || S.grad ? darken(ac, .45) : (S.tpl === 'sideband' ? ac : bg));
+  } else if (S.tpl === 'dark'){
+    ctx.fillStyle = '#111827';
+  } else {
+    ctx.fillStyle = bg;
+  }
+  ctx.fillRect(0, 0, W, H);
+
+  const isLightBg = side === 'front' && S.tpl !== 'dark' && S.tpl !== 'gradient' && !S.grad && S.tpl !== 'sideband';
+  const ink = (S.tpl === 'dark' || S.tpl === 'gradient' || S.grad) ? '#ffffff' : (side === 'back' && (S.tpl === 'sideband' || S.tpl === 'gradient') ? '#ffffff' : '#1f2937');
+  const sub = (S.tpl === 'dark') ? '#9ca3af' : (ink === '#ffffff' ? 'rgba(255,255,255,.85)' : '#64748b');
+  const acc = (ink === '#ffffff' && S.tpl !== 'dark') ? '#ffffff' : ac;
+
+  /* 圆角 Logo 辅助 */
+  const drawLogo = (x, y, d, round) => {
+    if (!logo) return false;
+    ctx.save();
+    ctx.beginPath();
+    if (round) ctx.arc(x + d/2, y + d/2, d/2, 0, 7);
+    else ctx.rect(x, y, d, d);
+    ctx.clip();
+    const s = Math.max(d / logo.width, d / logo.height);
+    ctx.drawImage(logo, x + (d - logo.width * s) / 2, y + (d - logo.height * s) / 2, logo.width * s, logo.height * s);
+    ctx.restore();
+    return true;
+  };
+  const initial = (f.name || f.co || 'A').trim()[0] || 'A';
+  const drawInitial = (x, y, d, circle) => {
+    ctx.save();
+    ctx.fillStyle = ink === '#ffffff' ? 'rgba(255,255,255,.22)' : ac;
+    ctx.beginPath();
+    if (circle) ctx.arc(x + d/2, y + d/2, d/2, 0, 7); else ctx.rect(x, y, d, d);
+    ctx.fill();
+    ctx.fillStyle = ink === '#ffffff' ? '#ffffff' : '#ffffff';
+    ctx.font = '700 ' + d * .52 + 'px ' + FF;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(initial, x + d/2, y + d/2 + d * .02);
+    ctx.restore();
+  };
+  const contact = CD.contactLine(f);
+  const contactShort = CD.contactLine(f, ['tel', 'mail']);
+  const contact2 = f.addr || '';
+  /* 联系行自适应字号绘制（溢出自动缩小） */
+  const paintFitted = (text, x, y, base, min, maxW, color, align) => {
+    if (!text) return;
+    const s = fitFont(ctx, text, maxW, base, min);
+    ctx.fillStyle = color;
+    ctx.font = '400 ' + s + 'px ' + FF;
+    ctx.textAlign = align || 'left';
+    ctx.fillText(text, x, y);
+  };
+
+  /* ── 正面 6 模板 ── */
+  if (side === 'front'){
+    if (S.tpl === 'minimal' || S.tpl === 'gradient' || S.tpl === 'dark'){
+      /* 左对齐：公司 / 姓名 / 职位 / 底部联系行 */
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      if (f.co){
+        ctx.fillStyle = acc; ctx.font = '700 ' + 3.6 * mm + 'px ' + FF;
+        ctx.fillText(f.co, M, M + 3.6 * mm);
+      }
+      if (f.name){
+        const ns = fitFont(ctx, f.name, W - 2 * M - (qr ? 24 * mm : 0), 6.4 * mm, 3.6 * mm);
+        ctx.fillStyle = ink; ctx.font = '700 ' + ns + 'px ' + FF;
+        ctx.fillText(f.name, M, H / 2 + ns * .34);
+      }
+      if (f.title){
+        ctx.fillStyle = sub; ctx.font = '400 ' + 3 * mm + 'px ' + FF;
+        ctx.fillText(f.title, M, H / 2 + 6.4 * mm + 3 * mm);
+      }
+      if (S.tpl === 'minimal'){
+        ctx.fillStyle = ac; ctx.fillRect(M, H - M - 5.4 * mm, 12 * mm, .8 * mm);
+      }
+      paintFitted(contact, M, H - M - 2.4 * mm - (contact2 ? 3.4 * mm : 0), 2.5 * mm, 1.6 * mm, W - 2 * M - (qr ? 20 * mm : 0), sub);
+      paintFitted(contact2, M, H - M - 1.2 * mm, 2.5 * mm, 1.6 * mm, W - 2 * M, sub);
+    } else if (S.tpl === 'classic'){
+      /* 居中 + 细线框 */
+      ctx.strokeStyle = ac; ctx.lineWidth = .4 * mm;
+      ctx.strokeRect(4.5 * mm, 4.5 * mm, W - 9 * mm, H - 9 * mm);
+      ctx.textAlign = 'center';
+      let y = H / 2 - 8 * mm;
+      if (f.co){ ctx.fillStyle = acc; ctx.font = '700 ' + 3.4 * mm + 'px ' + FF; ctx.fillText(f.co, W / 2, y); y += 5 * mm; }
+      if (f.name){
+        const ns = fitFont(ctx, f.name, W - 2 * M, 6 * mm, 3.4 * mm);
+        ctx.fillStyle = ink; ctx.font = '700 ' + ns + 'px ' + FF;
+        ctx.fillText(f.name, W / 2, y + ns * .9); y += ns + 4.4 * mm;
+      }
+      if (f.title){ ctx.fillStyle = sub; ctx.font = '400 ' + 3 * mm + 'px ' + FF; ctx.fillText(f.title, W / 2, y); y += 4.6 * mm; }
+      ctx.fillStyle = sub; ctx.font = '400 ' + 2.5 * mm + 'px ' + FF;
+      paintFitted(contact, W / 2, H - M - (contact2 ? 5.6 * mm : 2.6 * mm), 2.5 * mm, 1.6 * mm, W - 2 * M, sub, 'center');
+      paintFitted(contact2, W / 2, H - M - 2.2 * mm, 2.5 * mm, 1.6 * mm, W - 2 * M, sub, 'center');
+    } else if (S.tpl === 'sideband'){
+      /* 左 35% 色块 + 右信息 */
+      const bw = W * .34;
+      const g = ctx.createLinearGradient(0, 0, bw, H);
+      g.addColorStop(0, ac); g.addColorStop(1, dk);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, bw, H);
+      const d = Math.min(bw * .58, H * .4);
+      const has = logo ? drawLogo((bw - d) / 2, (H - d) / 2, d, S.roundLogo) : false;
+      if (!has) drawInitial((bw - d) / 2, (H - d) / 2, d, true);
+      const rx = bw + 6 * mm;
+      ctx.textAlign = 'left';
+      if (f.name){
+        const ns = fitFont(ctx, f.name, W - rx - M, 5.6 * mm, 3 * mm);
+        ctx.fillStyle = '#1f2937'; ctx.font = '700 ' + ns + 'px ' + FF;
+        ctx.fillText(f.name, rx, H / 2 - (f.title ? 1.6 * mm : -ns * .3));
+      }
+      if (f.title){ ctx.fillStyle = '#64748b'; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, rx, H / 2 + 4.6 * mm); }
+      if (f.co){ ctx.fillStyle = ac; ctx.font = '700 ' + 3.2 * mm + 'px ' + FF; ctx.fillText(f.co, rx, H - M - 4.6 * mm - (contact ? 4 * mm : 0)); }
+      paintFitted(contactShort, rx, H - M - 1.6 * mm, 2.4 * mm, 1.5 * mm, W - rx - M, '#64748b');
+    } else if (S.tpl === 'photo'){
+      /* 左侧头像/Logo 区 + 右信息 */
+      const zone = Math.min(W * .38, H - 12 * mm);
+      const d = zone, x0 = M, y0 = (H - d) / 2;
+      const has = logo ? drawLogo(x0, y0, d, S.roundLogo) : false;
+      if (!has) drawInitial(x0, y0, d, true);
+      const rx = x0 + d + 6 * mm;
+      ctx.textAlign = 'left';
+      if (f.co){ ctx.fillStyle = ac; ctx.font = '700 ' + 3 * mm + 'px ' + FF; ctx.fillText(f.co, rx, y0 + 3 * mm); }
+      if (f.name){
+        const ns = fitFont(ctx, f.name, W - rx - M, 5.8 * mm, 3 * mm);
+        ctx.fillStyle = '#1f2937'; ctx.font = '700 ' + ns + 'px ' + FF;
+        ctx.fillText(f.name, rx, y0 + d / 2 + ns * .34);
+      }
+      if (f.title){ ctx.fillStyle = '#64748b'; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, rx, y0 + d / 2 + 6.6 * mm); }
+      paintFitted(contactShort, rx, H - M - (contact2 ? 4 * mm : 1.6 * mm), 2.4 * mm, 1.5 * mm, W - rx - M, '#64748b');
+      paintFitted(contact2, rx, H - M - 1.2 * mm, 2.4 * mm, 1.5 * mm, W - rx - M, '#64748b');
+    }
+    /* 正面 QR 角标 */
+    if (qr){
+      const qs = 18 * mm;
+      ctx.drawImage(qr, W - M - qs, H - M - qs, qs, qs);
+    }
+    return;
+  }
+
+  /* ── 反面：整体垂直排布（Logo/公司名 → slogan → QR），计算总高居中 ── */
+  ctx.textAlign = 'center';
+  const blocks = [];                         /* [height(mm px), draw(yTop)] */
+  const logoBlock = logo ? Math.min(H * .3, 20 * mm) : 0;
+  const coSize = f.co ? fitFont(ctx, f.co, W - 2 * M, 6.4 * mm, 3.4 * mm) : 0;
+  const initD = 16 * mm;
+  const headH = logo ? logoBlock + 5 * mm : (f.co ? coSize * 1.35 + 5 * mm : initD + 5 * mm);
+  const slSize = f.slogan ? fitFont(ctx, f.slogan, W - 2 * M, 3.6 * mm, 2.4 * mm) : 0;
+  const adSize = (f.addr && !f.slogan) ? 2.6 * mm : 0;
+  const midH = (slSize ? slSize * 1.5 + 4 * mm : 0) + (adSize ? adSize * 1.5 + 3 * mm : 0);
+  const qrModeOn = !!qr;
+  let qrH = qrModeOn ? 24 * mm : 0;
+  const gap1 = qrModeOn ? 4 * mm : 0;
+  const total = headH + midH + (qrModeOn ? qrH + gap1 : 0);
+  if (qrModeOn && total > H - 2 * M){
+    qrH = Math.max(14 * mm, qrH - (total - (H - 2 * M)));
+  }
+  let yTop = (H - (headH + midH + (qrModeOn ? qrH + gap1 : 0))) / 2;
+  /* 头部：Logo / 公司名 / 首字母 */
+  if (logo){
+    drawLogo((W - logoBlock) / 2, yTop, logoBlock, S.roundLogo);
+    yTop += logoBlock + 5 * mm;
+  } else if (f.co){
+    ctx.fillStyle = ink; ctx.font = '700 ' + coSize + 'px ' + FF;
+    ctx.fillText(f.co, W / 2, yTop + coSize);
+    yTop += coSize * 1.35 + 5 * mm;
+  } else {
+    drawInitial(W / 2 - initD / 2, yTop, initD, true);
+    yTop += initD + 5 * mm;
+  }
+  /* 中部：slogan / 地址 */
+  if (slSize){
+    ctx.fillStyle = sub; ctx.font = '400 ' + slSize + 'px ' + FF;
+    ctx.fillText(f.slogan, W / 2, yTop + slSize);
+    yTop += slSize * 1.5 + 4 * mm;
+  }
+  if (adSize){
+    ctx.fillStyle = sub; ctx.font = '400 ' + adSize + 'px ' + FF;
+    ctx.fillText(f.addr, W / 2, yTop + adSize);
+    yTop += adSize * 1.5 + 3 * mm;
+  }
+  /* QR 贴尾居中 */
+  if (qr){
+    ctx.drawImage(qr, (W - qrH) / 2, yTop + gap1, qrH, qrH);
+  }
+}
+
+/* ── 预览渲染（96 DPI） ── */
+function previewDpi(){ return 96; }
+async function render(){
+  const f = fields();
+  const { w: cw, h: ch } = CD.sizeOf(S.size, S.ori);
+  const dpi = previewDpi();
+  const W = CD.mmToPx(cw, dpi), H = CD.mmToPx(ch, dpi);
+  const mm = W / cw;
+  const set = (cv, w, h) => { cv.width = w; cv.height = h; cv.style.width = Math.min(w, 640) + 'px'; };
+  set($('cvFront'), W, H);
+  set($('cvBack'), W, H);
+  await drawCard($('cvFront').getContext('2d'), W, H, mm, 'front', f);
+  await drawCard($('cvBack').getContext('2d'), W, H, mm, 'back', f);
+  $('frontBox').style.display = '';
+  $('backBox').style.display = '';
+  save();
+}
+
+/* ── 高 DPI 导出 canvas ── */
+async function renderAt(dpi, side){
+  const f = fields();
+  const { w: cw, h: ch } = CD.sizeOf(S.size, S.ori);
+  const W = CD.mmToPx(cw, dpi), H = CD.mmToPx(ch, dpi);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  await drawCard(c.getContext('2d'), W, H, W / cw, side, f);
+  return c;
+}
+function dlBlob(data, name, mime){
+  const blob = new Blob([data], { type: mime || 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function canvasBlob(c){
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+function stamp(){
+  const d = new Date();
+  return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+}
+function cardBase(){
+  const f = fields();
+  return '名片_' + (f.name || '未命名') + '_' + stamp();
+}
+async function dlPng(dpi, side){
+  const c = await renderAt(dpi, side);
+  dlBlob(await canvasBlob(c), cardBase() + (side === 'front' ? '_正面' : '_反面') + dpi + 'dpi.png', 'image/png');
+}
+
+/* ── 印刷 PDF（3mm 出血 + 裁切标记） ── */
+async function exportPDF(){
+  if (!(await ensurePDFLib())) return;
+  toast('生成印刷 PDF…');
+  const f = fields();
+  const { w: cw, h: ch } = CD.sizeOf(S.size, S.ori);
+  const BLEED = 3;
+  const dpi = 300;
+  const PT = 72 / 25.4;
+  const pages = [];
+  for (const side of ['front', 'back']){
+    /* 含出血绘制：canvas = 卡片 + 2*bleed，背景延伸出血区 */
+    const Wpx = CD.mmToPx(cw + 2 * BLEED, dpi), Hpx = CD.mmToPx(ch + 2 * BLEED, dpi);
+    const c = document.createElement('canvas');
+    c.width = Wpx; c.height = Hpx;
+    const g = c.getContext('2d');
+    const mmIn = Wpx / (cw + 2 * BLEED);
+    const bleedPx = BLEED * mmIn;
+    /* 先铺底（延伸出血） */
+    const tmp = document.createElement('canvas');
+    tmp.width = CD.mmToPx(cw, dpi); tmp.height = CD.mmToPx(ch, dpi);
+    await drawCard(tmp.getContext('2d'), tmp.width, tmp.height, tmp.width / cw, side, f);
+    /* 出血：把底色/整卡内容放大重绘——简单方案：整卡内容贴到出血画布中心，四周以边缘像素色铺底 */
+    /* 取四边像素色铺出血区 */
+    const tg = tmp.getContext('2d');
+    const edge = (x, y) => Array.from(tg.getImageData(x, y, 1, 1).data);
+    const fill = (x, y, w, h, rgba) => { g.fillStyle = 'rgba(' + rgba.join(',') + ')'; g.fillRect(x, y, w, h); };
+    fill(0, 0, Wpx, bleedPx, edge(1, 1));
+    fill(0, Hpx - bleedPx, Wpx, bleedPx, edge(1, tmp.height - 2));
+    fill(0, 0, bleedPx, Hpx, edge(1, 1));
+    fill(Wpx - bleedPx, 0, bleedPx, Hpx, edge(tmp.width - 2, 1));
+    g.drawImage(tmp, bleedPx, bleedPx);
+    const png = await canvasBlob(c);
+    const buf = new Uint8Array(await png.arrayBuffer());
+    pages.push({ buf, w: cw + 2 * BLEED, h: ch + 2 * BLEED, cw, ch });
+  }
+  const { PDFDocument, rgb } = window.PDFLib;
+  const doc = await PDFDocument.create();
+  doc.setTitle(cardBase());
+  for (const p of pages){
+    const page = doc.addPage([p.w * PT, p.h * PT]);
+    const img = await doc.embedPng(p.buf);
+    page.drawImage(img, { x: BLEED * PT, y: BLEED * PT, width: p.cw * PT, height: p.ch * PT });
+    /* 裁切标记 */
+    const marks = CD.trimMarks(p.cw, p.ch, BLEED);
+    marks.forEach(([x1, y1, x2, y2]) => {
+      /* PDF 坐标 y 翻转 */
+      page.drawLine({
+        start: { x: x1 * PT, y: (p.h - y1) * PT },
+        end: { x: x2 * PT, y: (p.h - y2) * PT },
+        thickness: .4, color: rgb(.4, .4, .4),
+      });
+    });
+  }
+  const out = await doc.save();
+  dlBlob(out, cardBase() + '_印刷版(3mm出血+裁切标记).pdf', 'application/pdf');
+  notice('印刷 PDF 已导出：正面 + 反面各一页，含 3mm 出血与四角裁切标记；送印时告知印厂所选尺寸标准', 'ok');
+}
+
+/* ── A4 十联裁切打印（iframe） ── */
+async function printA4(){
+  toast('生成 A4 联排…');
+  const f = fields();
+  const { w: cw, h: ch } = CD.sizeOf(S.size, S.ori);
+  const grid = CD.a4Grid(cw, ch);
+  const pages = [];
+  for (const side of ['front', 'back']){
+    const c = await renderAt(300, side);
+    pages.push(URL.createObjectURL(await canvasBlob(c)));
+  }
+  const pageHtml = src => '<div class="page">'
+    + grid.cutLines.map(([x1, y1, x2, y2]) =>
+        '<div style="position:absolute;left:' + Math.min(x1, x2) + 'mm;top:' + Math.min(y1, y2) + 'mm;width:' + Math.abs(x2 - x1) + 'mm;height:' + Math.abs(y2 - y1) + 'mm;background:#e11d48"></div>').join('')
+    + grid.items.map(it =>
+        '<img src="' + src + '" style="position:absolute;left:' + it.x + 'mm;top:' + it.y + 'mm;width:' + cw + 'mm;height:' + ch + 'mm">').join('')
+    + '</div>';
+  const html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>'
+    + '@page{size:A4;margin:0}body{margin:0}'
+    + '.page{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always}'
+    + '</style></head><body>' + pageHtml(pages[0]) + pageHtml(pages[1]) + '</body></html>';
+  const iframe = document.createElement('iframe');
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(iframe);
+  iframe.srcdoc = html;
+  iframe.onload = () => {
+    setTimeout(() => {
+      iframe.contentWindow.print();
+      setTimeout(() => iframe.remove(), 4000);
+    }, 300);
+  };
+  notice('A4 联排已生成（' + grid.cols + '×' + grid.rows + ' 共 ' + grid.items.length + ' 张/页，正反两页）：打印对话框请选「100% 实际大小」，沿红线裁切', 'ok');
+}
+
+/* ── vCard / JSON ── */
+function exportVcf(){
+  const f = fields();
+  if (!f.name && !f.tel){ notice('请先填写姓名或电话，再导出 vCard', 'err'); return; }
+  dlBlob(CD.vCard(f), (f.name || '名片') + '.vcf', 'text/vcard;charset=utf-8');
+  notice('.vcf 已导出：对方双击或导入通讯录即存为联系人', 'ok');
+}
+function exportJson(){
+  dlBlob(JSON.stringify(S, null, 2), '名片设计_' + stamp() + '.json', 'application/json');
+  notice('设计 JSON 已导出，换设备导入即可还原', 'ok');
+}
+$('impJsonBtn').onclick = () => $('jsonInput').click();
+$('jsonInput').addEventListener('change', () => {
+  const file = $('jsonInput').files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const j = JSON.parse(r.result);
+      if (!j.fields) throw new Error('bad');
+      S = Object.assign(JSON.parse(JSON.stringify(DEF)), j);
+      fillForm(); syncDesign(); render();
+      notice('设计已导入', 'ok');
+    } catch(e){ notice('JSON 格式不对：请用本工具导出的设计文件', 'err'); }
+  };
+  r.readAsText(file);
+  $('jsonInput').value = '';
+});
+
+/* ── 表单填充 / 回填 ── */
+function fillForm(){
+  FIELDS.forEach(k => {
+    const el = $('f' + k[0].toUpperCase() + k.slice(1));
+    if (el) el.value = S.fields[k] || '';
+  });
+}
+function collectFields(){
+  FIELDS.forEach(k => {
+    const el = $('f' + k[0].toUpperCase() + k.slice(1));
+    if (el) S.fields[k] = el.value;
+  });
+}
+const EXAMPLE = { name: '王小明', title: '销售经理', co: '某某科技有限公司', tel: '138 0000 0000', wechat: 'xiaoming-saas', mail: 'wangxm@company.com', url: 'www.company.com', addr: '某某市某某区某某路 88 号', slogan: '让每一单都省心' };
+
+/* ── 事件绑定 ── */
+FIELDS.forEach(k => {
+  const el = $('f' + k[0].toUpperCase() + k.slice(1));
+  if (el) el.addEventListener('input', () => { collectFields(); render(); });
+});
+$('sizeSel').innerHTML = CD.SIZES.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('');
+$('sizeSel').value = S.size;
+$('sizeSel').onchange = () => { S.size = $('sizeSel').value; render(); };
+$('oriSeg').querySelectorAll('.sb').forEach(b => b.classList.toggle('on', b.dataset.v === S.ori));
+$('oriSeg').querySelectorAll('.sb').forEach(b => b.onclick = () => {
+  $('oriSeg').querySelectorAll('.sb').forEach(x => x.classList.toggle('on', x === b));
+  S.ori = b.dataset.v; render();
+});
+$('tplSel').value = S.tpl;
+$('tplSel').onchange = () => { S.tpl = $('tplSel').value; render(); };
+$('cBg').value = S.cBg;
+$('cAccent').value = S.cAccent;
+$('cBg').addEventListener('input', () => { S.cBg = $('cBg').value; render(); });
+$('cAccent').addEventListener('input', () => { S.cAccent = $('cAccent').value; render(); });
+$('cGrad').checked = S.grad;
+$('cGrad').addEventListener('change', () => { S.grad = $('cGrad').checked; render(); });
+$('cRoundLogo').checked = S.roundLogo;
+$('cRoundLogo').addEventListener('change', () => { S.roundLogo = $('cRoundLogo').checked; render(); });
+$('qrMode').value = S.qrMode;
+$('qrMode').onchange = () => {
+  S.qrMode = $('qrMode').value;
+  $('qrTextRow').style.display = S.qrMode === 'text' ? '' : 'none';
+  render();
+};
+$('qrText').value = S.qrText || '';
+$('qrText').addEventListener('input', () => { S.qrText = $('qrText').value; render(); });
+$('qrFront').checked = S.qrFront;
+$('qrFront').addEventListener('change', () => { S.qrFront = $('qrFront').checked; render(); });
+$('logoInput').addEventListener('change', () => {
+  const f = $('logoInput').files[0];
+  if (!f) return;
+  if (f.size > 5 * 1024 * 1024){ toast('Logo 请小于 5MB'); return; }
+  const r = new FileReader();
+  r.onload = () => { S.logo = r.result; render(); toast('Logo 已加载'); };
+  r.readAsDataURL(f);
+  $('logoInput').value = '';
+});
+/* 色板 */
+PALETTE.forEach(c => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.style.cssText = 'width:22px;height:22px;border-radius:6px;border:1px solid var(--line);cursor:pointer;background:' + c;
+  b.title = c;
+  b.onclick = () => { S.cAccent = c; $('cAccent').value = c; render(); };
+  $('palette').appendChild(b);
+});
+/* 示例 / 清空 */
+function fillExample(){
+  FIELDS.forEach(k => {
+    const el = $('f' + k[0].toUpperCase() + k.slice(1));
+    if (el) el.value = EXAMPLE[k] || '';
+  });
+  collectFields(); render();
+}
+$('clearBtn').onclick = () => {
+  FIELDS.forEach(k => {
+    const el = $('f' + k[0].toUpperCase() + k.slice(1));
+    if (el) el.value = '';
+  });
+  collectFields(); render();
+  notice('已清空（设计设置保留）', 'ok');
+};
+$('pdfBtn').onclick = exportPDF;
+$('a4Btn').onclick = printA4;
+$('png300Btn').onclick = async () => { await dlPng(300, 'front'); await dlPng(300, 'back'); notice('300 DPI 正反面 PNG 已导出', 'ok'); };
+$('png600Btn').onclick = async () => { await dlPng(600, 'front'); await dlPng(600, 'back'); notice('600 DPI 正反面 PNG 已导出', 'ok'); };
+$('vcfBtn').onclick = exportVcf;
+$('expJsonBtn').onclick = exportJson;
+$('dlFrontPng').onclick = () => dlPng(300, 'front');
+$('dlBackPng').onclick = () => dlPng(300, 'back');
+
+/* ── 使用引导（docs/26 §10）：5 步 ── */
+const GUIDE = [
+  { sel: '#fName', t: '填名片信息', d: '姓名必填，其余可选；空字段自动从卡片上移除；信息自动存本机 localStorage，刷新不丢。' },
+  { sel: '#tplSel', t: '选模板与尺寸', d: '6 款模板 × 5 种国际标准尺寸（中国 90×54mm 等）横竖自适应；品牌色、渐变、Logo 在下方调整。' },
+  { sel: '#cvBack', t: '正反面实时预览', d: '反面默认放 Logo/公司名 + Slogan；vCard 二维码扫一扫即可存进手机通讯录（可勾选放到正面角标）。' },
+  { sel: '#pdfBtn', t: '印刷 PDF / A4 十联', d: '送印厂用「印刷 PDF」（3mm 出血+裁切标记）；家用打印用「A4 十联裁切打印」，打印时选 100% 实际大小。' },
+  { sel: '#vcfBtn', t: 'PNG / vCard / 设计', d: '300/600 DPI PNG 可直接上传线上印刷；.vcf 电子名片发给对方；设计 JSON 导出导入换设备不丢。全部在本机浏览器处理、不上传服务器，导出无水印。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if (done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if (done) return;
+    if (i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if (!el){ i++; draw(); return; }
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if (top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'next'){ i++; draw(); }
+        else if (a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if (e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if (e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if (e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+
+/* ── 初始化 ── */
+fillForm();
+(function fillExampleOnce(){
+  /* 首次打开（无存储）自动填示例，避免空卡片无从下手 */
+  if (!localStorage.getItem(STORE_KEY)){
+    FIELDS.forEach(k => {
+      const el = $('f' + k[0].toUpperCase() + k.slice(1));
+      if (el) el.value = EXAMPLE[k] || '';
+    });
+    collectFields();
+  }
+})();
+$('qrTextRow').style.display = S.qrMode === 'text' ? '' : 'none';
+(async () => {
+  if (S.qrMode !== 'none') await ensureQR();
+  render();
+})();
+/*UI-END*/
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication",
+ "name":"名片生成器 - AI打工人工具箱","applicationCategory":"DesignApplication","operatingSystem":"Web",
+ "description":"免费在线名片生成器：6 款模板 × 5 种国际标准尺寸正反面设计，Logo、品牌色、渐变、vCard 二维码，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，信息不上传，无水印无注册。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["6 款模板：极简/商务经典/色块侧栏/深色/头像型/渐变","5 种国际尺寸：中国90×54、欧标85×55、美标3.5×2in、日本91×55、俄韩巴90×50，横竖自适应","正反面设计，反面 Logo/公司名+Slogan","vCard 二维码扫码存联系人，5 种 QR 模式","印刷 PDF：3mm 出血+四角裁切标记，毫米精确页面","A4 十联裁切打印（带裁切导轨）","300/600 DPI PNG 导出，无水印","vCard .vcf 电子名片文件","设计 JSON 导出导入，localStorage 自动保存 · 本机处理不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"支持哪些名片尺寸？",
+  "acceptedAnswer":{"@type":"Answer","text":"5 种国际标准：中国 90×54mm（国内印厂默认）、欧洲/国际 85×55mm（同银行卡）、美国 3.5×2 英寸（88.9×50.8mm）、日本 91×55mm、俄/韩/巴 90×50mm；均支持横版与竖版自动适配。"}},
+ {"@type":"Question","name":"印刷 PDF 里的出血和裁切标记是什么？",
+  "acceptedAnswer":{"@type":"Answer","text":"出血 3mm：卡片底色延伸到裁切线外，裁切时刀口偏差不会露白边；裁切标记：页面四角的短灰线，印厂按线裁切。导出的 PDF 正反面各一页，按所选尺寸毫米精确出图，直接发给印厂即可。"}},
+ {"@type":"Question","name":"vCard 二维码有什么用？",
+  "acceptedAnswer":{"@type":"Answer","text":"手机相机扫码即可把姓名、公司、职位、电话、邮箱一次性存进通讯录；也可以导出 .vcf 文件直接发给对方。二维码在本机由 qrcode 库生成，不上传任何数据。"}},
+ {"@type":"Question","name":"自己在家打印怎么裁切？",
+  "acceptedAnswer":{"@type":"Answer","text":"用「A4 十联裁切打印」：A4 纸排 10 张带红色裁切导轨。打印对话框务必选「100% 实际大小」不要选「适应页面」；建议 200–300 克卡纸，打完沿红线用裁纸刀裁开。"}},
+ {"@type":"Question","name":"名片信息会泄露吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部渲染与导出在浏览器本地完成，信息只存在本机 localStorage（可用「导出设计 JSON」备份到文件），不上传任何服务器；导出的名片与 PDF 无水印、无注册要求。"}}
+]}
+</script>
+</body>
+</html>
