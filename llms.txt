@@ -12,7 +12,6 @@
 - [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、自由拼图（拖动/缩放/旋转/图层）、九宫格切图
 - [图片打码](https://aidagongren.com/mosaic/)：矩形选区马赛克/局部模糊，多选区可撤销
 - [EXIF 隐私清除](https://aidagongren.com/exif/)：查看照片拍摄参数与 GPS 定位，一键抹除导出
-- [网站图标生成](https://aidagongren.com/favicon/)：一张图生成全套 favicon 尺寸（含 ICO）zip 打包
 
 ## 财务&报销
 
