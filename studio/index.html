@@ -647,6 +647,7 @@ async function addFiles(list){
   if (notes.length) warn(notes.join('，'), 'yellow');
   else warn('');
   if (state.cur < 0) switchImage(firstNew);        // 首次导入：切到新图
+  else if (state.activeTool === 'exif') switchImage(firstNew); // EXIF 单图查看：新图即当前图（否则面板仍显示旧图）
   else { renderStrip(); updateButtons(); }          // 已有当前图：仅追加，不打断编辑
   toast(`已添加 ${added} 张图片`);
 }
