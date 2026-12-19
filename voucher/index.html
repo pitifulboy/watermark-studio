@@ -9,6 +9,7 @@
            → A4 排版：默认「A5 分块」——每页上下两块 + 虚线裁切线，
              发票 1 张占 1 块，截图 3~5 张挤 1 块（单行并排不换行），打印后裁成 A5
            → 点画布图片放大查看并录入金额（金额随图展示，财务逐笔核对）；全屏整理模式：凭证依次排列，拖动调序、放大录金额，退出后回到排版
+           → 画布直接导入：文件/凭证包 zip 拖到画布（含全屏态）即可导入，空态点击提示区选择文件
            → 打印存 PDF 或导出 Word（.docx，可再编辑）
   定位:    与 /photo-print/（固定网格拼版）差异：报销场景自动分块 + 编号 + 随图金额
   架构:    pdf.js（发票 PDF 渲染）+ JSZip（docx 打包）自托管本目录；
@@ -105,7 +106,15 @@
     font-family:"Microsoft YaHei","PingFang SC",sans-serif;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pv-t{font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px}
-  .empty-tip{padding:60px 10px;text-align:center;color:#94a3b8;font-size:13px;line-height:2}
+  .empty-tip{padding:60px 10px;text-align:center;color:#94a3b8;font-size:13px;line-height:2;cursor:pointer}
+  .empty-tip b{color:var(--primary)}
+  /* 画布直接导入：拖文件/凭证包悬停时整块画布亮起虚线框与提示（覆盖排版页与全屏清单态） */
+  #pvPanel{position:relative}
+  #pvPanel.file-drag::after{content:"松手导入：图片 / PDF 直接加入凭证 · 单个 .zip = 凭证包还原";
+    position:absolute;inset:8px;border:2.5px dashed var(--primary);border-radius:12px;
+    background:rgba(37,99,235,.10);color:var(--primary);font-weight:700;font-size:14px;
+    display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;
+    pointer-events:none;z-index:9}
   .cutline{position:absolute;left:20pt;right:20pt;border-top:1px dashed #9db2cc;pointer-events:none}
   .cutline .sc{position:absolute;left:-2pt;top:-9pt;font-size:11pt;color:#9db2cc;background:#fff;line-height:1}
   .cutline .sc.r{left:auto;right:-2pt}
@@ -295,7 +304,7 @@
     <h2 id="pvTitle" style="font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)">A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
     <div class="pv" id="pages"></div>
     <div id="fsList" hidden></div>
-    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：微信/截图工具截完直接 Ctrl+V；画布里点图放大录金额、拖图调序、右键切换 发票/截图；「⛶ 全屏整理」把凭证依次排列成清单，专注排序和录金额，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
+    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：文件、凭证包 zip 可直接拖到画布导入；微信/截图工具截完直接 Ctrl+V；画布里点图放大录金额、拖图调序、右键切换 发票/截图；「⛶ 全屏整理」把凭证依次排列成清单，专注排序和录金额，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
 
     <!-- 浮层放在 pvPanel 内：全屏时浏览器只渲染本面板子树，灯箱/金额弹窗/toast 必须在其中才可见；fixed 定位在非全屏下表现不变 -->
     <div class="toast" id="toast" role="status"></div>
@@ -988,6 +997,30 @@ $('dropZone').addEventListener('drop', e => {
 });
 $('fileInput').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 
+/* ── 画布直接导入：文件 / 凭证包 zip 拖到中间画布（排版页或全屏清单态）即可导入；
+      与画布内部「拖图调序」共存——只有拖的是系统文件（types 含 Files）才接管 ── */
+(function(){
+  const pvEl = $('pvPanel');
+  const fileDrag = e => !!(e.dataTransfer && Array.prototype.includes.call(e.dataTransfer.types || [], 'Files'));
+  pvEl.addEventListener('dragover', e => {
+    if(!fileDrag(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    pvEl.classList.add('file-drag');
+  });
+  pvEl.addEventListener('dragleave', e => {
+    if(!pvEl.contains(e.relatedTarget)) pvEl.classList.remove('file-drag');
+  });
+  pvEl.addEventListener('drop', e => {
+    if(!fileDrag(e)) return;                   /* 画布内部调序拖拽：走原有落位逻辑 */
+    e.preventDefault();
+    pvEl.classList.remove('file-drag');
+    const fs = Array.from(e.dataTransfer.files || []);
+    if(fs.length === 1 && /\.zip$/i.test(fs[0].name)){ importPack(fs[0]); return; }
+    if(fs.length) addFiles(fs);
+  });
+})();
+
 /* ── 剪贴板粘贴：微信/QQ 截图、Win+Shift+S、文件管理器复制图片、网页右键复制图片 ── */
 let pasteSeq = 0;
 document.addEventListener('paste', e => {
@@ -1350,8 +1383,10 @@ function renderPreview(){
   const box = $('pages');
   const sz = pageSizeAttr();
   if(IMGS.length === 0){
-    box.innerHTML = '<div class="page" style="' + sz + '"><div class="empty-tip" style="position:absolute;top:300pt;left:0;right:0">'
-      + '把付款截图 / 发票图片 / 发票 PDF 拖进来，或直接 <b>Ctrl+V 粘贴</b>截图<br>自动分类排版（默认上下两块 A5，虚线为裁切线）</div>'
+    box.innerHTML = '<div class="page" style="' + sz + '"><div class="empty-tip" id="emptyTip" style="position:absolute;top:280pt;left:0;right:0">'
+      + '<b>把付款截图 / 发票图片 / 发票 PDF 拖到这里</b>，或点击此处选择文件<br>'
+      + '微信/QQ 截图可直接 <b>Ctrl+V 粘贴</b>；拖入本工具导出的凭证包 zip 可还原整理进度<br>'
+      + '自动分类排版（默认上下两块 A5，虚线为裁切线）</div>'
       + pageFoot() + '</div>';
     if(fsEl()) fitPages();                        /* 全屏中删空也要刷新整理清单 */
     return;
@@ -1492,8 +1527,10 @@ $('amtDlgInput').addEventListener('keydown', e => {
   if(e.key === 'Enter'){ e.preventDefault(); confirmAmt(); }
   else if(e.key === 'Escape'){ e.preventDefault(); closeAmtDlg(); }
 });
-/* 预览画布交互：点图片先放大查看（灯箱内点击再录金额），右键切换 发票/截图 */
+/* 预览画布交互：点图片先放大查看（灯箱内点击再录金额），右键切换 发票/截图；
+   空态提示区可点击 = 直接打开文件选择 */
 $('pages').addEventListener('click', e => {
+  if(e.target.closest('.empty-tip')){ $('fileInput').click(); return; }
   const pi = e.target.dataset && e.target.dataset.pi;
   if(pi !== undefined && pi !== '') openLightbox(+pi);
 });
