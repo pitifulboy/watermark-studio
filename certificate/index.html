@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  员工证明生成器（工单 G-066，docs/37 §5 P0）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-19)
+  职责:    在职 / 收入 / 离职 / 实习 / 工作年限 五类证明：表单 → 公文版式实时预览
+           → 导出 .docx（仿宋正文/黑体标题，打印盖章）或打印存 PDF；
+           唯一编号自动生成；开具台账 localStorage + 导出 CSV
+  架构:    单页零首屏依赖；JSZip 惰性动态注入；纯函数 CORE（node 可单测）：
+           numToUpper（quote 复刻）/ genCertNo / calcYears / maskId / buildBody / toCsv
+  复用:    pay-slip 的 docx OOXML 脚手架 / 打印管线 / 引导框架；labels 三栏骨架
+-->
+<meta name="description" content="免费在线员工证明生成器：在职证明、收入证明、离职证明、实习证明、工作年限证明五类模板一键生成，公文版式（仿宋正文、黑体标题）实时预览，导出 docx 打印盖章或存 PDF，金额自动转大写，证明编号自动生成，开具台账可导出 CSV。全部浏览器本地处理，员工信息不上传服务器，无需注册。">
+<title>员工证明生成器 - 在职/收入/离职/实习证明模板 导出Word盖章打印 | AI打工人工具箱</title>
+<meta name="keywords" content="在职证明,收入证明,离职证明,实习证明,工作年限证明,证明模板,证明生成器,员工证明,工作证明,证明书模板,docx证明,收入证明模板">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/certificate/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="员工证明生成器 - 在职/收入/离职/实习证明模板 导出Word盖章打印 | AI打工人工具箱">
+<meta property="og:description" content="五类员工证明一键生成，公文版式实时预览，导出 docx 打印盖章，编号自动生成，台账导出 CSV，全部本机处理。">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--primary-soft:#eff4ff;--ok:#16a34a;
+    --danger:#dc2626;--warn:#d97706;
+    --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  a{color:var(--primary);text-decoration:none}
+  button{font-family:inherit}
+  .skip-link{position:absolute;left:-9999px}
+  .skip-link:focus{left:12px;top:12px;background:#fff;padding:6px 12px;border-radius:6px;z-index:99}
+
+  header{display:flex;align-items:center;gap:12px;padding:14px 24px;max-width:1560px;margin:0 auto;flex-wrap:wrap}
+  .back{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;padding:5px 12px;font-size:12.5px;min-height:30px;flex-shrink:0}
+  .back:hover{color:var(--primary);border-color:var(--primary)}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#7c3aed);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0}
+  header h1{font-size:17px;font-weight:700}
+  .tagline{font-size:12.5px;color:var(--muted)}
+  .privacy{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);border:1px solid var(--line);
+    background:#fff;border-radius:999px;padding:3px 10px}
+  .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+  #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
+
+  main{display:grid;grid-template-columns:320px minmax(0,1fr) 260px;gap:16px;
+    max-width:1560px;margin:0 auto;padding:0 24px 30px;align-items:start}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .side-l{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .side-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .op-lb{font-size:12.5px;font-weight:700;color:var(--ink);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+  .op-lb:first-child{margin-top:0}
+  .op-lb::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--primary)}
+  .frow{margin-bottom:9px}
+  .frow>label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  select,input[type=text],input[type=number],input[type=date],textarea{width:100%;border:1px solid var(--line);border-radius:7px;
+    padding:6px 9px;font-size:13px;background:#fff;color:var(--ink);min-height:32px}
+  select:focus,input:focus,textarea:focus{outline:none;border-color:var(--primary)}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.7}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+  .seg .sb{flex:1;flex-basis:33%;border:none;background:#fff;padding:7px 4px;font-size:12.5px;cursor:pointer;color:var(--muted);min-height:34px}
+  .seg .sb+.sb{border-left:1px solid var(--line)}
+  .seg .sb.on{background:var(--primary);color:#fff;font-weight:600}
+  .req::after{content:' *';color:var(--danger)}
+
+  .notice{font-size:12.5px;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:none;line-height:1.7}
+  .notice.show{display:block}
+  .notice.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+  .notice.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .notice.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+
+  .pv-wrap{min-width:0}
+  /* A4 公文预览：标题黑体 22pt、正文仿宋 16pt、行距 28pt、首行缩进 2 字符 */
+  .a4{width:794px;min-height:1123px;background:#fff;border:1px solid var(--line);
+    box-shadow:0 2px 12px rgba(15,23,42,.08);margin:0 auto;padding:90px 100px;
+    font-family:'FangSong','仿宋','仿宋_GB2312','STFangsong',serif;overflow:hidden}
+  .doc-no{text-align:center;font-size:12.5pt;letter-spacing:.04em;color:var(--ink);margin-bottom:14pt}
+  .doc-title{text-align:center;font-family:'SimHei','黑体','Microsoft YaHei',sans-serif;
+    font-size:22pt;font-weight:700;letter-spacing:.14em;margin-bottom:26pt}
+  .doc-p{font-size:16pt;line-height:1.85;text-indent:2em;margin:0}
+  .doc-p.gap{margin-top:12pt}
+  .doc-sign{margin-top:44pt;text-align:right;font-size:16pt;line-height:2}
+  .doc-foot{margin-top:50pt;border-top:1px solid #cbd5e1;padding-top:8pt;text-align:center;
+    font-size:10.5pt;color:var(--muted);line-height:1.7}
+  .empty{width:794px;max-width:100%;margin:0 auto;padding:40px 16px;text-align:center;
+    color:var(--muted);font-size:13px;line-height:2;border:1px dashed var(--line);
+    border-radius:12px;background:rgba(255,255,255,.7);font-family:inherit}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+  .stat.wide{grid-column:1/-1}
+  .stat .k{font-size:11.5px;color:var(--muted)}
+  .stat .v{font-size:15px;font-weight:800;font-family:var(--mono);margin-top:2px;word-break:break-all}
+  .stat .v.sm{font-size:12px;font-weight:600;font-family:inherit}
+  .btn{display:block;width:100%;border:none;background:var(--primary);color:#fff;border-radius:8px;
+    padding:9px 12px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:40px}
+  .btn:hover{background:var(--primary-dark)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--muted)}
+  .btn.ghost:hover{color:var(--danger);border-color:var(--danger);background:#fff}
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .tips{border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:11.5px;color:var(--muted);
+    line-height:1.8;background:#fff;margin-top:12px}
+  .tips b{color:var(--ink)}
+
+  .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;
+    opacity:0;pointer-events:none;transition:all .25s;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .seo-note{max-width:1360px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  footer{max-width:1360px;margin:20px auto 0;border-top:1px solid var(--line);padding:22px 24px 10px;
+    font-size:12.5px;color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
+  @media (max-width:1080px){
+    main{grid-template-columns:1fr;padding:0 16px 30px}
+    .side-l,.side-r{position:static;max-height:none}
+    .pv-wrap{order:-1}
+    .a4{width:100%;padding:40px 32px;min-height:0}
+  }
+  @media (max-width:640px){
+    header{padding:12px 16px}
+    header .tagline{display:none}
+    .seo-note,footer{padding-left:16px;padding-right:16px}
+    .a4{padding:28px 20px}
+    .doc-p{font-size:13pt}
+    .doc-title{font-size:17pt}
+    .doc-sign{font-size:13pt}
+  }
+  /* 打印：只输出 A4 预览 */
+  @media print{
+    body{background:#fff}
+    header,.side-l,.side-r,.seo-note,footer,.toast,.guide-ov,#noticeBox{display:none!important}
+    main{display:block;padding:0;max-width:none;margin:0}
+    .pv-wrap{margin:0}
+    .a4{width:100%;border:none;box-shadow:none;margin:0;padding:90px 100px;min-height:1123px}
+    .empty{display:none}
+    @page{size:A4;margin:0}
+  }
+  /* 使用引导（docs/26 §10） */
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要功能</a>
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo" aria-hidden="true">AI</div>
+  <h1>员工证明生成器</h1>
+  <div class="tagline">在职 / 收入 / 离职 / 实习 / 工作年限 · 公文版式 · 导出 Word 盖章</div>
+  <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理 · 员工信息不上传</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：证明类型 + 表单 -->
+  <section class="panel side-l" aria-label="证明类型与信息填写">
+    <div class="op-lb">证明类型</div>
+    <div class="seg" id="typeSeg" role="group" aria-label="选择证明类型">
+      <button type="button" class="sb on" data-type="onjob" aria-pressed="true">在职证明</button>
+      <button type="button" class="sb" data-type="income" aria-pressed="false">收入证明</button>
+      <button type="button" class="sb" data-type="resign" aria-pressed="false">离职证明</button>
+      <button type="button" class="sb" data-type="intern" aria-pressed="false">实习证明</button>
+      <button type="button" class="sb" data-type="years" aria-pressed="false">工作年限</button>
+    </div>
+
+    <div class="op-lb">员工信息</div>
+    <div id="formBody">
+      <div class="frow"><label class="req" for="nameInput">姓名</label><input type="text" id="nameInput" placeholder="如：张三"></div>
+      <div class="frow"><label for="idInput">身份证号（可选）</label><input type="text" id="idInput" placeholder="用于证明内身份核对" autocomplete="off"></div>
+      <div class="frow"><label for="idMode">证件号写法</label>
+        <select id="idMode">
+          <option value="full">写全号</option>
+          <option value="mask">脱敏（保留前 3 后 4）</option>
+          <option value="none">不写证件号</option>
+        </select>
+      </div>
+      <div class="frow" id="schoolRow" hidden><label for="schoolInput">学校（实习证明）</label><input type="text" id="schoolInput" placeholder="如：某某大学"></div>
+      <div class="frow"><label for="deptInput" id="deptLb">部门</label><input type="text" id="deptInput" placeholder="如：技术部"></div>
+      <div class="frow"><label for="postInput" id="postLb">岗位 / 职务</label><input type="text" id="postInput" placeholder="如：前端工程师"></div>
+      <div class="frow"><label for="fromInput" id="fromLb">入职日期</label><input type="date" id="fromInput"></div>
+      <div class="frow" id="toRow" hidden><label for="toInput" id="toLb">离职日期</label><input type="date" id="toInput"></div>
+      <div class="frow" id="salaryRow" hidden><label for="salaryInput">月收入（元）</label>
+        <input type="number" id="salaryInput" min="0" step="0.01" placeholder="如：12000">
+        <div class="hint" style="margin-top:4px" id="salaryUpper"></div>
+      </div>
+      <div class="frow" id="salKindRow" hidden><label for="salKind">收入口径</label>
+        <select id="salKind">
+          <option value="税前月薪">税前月薪</option>
+          <option value="税后月薪">税后月薪</option>
+          <option value="税前年薪">税前年薪</option>
+          <option value="税后年薪">税后年薪</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="op-lb">用途与落款</div>
+    <div class="frow"><label for="useInput">证明用途（写入「仅用于…」句，可不填）</label><input type="text" id="useInput" placeholder="如：办理签证 / 贷款申请 / 租房"></div>
+    <div class="frow"><label for="receiverInput">接收方（台账用，可不填）</label><input type="text" id="receiverInput" placeholder="如：某银行 / 领事馆 / 中介"></div>
+    <div class="frow"><label for="sealSel">用章类型（台账用）</label>
+      <select id="sealSel">
+        <option>公章</option>
+        <option>人事章</option>
+        <option>财务章</option>
+        <option>行政章</option>
+      </select>
+    </div>
+    <div class="frow"><label class="req" for="coInput">公司名称（落款）</label><input type="text" id="coInput" placeholder="如：某某科技有限公司"></div>
+    <div class="frow"><label for="dateInput">落款日期</label><input type="date" id="dateInput"></div>
+    <div class="frow"><label for="footInput">公司地址 / 电话（落款页脚，可不填）</label><input type="text" id="footInput" placeholder="如：某某市某某区某某路 88 号 0755-88880000"></div>
+    <div class="frow"><label for="noInput">证明编号</label>
+      <div style="display:flex;gap:6px">
+        <input type="text" id="noInput" style="flex:1;min-width:0">
+        <button type="button" class="mbtn" id="noBtn" style="flex-shrink:0">重编</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 中：A4 公文预览 -->
+  <section class="mid" aria-label="证明 A4 预览">
+    <div class="notice" id="noticeBox" aria-live="polite"></div>
+    <div class="pv-wrap" id="pvWrap">
+      <div id="paper" class="a4" aria-label="证明预览"></div>
+    </div>
+  </section>
+
+  <!-- 右：台账 + 操作 -->
+  <aside class="panel side-r" aria-label="台账与导出">
+    <div class="op-lb">开具台账</div>
+    <div class="stats">
+      <div class="stat"><div class="k">累计开具</div><div class="v" id="stCount">0</div></div>
+      <div class="stat"><div class="k">今日开具</div><div class="v" id="stToday">0</div></div>
+      <div class="stat wide"><div class="k">最近一张</div><div class="v sm" id="stLast">—</div></div>
+    </div>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="docxBtn">⬇ 导出 Word（.docx）</button>
+      <button class="btn" id="printBtn">打印 / 存 PDF</button>
+      <button class="btn ghost" id="ledgerBtn">⬇ 导出台账 CSV</button>
+      <button class="btn ghost" id="clearBtn">清空台账</button>
+    </div>
+    <div class="tips">
+      <b>盖章提示</b>：导出 Word 或打印后，在落款公司名称处加盖公章 / 人事章即生效；编号与台账自动留档，方便核销与审计。<b>隐私</b>：全部内容仅在本机浏览器内处理与保存（台账存本机 localStorage），不上传任何服务器。
+    </div>
+  </aside>
+</main>
+
+<div class="seo-note">
+  <h2>员工证明生成器：五类证明公文版式，导出 Word 盖章即用</h2>
+  <p>行政与人事每天都要开证明：员工办签证要在职证明、贷款要收入证明、下家入职要离职证明、学生实习结束要实习证明、积分落户要工作年限证明。这款免费在线证明生成器内置五类模板——填一次公司抬头，选类型、填姓名部门岗位日期，右侧立刻按公文版式排好：标题黑体二号居中、正文仿宋三号、首行缩进两字符、行距舒展，落款公司名与日期右对齐，页脚可带公司地址电话。导出 Word（.docx）后打印盖章即生效，也可以直接「打印 / 存 PDF」。</p>
+  <h3>编号与台账：开过的每一张都有据可查</h3>
+  <p>每张证明自动生成唯一编号（前缀-日期-当日序号，可手改），导出时自动写入本机台账：编号、类型、姓名、用途、接收方、用章类型、开具日期，一键导出 CSV 交给用章登记台账归档。重编按钮可换新号，避免作废重开时编号冲突。</p>
+  <h3>收入证明的金额大写是自动的</h3>
+  <p>填入月收入或年收入数字，正文自动生成人民币大写（如 ¥12,000 → 壹万贰仟元整），税前 / 税后口径可选；身份证号可选写全号、脱敏（保留前 3 后 4）或不写，满足不同机构对隐私的要求。</p>
+  <h3>数据不出设备</h3>
+  <p>姓名、证件号、薪资都是敏感信息：本工具全部内容只在浏览器本地渲染、生成与保存，台账存于本机 localStorage，不上传任何服务器，适合在办公电脑上放心使用。</p>
+</div>
+
+<footer>
+  <span>员工证明生成器 · 在职 / 收入 / 离职 / 实习 / 工作年限</span>
+  <span>渲染、导出与台账均在浏览器本地完成，员工信息不上传服务器</span>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*CORE-BEGIN（编号 / 年限 / 脱敏 / 大写金额 / 正文模板 / CSV · 纯函数，node 可单测）*/
+'use strict';
+const CC = {};
+
+/* 人民币大写（自 quote numToUpper 复刻） */
+CC.numToUpper = function (n){
+  if (!isFinite(n)) return '';
+  const neg = n < 0;
+  const D = '零壹贰叁肆伍陆柒捌玖';
+  const U = ['','拾','佰','仟'];
+  const B = ['','万','亿'];
+  const cents = Math.round(Math.abs(n) * 100);
+  if (cents === 0) return '零元整';
+  let s = String(cents);
+  let ints = s.length > 2 ? s.slice(0, -2) : '0';
+  let frac = s.length > 2 ? s.slice(-2) : ('0' + s).slice(-2);
+  const sec = v => {
+    let o = '', z = false;
+    for (let i = 3; i >= 0; i--){
+      const d = Math.floor(v / Math.pow(10, i)) % 10;
+      if (d === 0) z = o !== '';
+      else { if (z){ o += '零'; z = false; } o += D[d] + U[i]; }
+    }
+    return o;
+  };
+  const sections = [];
+  for (let v = Number(ints); v > 0; v = Math.floor(v / 10000)) sections.push(v % 10000);
+  let out = '', needZero = false, prevEndsZero = false;
+  for (let i = sections.length - 1; i >= 0; i--){
+    const v = sections[i];
+    if (v === 0){ needZero = true; continue; }
+    if (out){
+      if (needZero || v < 1000 || prevEndsZero) out += '零';
+    }
+    out += sec(v) + B[i];
+    needZero = false;
+    prevEndsZero = v % 10 === 0;
+  }
+  const jiao = +frac[0], fen = +frac[1];
+  if (Number(ints) === 0){
+    out = '';
+    if (jiao > 0) out += D[jiao] + '角';
+    if (fen > 0){ if (jiao === 0 && Number(ints) === 0) out += ''; out += D[fen] + '分'; }
+    return (neg ? '负' : '') + (out || '零元整');
+  }
+  out += '元';
+  if (jiao === 0 && fen === 0) out += '整';
+  else {
+    if (jiao === 0) out += '零';
+    if (jiao > 0) out += D[jiao] + '角';
+    if (fen > 0) out += D[fen] + '分';
+  }
+  return (neg ? '负' : '') + out;
+};
+
+/* 证明编号：前缀-YYYYMMDD-当日序号 3 位（如 ZM-20261219-001） */
+CC.genCertNo = function (prefix, dateStr, seq){
+  const d = (dateStr || '').replace(/-/g, '');
+  const p = (prefix || 'ZM').toUpperCase();
+  return p + '-' + d + '-' + String(Math.max(1, seq || 1)).padStart(3, '0');
+};
+
+/* 工作年限：from/to（YYYY-MM-DD 或空=今天）→ 「N年M个月」，不足满月为 0 个月 */
+CC.calcYears = function (from, to){
+  const A = CC.parseYmd(from), B = CC.parseYmd(to) || CC.parseYmd(CC.today());
+  const num = o => o ? o.y * 10000 + o.m * 100 + o.d : 0;
+  if (!A || !B || num(B) < num(A)) return '';
+  let y = B.y - A.y, m = B.m - A.m, d = B.d - A.d;
+  if (d < 0) m--;
+  if (m < 0){ y--; m += 12; }
+  const parts = [];
+  if (y > 0) parts.push(y + '年');
+  if (m > 0) parts.push(m + '个月');
+  return parts.join('') || '不满1个月';
+};
+CC.parseYmd = function (s){
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s || ''));
+  return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
+};
+CC.today = function (){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+/* 身份证脱敏：保留前 3 后 4（11~18 位有效，其余原样返回短串） */
+CC.maskId = function (id){
+  const s = String(id == null ? '' : id).trim();
+  if (s.length < 8) return s;
+  return s.slice(0, 3) + '*'.repeat(s.length - 7) + s.slice(-4);
+};
+
+/* 正文段落模板。d: {type,name,idText,dept,post,from,to,school,years,sal,salUpper,salKind,use}
+   返回段落数组（不含标题/编号/落款）；每段一个字符串，空数组元素由 UI 过滤 */
+CC.buildBody = function (d){
+  const seg = [];
+  const who = d.name || '＿＿＿';
+  const idPart = d.idText ? '（' + d.idText + '）' : '';
+  const useLine = d.use ? '本证明仅用于' + d.use + '使用，不作其他用途。' : '';
+  if (d.type === 'onjob' || d.type === 'income'){
+    seg.push('兹证明' + who + idPart + '为我司在职员工，于' + (d.from || '＿＿年＿＿月＿＿日') +
+      '入职我司' + (d.dept ? d.dept : '') + (d.post ? '，现任' + d.post + '岗位' : '') + '。');
+    if (d.type === 'income' && d.sal){
+      seg.push('该员工目前' + (d.salKind || '税前月薪') + '为人民币' + d.sal + '元' +
+        (d.salUpper ? '（大写：' + d.salUpper + '）' : '') + '。');
+    }
+    seg.push('特此证明。');
+    if (useLine) seg.push(useLine);
+  } else if (d.type === 'resign'){
+    seg.push('兹证明' + who + idPart + '于' + (d.from || '＿＿年＿＿月＿＿日') +
+      '入职我司' + (d.dept ? d.dept : '') + (d.post ? '，岗位为' + d.post : '') + '。');
+    seg.push('该员工于' + (d.to || '＿＿年＿＿月＿＿日') + '与本公司解除劳动关系，并已办结全部离职手续，自离职之日起不再是本公司员工。');
+    seg.push('特此证明。');
+    if (useLine) seg.push(useLine);
+  } else if (d.type === 'intern'){
+    seg.push('兹证明' + who + idPart + (d.school ? '系' + d.school + '在校学生，' : '，') +
+      '于' + (d.from || '＿＿年＿＿月＿＿日') + '至' + (d.to || '＿＿年＿＿月＿＿日') +
+      '在我司' + (d.dept ? d.dept : '') + (d.post ? d.post + '岗位' : '实习岗位') + '实习。');
+    seg.push('实习期间，该同学遵守我司各项规章制度，认真完成实习任务。');
+    seg.push('特此证明。');
+    if (useLine) seg.push(useLine);
+  } else {
+    seg.push('兹证明' + who + idPart + '于' + (d.from || '＿＿年＿＿月＿＿日') +
+      '入职我司' + (d.dept ? d.dept : '') + (d.post ? '，现任' + d.post + '岗位' : '') +
+      '，至今（或至' + (d.to || '') + '）累计在我司工作' + (d.years || '') + '。');
+    seg.push('特此证明。');
+    if (useLine) seg.push(useLine);
+  }
+  return seg;
+};
+
+/* 台账 → CSV（含表头；值做引号转义） */
+CC.toCsv = function (rows){
+  const escCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const head = ['编号', '类型', '姓名', '用途', '接收方', '用章类型', '开具日期'];
+  const TYPE_LABEL = CC.TYPE_LABEL;
+  return '\uFEFF' + [head.map(escCell).join(',')]
+    .concat(rows.map(r => ['no', 'type', 'name', 'use', 'receiver', 'seal', 'date']
+      .map(k => escCell(k === 'type' ? (TYPE_LABEL[r.type] || r.type) : r[k])).join(',')))
+    .join('\r\n');
+};
+CC.TYPE_LABEL = { onjob: '在职证明', income: '收入证明', resign: '离职证明', intern: '实习证明', years: '工作年限证明' };
+
+if (typeof module !== 'undefined' && module.exports){ module.exports = CC; }
+/*CORE-END*/
+</script>
+
+<script>
+/*CORE2-BEGIN（docx 构建器：JSZip 手写 OOXML 公文版式，node 可单测；依赖 JSZip。model: no/title/paras/co/date/foot → Promise<Uint8Array>）*/
+function buildDocx(model, JSZipCtor){
+  const Z = JSZipCtor || (typeof JSZip !== 'undefined' ? JSZip : null);
+  if (!Z) return Promise.reject(new Error('JSZip 未加载'));
+  const MARGIN = 1440;                             /* 2.54cm → twips */
+  const PAGE_W = 11906, PAGE_H = 16838;            /* A4 → twips */
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /* 公文段落：fs=仿宋正文 / ht=黑体标题（pPr 子元素顺序：spacing → ind → jc） */
+  const p = (text, o) => {
+    o = o || {};
+    return '<w:p><w:pPr>'
+    + '<w:spacing w:before="' + (o.before || 0) + '" w:after="0"'
+    + (o.line ? ' w:line="' + o.line + '" w:lineRule="exact"' : '') + '/>'
+    + (o.indent ? '<w:ind w:firstLine="640"/>' : '')
+    + '<w:jc w:val="' + (o.align || 'left') + '"/></w:pPr>'
+    + '<w:r><w:rPr><w:rFonts w:ascii="FangSong" w:hAnsi="FangSong" w:eastAsia="' + (o.ht ? 'SimHei' : 'FangSong') + '"/>'
+    + (o.bold ? '<w:b/>' : '') + '<w:sz w:val="' + (o.sz || 32) + '"/><w:szCs w:val="' + (o.sz || 32) + '"/></w:rPr>'
+    + '<w:t xml:space="preserve">' + esc(text) + '</w:t></w:r></w:p>';
+  };
+  let body = '';
+  if (model.no) body += p(model.no, { align: 'center', sz: 24, before: 120, after: 0, line: 400 });
+  body += p(model.title || '证明', { align: 'center', sz: 44, bold: true, ht: true, before: 240, line: 700 });
+  (model.paras || []).forEach(t => { if (t) body += p(t, { indent: true, sz: 32, before: 120, line: 560 }); });
+  body += p(model.co || '', { align: 'right', sz: 32, before: 480, line: 560 });
+  body += p(model.date || '', { align: 'right', sz: 32, line: 560 });
+  if (model.foot){
+    body += p('─'.repeat(1), { align: 'center', sz: 16, before: 300, line: 240, color: '' });
+    body += p(model.foot, { align: 'center', sz: 21, line: 360 });
+  }
+  const sectPr = '<w:sectPr><w:pgSz w:w="' + PAGE_W + '" w:h="' + PAGE_H + '"/>'
+    + '<w:pgMar w:top="' + MARGIN + '" w:right="' + MARGIN + '" w:bottom="' + MARGIN + '" w:left="' + MARGIN + '" w:header="0" w:footer="0" w:gutter="0"/>'
+    + '</w:sectPr>';
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    + '<w:body>' + body + sectPr + '</w:body></w:document>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+    + '</Types>';
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+    + '</Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  const zip = new Z();
+  zip.file('[Content_Types].xml', contentTypes);
+  zip.file('_rels/.rels', rootRels);
+  zip.file('word/document.xml', documentXml);
+  zip.file('word/_rels/document.xml.rels', docRels);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+if (typeof module !== 'undefined' && module.exports){ module.exports = { buildDocx }; }
+/*CORE2-END*/
+</script>
+
+<script>
+/*UI-BEGIN（界面 + 交互 + 渲染）*/
+const $ = id => document.getElementById(id);
+
+/* ── JSZip 惰性动态注入 ── */
+let _zipP = null;
+function ensureJSZip(){
+  if (window.JSZip) return Promise.resolve(true);
+  if (!_zipP){
+    toast('加载打包组件…');
+    _zipP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/jszip.min.js';
+      s.onload = () => window.JSZip ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _zipP = null; rej(new Error('jszip.min.js')); };
+      document.head.appendChild(s);
+    }).catch(() => { toast('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _zipP;
+}
+
+const S = { type: 'onjob' };
+const TYPE_TITLE = CC.TYPE_LABEL;
+const LEDGER_KEY = 'cert-ledger-v1';
+const SEQ_KEY = 'cert-seq-v1';
+
+let toastTimer = 0;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+let noticeTimer = 0;
+function notice(msg, type){
+  const box = $('noticeBox');
+  clearTimeout(noticeTimer);
+  if (!msg){ box.className = 'notice'; box.textContent = ''; return; }
+  box.className = 'notice show ' + (type || 'ok');
+  box.textContent = msg;
+  noticeTimer = setTimeout(() => { box.className = 'notice'; box.textContent = ''; }, 8000);
+}
+function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function fmtMoney(n){
+  if (!isFinite(n)) return '';
+  return n.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+function val(id){ return $(id).value.trim(); }
+
+/* ── 表单字段随类型显隐 ── */
+function applyTypeUI(){
+  const t = S.type;
+  $('schoolRow').hidden = t !== 'intern';
+  $('toRow').hidden = !(t === 'resign' || t === 'intern' || t === 'years');
+  $('toLb').textContent = t === 'intern' ? '实习结束日期' : (t === 'years' ? '截止日期（可空=至今）' : '离职日期');
+  $('fromLb').textContent = t === 'intern' ? '实习开始日期' : '入职日期';
+  $('salaryRow').hidden = t !== 'income';
+  $('salKindRow').hidden = t !== 'income';
+  $('deptLb').textContent = t === 'intern' ? '实习部门' : '部门';
+  $('postLb').textContent = t === 'intern' ? '实习岗位' : '岗位 / 职务';
+}
+
+/* ── 汇总表单 → 文档模型 ── */
+function gather(){
+  const id = val('idInput');
+  const idMode = $('idMode').value;
+  const sal = parseFloat(val('salaryInput'));
+  return {
+    type: S.type,
+    name: val('nameInput'),
+    idText: idMode === 'none' || !id ? '' : (idMode === 'mask' ? CC.maskId(id) : id),
+    dept: val('deptInput'),
+    post: val('postInput'),
+    from: val('fromInput'),
+    to: val('toInput'),
+    school: val('schoolInput'),
+    years: S.type === 'years' ? CC.calcYears(val('fromInput'), val('toInput')) : '',
+    sal: S.type === 'income' && isFinite(sal) && sal > 0 ? fmtMoney(sal) : '',
+    salUpper: S.type === 'income' && isFinite(sal) && sal > 0 ? CC.numToUpper(sal) : '',
+    salKind: $('salKind').value,
+    use: val('useInput'),
+    co: val('coInput'),
+    date: val('dateInput') || CC.today(),
+    foot: val('footInput'),
+    no: val('noInput'),
+  };
+}
+
+/* ── 预览渲染 ── */
+function render(){
+  const d = gather();
+  const paper = $('paper');
+  const title = TYPE_TITLE[d.type];
+  let html = '';
+  if (d.no) html += '<div class="doc-no">编号：' + esc(d.no) + '</div>';
+  html += '<div class="doc-title">' + esc(title) + '</div>';
+  const paras = CC.buildBody(d);
+  paras.forEach((t, i) => { html += '<p class="doc-p' + (i > 0 ? ' gap' : '') + '">' + esc(t) + '</p>'; });
+  html += '<div class="doc-sign">' + (d.co ? esc(d.co) : '＿＿＿＿＿＿＿＿＿＿') + '<br>' + esc(d.date) + '</div>';
+  if (d.foot) html += '<div class="doc-foot">' + esc(d.foot) + '</div>';
+  paper.innerHTML = html;
+  $('salaryUpper').textContent = d.salUpper ? '大写：' + d.salUpper : '';
+}
+
+/* ── 编号 ── */
+function daySeq(){
+  const today = CC.today();
+  let rec = {};
+  try { rec = JSON.parse(localStorage.getItem(SEQ_KEY) || '{}'); } catch (e) { /* 忽略 */ }
+  if (rec.day !== today){ rec = { day: today, seq: 0 }; }
+  rec.seq = (rec.seq || 0) + 1;
+  try { localStorage.setItem(SEQ_KEY, JSON.stringify(rec)); } catch (e) { /* 忽略 */ }
+  return rec.seq;
+}
+function reNo(){
+  $('noInput').value = CC.genCertNo('ZM', CC.today(), daySeq());
+}
+
+/* ── 台账 ── */
+function ledger(){
+  try { return JSON.parse(localStorage.getItem(LEDGER_KEY) || '[]'); } catch (e) { return []; }
+}
+function ledgerPush(d){
+  const rows = ledger();
+  rows.push({ no: d.no || '', type: d.type, name: d.name || '', use: d.use || '',
+    receiver: val('receiverInput') || '', seal: $('sealSel').value, date: d.date });
+  try { localStorage.setItem(LEDGER_KEY, JSON.stringify(rows)); } catch (e) { /* 忽略 */ }
+  renderLedger();
+}
+function renderLedger(){
+  const rows = ledger();
+  $('stCount').textContent = rows.length;
+  const today = CC.today();
+  $('stToday').textContent = rows.filter(r => r.date === today).length;
+  const last = rows[rows.length - 1];
+  $('stLast').textContent = last ? last.no + ' · ' + CC.TYPE_LABEL[last.type] : '—';
+}
+
+/* ── 下载 ── */
+function dlBlob(data, name, mime){
+  const blob = new Blob([data], { type: mime || 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* ── 导出 docx ── */
+async function exportDocx(){
+  const d = gather();
+  if (!d.name){ notice('请先填写员工姓名', 'err'); return; }
+  if (!d.co){ notice('请填写落款公司名称', 'err'); return; }
+  if (!(await ensureJSZip())) return;
+  toast('生成 Word…');
+  const buf = await buildDocx({
+    no: d.no ? '编号：' + d.no : '',
+    title: TYPE_TITLE[d.type],
+    paras: CC.buildBody(d),
+    co: d.co,
+    date: d.date,
+    foot: d.foot,
+  });
+  dlBlob(buf, (TYPE_TITLE[d.type] + '_' + (d.name || '员工') + '_' + d.date).replace(/\s/g, '') + '.docx',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  ledgerPush(d);
+  notice('Word 已导出，打印后在落款处盖章生效；已写入本机台账', 'ok');
+}
+
+/* ── 台账导出 / 清空 ── */
+function exportLedger(){
+  const rows = ledger();
+  if (!rows.length){ notice('台账还是空的：导出第一张证明后会自动登记', 'warn'); return; }
+  dlBlob(CC.toCsv(rows), '证明开具台账_' + CC.today().replace(/-/g, '') + '.csv', 'text/csv;charset=utf-8');
+  notice('台账 CSV 已导出（' + rows.length + ' 条）', 'ok');
+}
+function clearLedger(){
+  if (!ledger().length){ notice('台账已经是空的', 'warn'); return; }
+  try { localStorage.removeItem(LEDGER_KEY); } catch (e) { /* 忽略 */ }
+  renderLedger();
+  notice('台账已清空', 'ok');
+}
+
+/* ── 事件绑定 ── */
+$('typeSeg').addEventListener('click', e => {
+  const b = e.target.closest('.sb');
+  if (!b || b.dataset.type === S.type) return;
+  S.type = b.dataset.type;
+  document.querySelectorAll('#typeSeg .sb').forEach(x => {
+    const on = x === b;
+    x.classList.toggle('on', on);
+    x.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  applyTypeUI();
+  render();
+});
+['nameInput','idInput','deptInput','postInput','fromInput','toInput','schoolInput','salaryInput',
+ 'useInput','coInput','footInput','noInput'].forEach(id => { $(id).addEventListener('input', render); });
+$('idMode').onchange = render;
+$('salKind').onchange = render;
+$('dateInput').onchange = render;
+$('noBtn').onclick = () => { reNo(); render(); };
+$('docxBtn').onclick = exportDocx;
+$('printBtn').onclick = () => {
+  const d = gather();
+  if (!d.name || !d.co){ notice('打印前请先填好姓名与公司名称', 'err'); return; }
+  ledgerPush(d);
+  window.print();
+};
+$('ledgerBtn').onclick = exportLedger;
+$('clearBtn').onclick = clearLedger;
+
+/* ── 使用引导（docs/26 §10）：5 步 ── */
+const GUIDE = [
+  { sel: '#typeSeg', t: '选证明类型', d: '在职 / 收入 / 离职 / 实习 / 工作年限五类；收入证明会多出金额与大写自动转换，实习证明会多出学校字段。' },
+  { sel: '#formBody', t: '填员工信息', d: '姓名与公司名称必填；身份证号可选「写全号 / 脱敏（前 3 后 4）/ 不写」三种写法；日期留空会用下划线占位，打印后手写也行。' },
+  { sel: '#paper', t: '公文版式实时预览', d: '标题黑体二号居中、正文仿宋三号、首行缩进两字符、落款右对齐——就是人事盖章惯用的公文样式。' },
+  { sel: '#docxBtn', t: '导出 Word / 打印盖章', d: '导出 .docx 可再编辑排版后打印盖章，或直接「打印 / 存 PDF」；导出后自动登记进台账。' },
+  { sel: '#ledgerBtn', t: '台账核销', d: '每张证明的编号、类型、姓名、用途、用章类型自动留档（仅存本机），一键导出 CSV 对接用章登记本。所有信息本机处理不上传，清除浏览器数据前请先导出 CSV。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if (done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if (done) return;
+    if (i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if (!el){ i++; draw(); return; }
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if (top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'next'){ i++; draw(); }
+        else if (a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if (e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if (e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if (e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+
+/* ── 初始化 ── */
+$('fromInput').value = CC.today();
+$('dateInput').value = CC.today();
+reNo();
+applyTypeUI();
+renderLedger();
+render();
+/*UI-END*/
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication",
+ "name":"员工证明生成器 - AI打工人工具箱","applicationCategory":"BusinessApplication","operatingSystem":"Web",
+ "description":"免费在线员工证明生成器：在职/收入/离职/实习/工作年限五类证明模板，公文版式实时预览（黑体标题+仿宋正文），导出 docx 打印盖章或存 PDF，金额自动转大写，编号自动生成，开具台账导出 CSV。全部浏览器本地处理，员工信息不上传。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["五类证明模板：在职/收入/离职/实习/工作年限","公文版式：黑体二号标题+仿宋三号正文+首行缩进+右对齐落款","导出 .docx 或打印存 PDF，盖章即生效","收入证明金额自动转人民币大写，税前/税后口径可选","身份证号三种写法：全号/脱敏（前3后4）/不写","编号自动生成（前缀-日期-序号）可手改重编","开具台账存本机，导出 CSV 对接用章登记","2000 字以内常用信息 · 浏览器本地处理不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"支持哪几类员工证明？",
+  "acceptedAnswer":{"@type":"Answer","text":"五类：在职证明、收入证明、离职证明、实习证明、工作年限证明。选类型后表单字段自动适配——收入证明多出金额与口径，实习证明多出学校与实习起止，离职/年限多出截止日期。"}},
+ {"@type":"Question","name":"导出的 Word 打开格式正常吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"导出的 .docx 采用公文版式：标题黑体二号居中、正文仿宋三号、首行缩进两字符、落款右对齐，Word/WPS 打开即可直接打印盖章；如需微调字体或行距，在 Word 里改完保存即可。"}},
+ {"@type":"Question","name":"收入证明的大写金额准确吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"数字金额自动转人民币大写（如 12000 → 壹万贰仟元整），支持角分；正文同时写小写与大写，符合银行与签证机构的惯例要求。"}},
+ {"@type":"Question","name":"身份证号担心隐私怎么办？",
+  "acceptedAnswer":{"@type":"Answer","text":"证件号有三种写法可选：写全号（部分机构要求核对完整号码）、脱敏（保留前 3 后 4，如 320***********1234）、不写证件号。且所有信息仅在本机浏览器内处理，不上传任何服务器。"}},
+ {"@type":"Question","name":"开过的证明怎么留档？",
+  "acceptedAnswer":{"@type":"Answer","text":"每张证明导出或打印时自动写入本机台账：编号、类型、姓名、用途、接收方、用章类型、开具日期；右栏一键导出 CSV，可直接并入公司用章登记台账。台账仅存本机浏览器 localStorage，清除浏览器数据前请先导出。"}}
+]}
+</script>
+</body>
+</html>

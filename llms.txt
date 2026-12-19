@@ -21,6 +21,7 @@
 
 - [Word模板批量生成](https://aidagongren.com/word-merge/)：上传含 {{字段名}} 占位符的 docx 模板 + Excel/CSV 名单，一键批量填充生成合同、通知、证明等文档并打包 zip 下载；支持跨 run 占位符、字段匹配检查、首份预览抽检；模板格式原样保留，全部本机处理
 - [Markdown 转 Word](https://aidagongren.com/md-to-docx/)：Markdown 渲染为 docx 文档（标题/列表/表格/代码块），本地转换不上传
+- [员工证明生成器](https://aidagongren.com/certificate/)：在职/收入/离职/实习/工作年限五类证明，公文版式（黑体二号标题+仿宋三号正文+首行缩进+右对齐落款）实时预览，导出 docx 打印盖章或存 PDF；收入金额自动转人民币大写（税前/税后口径），证件号可选全号/脱敏（前3后4）/不写，编号自动生成可重编，开具台账存本机并可导出 CSV；员工信息不上传
 
 ## Excel 工具
 
