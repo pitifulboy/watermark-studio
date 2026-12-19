@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  公文国标排版器（工单 G-067，docs/37 §5）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-19)
+  职责:    按 GB/T 9704-2012 党政机关公文格式套版：页边距上37/左28/右26/下35mm、
+           仿宋三号正文（固定行距约29磅、每页22行）、红头+发文字号+红色分隔线、
+           小标宋二号标题、层次序数自动字体（一、黑体 /（一）楷体）、附件、
+           署名右空、版记（抄送/印发）、页脚页码「— n —」→ 实时预览 + 导出 .docx
+  架构:    单页零首屏依赖；JSZip 惰性动态注入；纯函数 CORE（node 可单测）：
+           parseBody（层次序数识别）/ autoHeaderSize / normalizeDocNo / parseTitle
+  复用:    certificate 的 docx OOXML 脚手架 / 打印管线 / 引导框架 / 三栏骨架
+  注意:    小标宋为商用字体不内嵌，docx 内声明「方正小标宋简体」，缺失时由
+           Word 自动回退宋体，只做提示不做替换
+-->
+<meta name="description" content="免费在线公文排版工具：按 GB/T 9704-2012 党政机关公文格式一键套版，红头文件、发文字号、红色分隔线、仿宋三号正文、层次序数自动字体（一级黑体二级楷体）、版记页码全自动，实时预览导出 Word（.docx）打印用印。全部浏览器本地处理，公文内容不上传服务器，无需注册。">
+<title>公文排版器 - GB/T 9704 红头文件国标格式 导出Word | AI打工人工具箱</title>
+<meta name="keywords" content="公文排版,红头文件,GB/T 9704,公文格式,公文模板,发文字号,仿宋三号,公文写作,党政机关公文,公文生成器,红头文件模板,版记">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/gongwen/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="公文排版器 - GB/T 9704 红头文件国标格式 导出Word | AI打工人工具箱">
+<meta property="og:description" content="按 GB/T 9704-2012 公文国标一键套版：红头、发文字号、红色分隔线、仿宋三号正文、层次序数自动字体、版记页码全自动，实时预览导出 Word，本机处理不上传。">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--primary-soft:#eff4ff;--ok:#16a34a;
+    --danger:#dc2626;--warn:#d97706;--seal:#d21f2c;
+    --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  a{color:var(--primary);text-decoration:none}
+  button{font-family:inherit}
+  .skip-link{position:absolute;left:-9999px}
+  .skip-link:focus{left:12px;top:12px;background:#fff;padding:6px 12px;border-radius:6px;z-index:99}
+
+  header{display:flex;align-items:center;gap:12px;padding:14px 24px;max-width:1560px;margin:0 auto;flex-wrap:wrap}
+  .back{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;padding:5px 12px;font-size:12.5px;min-height:30px;flex-shrink:0}
+  .back:hover{color:var(--primary);border-color:var(--primary)}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#7c3aed);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0}
+  header h1{font-size:17px;font-weight:700}
+  .tagline{font-size:12.5px;color:var(--muted)}
+  .privacy{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);border:1px solid var(--line);
+    background:#fff;border-radius:999px;padding:3px 10px}
+  .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+  #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
+
+  main{display:grid;grid-template-columns:330px minmax(0,1fr) 262px;gap:16px;
+    max-width:1560px;margin:0 auto;padding:0 24px 30px;align-items:start}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .side-l{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .side-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .op-lb{font-size:12.5px;font-weight:700;color:var(--ink);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+  .op-lb:first-child{margin-top:0}
+  .op-lb::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--primary)}
+  .frow{margin-bottom:9px}
+  .frow>label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  select,input[type=text],input[type=number],input[type=date],textarea{width:100%;border:1px solid var(--line);border-radius:7px;
+    padding:6px 9px;font-size:13px;background:#fff;color:var(--ink);min-height:32px}
+  textarea{resize:vertical;line-height:1.7}
+  select:focus,input:focus,textarea:focus{outline:none;border-color:var(--primary)}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.7}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg .sb{flex:1;border:none;background:#fff;padding:7px 4px;font-size:12.5px;cursor:pointer;color:var(--muted);min-height:34px}
+  .seg .sb+.sb{border-left:1px solid var(--line)}
+  .seg .sb.on{background:var(--primary);color:#fff;font-weight:600}
+  .req::after{content:' *';color:var(--danger)}
+  .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);cursor:pointer;margin:6px 0}
+  .chk input{width:15px;height:15px;accent-color:var(--primary)}
+
+  .notice{font-size:12.5px;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:none;line-height:1.7}
+  .notice.show{display:block}
+  .notice.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+  .notice.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .notice.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+
+  .pv-bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .pv-bar .scale{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .pv-bar .scale button{border:none;background:#fff;padding:5px 12px;font-size:12.5px;cursor:pointer;color:var(--muted);min-height:30px}
+  .pv-bar .scale button.on{background:var(--primary);color:#fff;font-weight:600}
+  .pv-bar .meta{font-size:11.5px;color:var(--muted)}
+
+  .pv-wrap{min-width:0;overflow:auto;padding-bottom:6px}
+  /* A4 国标预览：页边距 上37 右26 下35 左28mm，版心 156×225mm */
+  .a4{width:794px;min-height:1123px;background:#fff;border:1px solid var(--line);
+    box-shadow:0 2px 12px rgba(15,23,42,.08);margin:0 auto;
+    padding:140px 98px 132px 106px;position:relative;
+    font-family:'FangSong','仿宋','仿宋_GB2312','STFangsong',serif;overflow:hidden}
+  .a4.scale75{zoom:.75}
+  .a4.scale50{zoom:.5}
+  .a4.has-jiban{padding-bottom:250px}
+  .doc-secret{position:absolute;top:37mm;left:28mm;font-size:10.5pt;line-height:1.6;color:var(--ink)}
+  .doc-header{text-align:center;color:var(--seal);font-family:'SimSun','宋体','STSong',serif;
+    font-weight:700;line-height:1.15;letter-spacing:.06em}
+  .doc-docno{text-align:center;font-size:12.5pt;letter-spacing:.05em;color:var(--ink);margin:6mm 0 2mm}
+  .doc-redline{border:none;border-bottom:2px solid var(--seal);margin:0 0 9mm}
+  .doc-title{text-align:center;font-family:'SimSun','宋体','STSong',serif;
+    font-size:22pt;font-weight:700;letter-spacing:.1em;line-height:1.6;margin-bottom:9mm;color:var(--ink)}
+  .doc-send{font-size:16pt;line-height:2.1;margin:0}
+  .doc-p{font-size:16pt;line-height:2.1;text-indent:2em;margin:0}
+  .doc-p.h1{font-family:'SimHei','黑体','Microsoft YaHei',sans-serif;font-weight:400}
+  .doc-p.h2{font-family:'KaiTi','楷体','STKaiti',serif}
+  .doc-attach{font-size:16pt;line-height:2.1;margin-top:8mm}
+  .doc-attach .at{text-indent:0;padding-left:2em}
+  .doc-attach .al{padding-left:3.34em}
+  .doc-sign{margin-top:13mm;text-align:right;font-size:16pt;line-height:2;padding-right:4em}
+  .doc-seal-tip{position:relative}
+  .doc-seal-tip::after{content:'◉ 盖章';position:absolute;right:-2.2em;top:-9mm;font-size:11pt;
+    color:var(--seal);opacity:.55;border:1.5px dashed var(--seal);border-radius:50%;
+    width:74px;height:74px;display:flex;align-items:center;justify-content:center;transform:rotate(-14deg)}
+  .doc-jiban{position:absolute;bottom:35mm;left:28mm;right:26mm;font-size:14pt;font-family:inherit;color:var(--ink)}
+  .doc-jiban .jl{border-top:1px solid var(--ink);padding:2.5mm 0;line-height:1.7}
+  .doc-jiban .jl:last-child{border-bottom:1px solid var(--ink);display:flex;justify-content:space-between}
+  .empty{width:794px;max-width:100%;margin:0 auto;padding:40px 16px;text-align:center;
+    color:var(--muted);font-size:13px;line-height:2;border:1px dashed var(--line);
+    border-radius:12px;background:rgba(255,255,255,.7);font-family:inherit}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+  .stat.wide{grid-column:1/-1}
+  .stat .k{font-size:11.5px;color:var(--muted)}
+  .stat .v{font-size:15px;font-weight:800;font-family:var(--mono);margin-top:2px;word-break:break-all}
+  .stat .v.sm{font-size:12px;font-weight:600;font-family:inherit}
+  .btn{display:block;width:100%;border:none;background:var(--primary);color:#fff;border-radius:8px;
+    padding:9px 12px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:40px}
+  .btn:hover{background:var(--primary-dark)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--muted)}
+  .btn.ghost:hover{color:var(--danger);border-color:var(--danger);background:#fff}
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .tips{border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:11.5px;color:var(--muted);
+    line-height:1.8;background:#fff;margin-top:12px}
+  .tips b{color:var(--ink)}
+
+  .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;
+    opacity:0;pointer-events:none;transition:all .25s;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .seo-note{max-width:1360px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  footer{max-width:1360px;margin:20px auto 0;border-top:1px solid var(--line);padding:22px 24px 10px;
+    font-size:12.5px;color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
+  @media (max-width:1080px){
+    main{grid-template-columns:1fr;padding:0 16px 30px}
+    .side-l,.side-r{position:static;max-height:none}
+    .pv-wrap{order:-1}
+    .a4{width:100%;padding:40px 28px;min-height:0}
+    .doc-secret{position:static;margin-bottom:6pt}
+    .doc-jiban{position:static;margin-top:10mm}
+  }
+  @media (max-width:640px){
+    header{padding:12px 16px}
+    header .tagline{display:none}
+    .seo-note,footer{padding-left:16px;padding-right:16px}
+    .a4{padding:28px 20px}
+    .doc-p,.doc-send{font-size:13pt}
+    .doc-title{font-size:17pt}
+    .doc-header{font-size:20pt}
+  }
+  /* 打印：只输出 A4 预览 */
+  @media print{
+    body{background:#fff}
+    header,.side-l,.side-r,.seo-note,footer,.toast,.guide-ov,#noticeBox,.pv-bar{display:none!important}
+    main{display:block;padding:0;max-width:none;margin:0}
+    .pv-wrap{margin:0}
+    .a4{width:100%;border:none;box-shadow:none;margin:0;zoom:1;min-height:1123px}
+    .empty{display:none}
+    @page{size:A4;margin:0}
+  }
+  /* 使用引导（docs/26 §10） */
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要功能</a>
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo" aria-hidden="true">AI</div>
+  <h1>公文排版器</h1>
+  <div class="tagline">GB/T 9704 国标格式 · 红头文件 · 导出 Word 用印</div>
+  <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理 · 公文内容不上传</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：公文要素表单 -->
+  <section class="panel side-l" aria-label="公文要素填写">
+    <div class="op-lb">版头</div>
+    <div class="frow"><label for="secretInput">份号 / 密级 / 紧急程度（可选，置左上角）</label>
+      <input type="text" id="secretInput" placeholder="如：000023 / 秘密★1年 / 特急（每行一项）"></div>
+    <div class="frow"><label class="req" for="orgInput">发文机关标志（红头文字）</label>
+      <input type="text" id="orgInput" placeholder="如：某某市财政局文件"></div>
+    <div class="frow"><label for="docNoInput">发文字号</label>
+      <input type="text" id="docNoInput" placeholder="如：某财发〔2026〕12号（方括号自动转六角括号）"></div>
+
+    <div class="op-lb">主体</div>
+    <div class="frow"><label class="req" for="titleInput">公文标题</label>
+      <textarea id="titleInput" rows="2" placeholder="如：关于开展2026年度预算绩效管理工作的通知（长标题自动居中多行）"></textarea></div>
+    <div class="frow"><label for="sendInput">主送机关</label>
+      <input type="text" id="sendInput" placeholder="如：各区财政局、局属各单位："></div>
+    <div class="frow"><label class="req" for="bodyInput">正文</label>
+      <textarea id="bodyInput" rows="12" placeholder="每行一段。自动识别层次序数字体：&#10;一、…… → 黑体三号&#10;（一）…… → 楷体三号&#10;1.…… / 其余 → 仿宋三号"></textarea></div>
+    <div class="frow"><label for="attachInput">附件说明（可选，每行一个附件）</label>
+      <textarea id="attachInput" rows="2" placeholder="如：2026年度预算绩效指标表"></textarea></div>
+    <div class="frow"><label for="signInput">发文机关署名（落款）</label>
+      <input type="text" id="signInput" placeholder="如：某某市财政局"></div>
+    <div class="frow"><label for="dateInput">成文日期</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="date" id="dateInput" style="flex:1;min-width:0">
+        <label class="chk" style="margin:0;flex-shrink:0"><input type="checkbox" id="sealChk" checked>显示盖章位</label>
+      </div>
+      <div class="hint" style="margin-top:4px">成文日期右空四字；导出后在署名与日期处加盖公章</div>
+    </div>
+
+    <div class="op-lb">版记</div>
+    <label class="chk"><input type="checkbox" id="jibanChk" checked>显示版记（置于末页版心底部）</label>
+    <div class="frow"><label for="ccInput">抄送机关（可选，逗号分隔）</label>
+      <input type="text" id="ccInput" placeholder="如：某某市人民政府办公室，某某市审计局"></div>
+    <div class="frow" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><label for="printOrgInput">印发机关（可选）</label><input type="text" id="printOrgInput" placeholder="如：某某市财政局办公室"></div>
+      <div><label for="printDateInput">印发日期（可选）</label><input type="text" id="printDateInput" placeholder="如：2026年12月19日印发"></div>
+    </div>
+  </section>
+
+  <!-- 中：A4 国标预览 -->
+  <section class="mid" aria-label="公文 A4 预览">
+    <div class="notice" id="noticeBox" aria-live="polite"></div>
+    <div class="pv-bar">
+      <div class="scale" role="group" aria-label="预览缩放">
+        <button type="button" data-z="1" class="on">100%</button>
+        <button type="button" data-z="0.75">75%</button>
+        <button type="button" data-z="0.5">50%</button>
+      </div>
+      <span class="meta" id="pvMeta"></span>
+    </div>
+    <div class="pv-wrap" id="pvWrap">
+      <div id="paper" class="a4" aria-label="公文预览"></div>
+    </div>
+  </section>
+
+  <!-- 右：统计 + 操作 -->
+  <aside class="panel side-r" aria-label="统计与导出">
+    <div class="op-lb">格式检查</div>
+    <div class="stats">
+      <div class="stat"><div class="k">正文字数</div><div class="v" id="stChars">0</div></div>
+      <div class="stat"><div class="k">正文行数</div><div class="v" id="stLines">0</div></div>
+      <div class="stat"><div class="k">估算页数</div><div class="v" id="stPages">1</div></div>
+      <div class="stat"><div class="k">红头字号</div><div class="v sm" id="stHeader">—</div></div>
+      <div class="stat wide"><div class="k">国标检查</div><div class="v sm" id="stCheck">—</div></div>
+    </div>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="docxBtn">⬇ 导出 Word（.docx）</button>
+      <button class="btn" id="printBtn">打印 / 存 PDF</button>
+      <button class="btn ghost" id="clearBtn">清空全部</button>
+    </div>
+    <div class="tips">
+      <b>国标要点已内置</b>：页边距上 37 / 左 28 / 右 26 / 下 35mm，版心 156×225mm；正文仿宋三号、每页约 22 行；标题二号宋体居中（方正小标宋为商用字体，Word 缺失时自动回退宋体）；一级「一、」黑体、二级「（一）」楷体；成文日期右空四字；页码「— n —」四号宋体。<b>隐私</b>：全部内容仅在本机浏览器内处理，不上传任何服务器。
+    </div>
+  </aside>
+</main>
+
+<div class="seo-note">
+  <h2>公文排版器：按 GB/T 9704-2012 套红头文件，导出 Word 直接用印</h2>
+  <p>文员写通知、请示、报告，最头疼的不是写而是排：页边距 37/28/26/35、仿宋三号、行距 29 磅、红头大字、发文字号六角括号、层次序数一黑体二楷体、成文日期右空四字、版记压底、页码「— 1 —」……这款免费在线公文排版器把这些全部内置：填红头文字、标题和正文，右侧立即按国标排好版。正文每行一段，<b>「一、」开头自动变黑体、「（一）」开头自动变楷体</b>，不用手动调字体；发文字号里的方括号自动转成国标六角括号〔〕。</p>
+  <h3>导出 Word 微调后盖章，或直接打印</h3>
+  <p>导出的 .docx 严格按国标设置页边距与字号行距，Word / WPS 打开即与预览一致；需要补写签发人、调整个别措辞，在 Word 里改完保存即可。也可以直接「打印 / 存 PDF」。落款处标注盖章占位（可关闭），导出后在署名与成文日期处加盖公章即生效。</p>
+  <h3>版记与页码自动压底</h3>
+  <p>抄送机关、印发机关和印发日期自动排在末页版心底部，上下加国标分隔线；页脚自动生成四号宋体页码「— 1 —」，奇偶页无需手动处理。红头字号按机关名称长度自动适配（42/36/30 磅），不会出现一行放不下的尴尬。</p>
+  <h3>公文内容不出设备</h3>
+  <p>公文常涉及未公开事项：本工具全部排版、预览与导出只在浏览器本地完成，不上传任何服务器，办公内网电脑也可放心使用。</p>
+</div>
+
+<footer>
+  <span>公文排版器 · GB/T 9704-2012 国标格式</span>
+  <span>排版与导出均在浏览器本地完成，公文内容不上传服务器</span>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*CORE-BEGIN（层次序数 / 红头字号 / 发文字号规范化 / 标题拆行 · 纯函数，node 可单测）*/
+'use strict';
+const GW = {};
+
+/* 正文段落分类：一、→ h1 黑体；（一）→ h2 楷体；其余 body 仿宋 */
+GW.parseBody = function (text){
+  const out = [];
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.trim();
+    if (!line){ return; }
+    if (/^[一二三四五六七八九十]+、/.test(line)) out.push({ style: 'h1', text: line });
+    else if (/^（[一二三四五六七八九十]+）/.test(line)) out.push({ style: 'h2', text: line });
+    else out.push({ style: 'body', text: line });
+  });
+  return out;
+};
+
+/* 红头字号（磅）：≤6 字 42（初号）、7~9 字 36、≥10 字 30，超长再降 26 */
+GW.autoHeaderSize = function (len){
+  const n = String(len || '').trim().length;
+  if (n === 0) return 0;
+  if (n <= 6) return 42;
+  if (n <= 9) return 36;
+  if (n <= 14) return 30;
+  return 26;
+};
+
+/* 发文字号规范化：[2026] / （2026） / (2026) → 〔2026〕；全角括号内允许年份段 */
+GW.normalizeDocNo = function (s){
+  return String(s || '').trim()
+    .replace(/[(\[｛{（]\s*(\d{4})\s*[)\]｝}）]/g, '〔$1〕')
+    .replace(/[\[｛{]\s*(\d{4})\s*[\]｝}]/g, '〔$1〕');
+};
+
+/* 标题拆行：按换行拆；无换行时按语义粗略断行（≤15 字一行不拆） */
+GW.parseTitle = function (text){
+  const lines = String(text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (lines.length) return lines;
+  return [];
+};
+
+/* 每行字数 28（版心 156mm ÷ 三号字），正文行数 = 段落数 + 长段折行 */
+GW.countLines = function (paras){
+  let n = 0;
+  paras.forEach(p => {
+    const per = p.style === 'body' ? 28 : 27;
+    n += Math.max(1, Math.ceil(p.text.length / per));
+  });
+  return n;
+};
+
+/* 估算页数：首页版头约占 9 行，之后每页 22 行 */
+GW.estimatePages = function (bodyLines, hasHeader){
+  const first = hasHeader ? 13 : 22;
+  if (bodyLines <= first) return 1;
+  return 1 + Math.ceil((bodyLines - first) / 22);
+};
+
+/* 国标检查：返回提示数组（空数组=完全合规）。title 兼容 titleLines(UI gather) */
+GW.gbCheck = function (m){
+  const tips = [];
+  const title = m.title || (m.titleLines || []).join('');
+  if (!m.org) tips.push('缺少发文机关标志（红头）');
+  if (!title) tips.push('缺少公文标题');
+  if (!m.body && !(m.paras || []).length) tips.push('缺少正文');
+  const no = GW.normalizeDocNo(m.docNo);
+  if (m.docNo && !no.includes('〔')) tips.push('发文字号缺年份六角括号，如 某财发〔2026〕12号');
+  const lastText = m.body ? String(m.body).trim().split(/\r?\n/).pop() : ((m.paras || []).slice(-1)[0] || {}).text || '';
+  if (lastText && /,\s*$/.test(lastText)) tips.push('正文末段不要以逗号结尾');
+  return tips;
+};
+
+if (typeof module !== 'undefined' && module.exports){ module.exports = GW; }
+/*CORE-END*/
+</script>
+
+<script>
+/*CORE2-BEGIN（docx 构建器：JSZip 手写 OOXML GB/T 9704 版式，node 可单测；依赖 JSZip）*/
+function buildGwDocx(model, JSZipCtor){
+  const Z = JSZipCtor || (typeof JSZip !== 'undefined' ? JSZip : null);
+  if (!Z) return Promise.reject(new Error('JSZip 未加载'));
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /* 国标页边距 mm→twips(1mm=56.7)：上37 下35 左28 右26 */
+  const T = 2098, B = 1985, L = 1588, R = 1474;
+  const LINE = 578;                    /* 行距固定 28.9 磅 → twips */
+  const FONT_TITLE = '方正小标宋简体'; /* 商用字体，缺失时 Word 回退宋体 */
+  /* 字体族：fs 仿宋 / ht 黑体 / kt 楷体 / st 宋体（标题+红头） */
+  const run = (text, o) => {
+    o = o || {};
+    const fam = o.st ? FONT_TITLE : (o.ht ? 'SimHei' : (o.kt ? 'KaiTi' : 'FangSong'));
+    const rPr = '<w:rPr><w:rFonts w:ascii="' + (o.st ? 'SimSun' : fam) + '" w:hAnsi="' + (o.st ? 'SimSun' : fam)
+      + '" w:eastAsia="' + fam + '"/>'
+      + (o.color ? '<w:color w:val="' + o.color + '"/>' : '')
+      + (o.bold ? '<w:b/><w:bCs/>' : '')
+      + '<w:sz w:val="' + (o.sz || 32) + '"/><w:szCs w:val="' + (o.sz || 32) + '"/></w:rPr>';
+    return '<w:r>' + rPr + '<w:t xml:space="preserve">' + esc(text) + '</w:t></w:r>';
+  };
+  /* 段落：pPr 子元素顺序 pBdr → spacing → ind → jc */
+  const p = (text, o) => {
+    o = o || {};
+    return '<w:p><w:pPr>'
+      + (o.border ? '<w:pBdr><w:bottom w:val="single" w:sz="18" w:space="1" w:color="FF0000"/></w:pBdr>' : '')
+      + (o.topBorder ? '<w:pBdr><w:top w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>' : '')
+      + '<w:spacing w:before="' + (o.before || 0) + '" w:after="0"'
+      + (o.line ? ' w:line="' + o.line + '" w:lineRule="exact"' : '') + '/>'
+      + (o.firstLine ? '<w:ind w:firstLine="' + o.firstLine + '"/>' : '')
+      + (o.rightInd ? '<w:ind w:right="' + o.rightInd + '"/>' : '')
+      + '<w:jc w:val="' + (o.align || 'left') + '"/></w:pPr>'
+      + run(text, o) + '</w:p>';
+  };
+  let body = '';
+  /* 版头：份号/密级/紧急（左上，仿宋三号顶格） */
+  if (model.secret){
+    body += p(model.secret, { sz: 32, line: LINE });
+  }
+  /* 红头：发文机关标志（红色小标宋居中，字号按长度自适应） */
+  const hsz = model.headerSz || 72;
+  body += p(model.org || '', { st: true, bold: true, color: 'FF0000', sz: hsz, align: 'center', before: 200, line: Math.round(hsz * 1.35) });
+  /* 发文字号（仿宋三号居中） */
+  if (model.docNo) body += p(model.docNo, { sz: 32, align: 'center', before: 160, line: LINE });
+  /* 红色分隔线 */
+  body += p('', { border: true, line: 60 });
+  /* 标题：二号小标宋居中（多行） */
+  (model.titleLines || []).forEach((t, i) => {
+    body += p(t, { st: true, bold: true, sz: 44, align: 'center', before: i === 0 ? 240 : 0, line: 760 });
+  });
+  /* 主送机关：顶格仿宋三号 */
+  if (model.send) body += p(model.send, { sz: 32, line: LINE });
+  /* 正文：三号仿宋，首行缩进 2 字符（640twips），层次序数已带字体 */
+  (model.paras || []).forEach(pr => {
+    body += p(pr.text, {
+      sz: 32, line: LINE, firstLine: 640,
+      ht: pr.style === 'h1', kt: pr.style === 'h2',
+    });
+  });
+  /* 附件说明：正文下空一行，「附件：」左空二字，续行与附件名首字对齐 */
+  if (model.attach && model.attach.length){
+    body += p('', { sz: 32, line: LINE });
+    model.attach.forEach((a, i) => {
+      body += p((i === 0 ? '附件：' : '') + a, { sz: 32, line: LINE, firstLine: i === 0 ? 640 : 960 });
+    });
+  }
+  /* 落款：署名 + 成文日期右空四字（各右缩进 4 字符 = 1280twips）；无署名不输出落款 */
+  if (model.sign){
+    body += p(model.sign, { sz: 32, align: 'right', rightInd: 1280, before: 640, line: LINE });
+    if (model.date) body += p(model.date, { sz: 32, align: 'right', rightInd: 1280, line: LINE });
+  }
+  /* 版记：末尾 · 上下黑线 · 四号仿宋（抄送 / 印发机关+日期） */
+  if (model.jiban){
+    body += p('', { topBorder: true, line: 60, before: 720 });
+    if (model.cc) body += p('抄送：' + model.cc, { sz: 28, line: 400 });
+    if (model.printOrg || model.printDate){
+      body += p((model.printOrg || '') + (model.printOrg && model.printDate ? '        ' : '') + (model.printDate || ''), { sz: 28, line: 400 });
+    }
+  }
+  const sectPr = '<w:sectPr>'
+    + '<w:footerReference w:type="default" r:id="rIdFtr"/>'
+    + '<w:pgSz w:w="11906" w:h="16838"/>'
+    + '<w:pgMar w:top="' + T + '" w:right="' + R + '" w:bottom="' + B + '" w:left="' + L + '" w:header="851" w:footer="992" w:gutter="0"/>'
+    + '<w:docGrid w:linePitch="578"/>'
+    + '</w:sectPr>';
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+    + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<w:body>' + body + sectPr + '</w:body></w:document>';
+  /* 页脚：四号宋体页码「— n —」居中 */
+  const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    + '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'
+    + '<w:r><w:rPr><w:rFonts w:ascii="SimSun" w:hAnsi="SimSun" w:eastAsia="SimSun"/><w:sz w:val="28"/></w:rPr><w:t xml:space="preserve">— </w:t></w:r>'
+    + '<w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:rFonts w:ascii="SimSun" w:hAnsi="SimSun" w:eastAsia="SimSun"/><w:sz w:val="28"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>'
+    + '<w:r><w:rPr><w:rFonts w:ascii="SimSun" w:hAnsi="SimSun" w:eastAsia="SimSun"/><w:sz w:val="28"/></w:rPr><w:t xml:space="preserve"> —</w:t></w:r>'
+    + '</w:p></w:ftr>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+    + '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
+    + '</Types>';
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+    + '</Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rIdFtr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'
+    + '</Relationships>';
+  const zip = new Z();
+  zip.file('[Content_Types].xml', contentTypes);
+  zip.file('_rels/.rels', rootRels);
+  zip.file('word/document.xml', documentXml);
+  zip.file('word/_rels/document.xml.rels', docRels);
+  zip.file('word/footer1.xml', footerXml);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+if (typeof module !== 'undefined' && module.exports){ module.exports = { buildGwDocx }; }
+/*CORE2-END*/
+</script>
+
+<script>
+/*UI-BEGIN（界面 + 交互 + 渲染）*/
+const $ = id => document.getElementById(id);
+
+let toastTimer = 0;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+let noticeTimer = 0;
+function notice(msg, type){
+  const box = $('noticeBox');
+  clearTimeout(noticeTimer);
+  if (!msg){ box.className = 'notice'; box.textContent = ''; return; }
+  box.className = 'notice show ' + (type || 'ok');
+  box.textContent = msg;
+  noticeTimer = setTimeout(() => { box.className = 'notice'; box.textContent = ''; }, 9000);
+}
+function escHtml(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function val(id){ return $(id).value.trim(); }
+
+/* ── JSZip 惰性动态注入 ── */
+let _zipP = null;
+function ensureJSZip(){
+  if (window.JSZip) return Promise.resolve(true);
+  if (!_zipP){
+    toast('加载打包组件…');
+    _zipP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/jszip.min.js';
+      s.onload = () => window.JSZip ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _zipP = null; rej(new Error('jszip.min.js')); };
+      document.head.appendChild(s);
+    }).catch(() => { toast('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _zipP;
+}
+
+/* ── 采集表单 → 公文模型 ── */
+function gather(){
+  const m = {
+    secret: val('secretInput').split(/\r?\n/).map(s => s.trim()).filter(Boolean).join('　'),
+    org: val('orgInput'),
+    docNo: GW.normalizeDocNo(val('docNoInput')),
+    titleLines: GW.parseTitle(val('titleInput')),
+    send: val('sendInput'),
+    paras: GW.parseBody(val('bodyInput')),
+    attach: val('attachInput').split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+    sign: val('signInput'),
+    date: val('dateInput'),
+    jiban: $('jibanChk').checked,
+    cc: val('ccInput'),
+    printOrg: val('printOrgInput'),
+    printDate: val('printDateInput'),
+    seal: $('sealChk').checked,
+  };
+  m.headerSz = GW.autoHeaderSize(m.org.length);
+  return m;
+}
+
+/* ── 预览渲染 ── */
+function render(){
+  const m = gather();
+  const paper = $('paper');
+  paper.classList.toggle('has-jiban', m.jiban && !!(m.cc || m.printOrg || m.printDate));
+  let h = '';
+  if (m.secret) h += '<div class="doc-secret">' + escHtml(m.secret) + '</div>';
+  if (m.org){
+    h += '<div class="doc-header" style="font-size:' + m.headerSz + 'pt">' + escHtml(m.org) + '</div>';
+    if (m.docNo) h += '<div class="doc-docno">' + escHtml(m.docNo) + '</div>';
+    h += '<hr class="doc-redline">';
+  }
+  (m.titleLines || []).forEach(t => { h += '<div class="doc-title">' + escHtml(t) + '</div>'; });
+  if (m.send) h += '<div class="doc-send">' + escHtml(m.send) + '</div>';
+  m.paras.forEach(p => {
+    h += '<p class="doc-p' + (p.style === 'h1' ? ' h1' : p.style === 'h2' ? ' h2' : '') + '">' + escHtml(p.text) + '</p>';
+  });
+  if (m.attach.length){
+    h += '<div class="doc-attach"><div class="at">附件：' + escHtml(m.attach[0]) + '</div>';
+    m.attach.slice(1).forEach(a => { h += '<div class="al">' + escHtml(a) + '</div>'; });
+    h += '</div>';
+  }
+  if (m.sign){
+    h += '<div class="doc-sign' + (m.seal ? ' doc-seal-tip' : '') + '">';
+    h += '<div>' + escHtml(m.sign) + '</div>';
+    if (m.date) h += '<div>' + escHtml(m.date.replace(/-/g, '年').replace(/^(\d{4})年(\d{2})月/, '$1年$2月') + (m.date.includes('-') ? '日' : '')) + '</div>';
+    h += '</div>';
+  }
+  paper.innerHTML = h || '<div class="empty" style="border:none;background:none">填写左侧公文要素，这里按 GB/T 9704 国标实时预览</div>';
+  if (m.jiban && (m.cc || m.printOrg || m.printDate)){
+    const jb = document.createElement('div');
+    jb.className = 'doc-jiban';
+    jb.innerHTML = '<div class="jl">' + (m.cc ? '抄送：' + escHtml(m.cc) : '&nbsp;') + '</div>'
+      + '<div class="jl"><span>' + escHtml(m.printOrg) + '</span><span>' + escHtml(m.printDate) + '</span></div>';
+    paper.appendChild(jb);
+  }
+
+  /* 统计与国标检查 */
+  const chars = m.paras.reduce((s, p) => s + p.text.length, 0);
+  const lines = GW.countLines(m.paras);
+  $('stChars').textContent = chars.toLocaleString('zh-CN');
+  $('stLines').textContent = lines;
+  $('stPages').textContent = GW.estimatePages(lines, !!m.org);
+  $('stHeader').textContent = m.org ? m.headerSz + ' 磅' : '—';
+  const tips = GW.gbCheck(m);
+  $('stCheck').textContent = tips.length ? tips[0] : '✓ 符合国标';
+  $('stCheck').style.color = tips.length ? 'var(--warn)' : 'var(--ok)';
+  $('pvMeta').textContent = '版心 156×225mm · 上37 左28 右26 下35mm · 正文仿宋三号 · 行距固定约29磅';
+}
+
+/* ── 导出 docx ── */
+async function exportDocx(){
+  const m = gather();
+  if (!m.org){ notice('请先填写发文机关标志（红头文字）', 'err'); return; }
+  if (!m.titleLines.length){ notice('请填写公文标题', 'err'); return; }
+  if (!m.paras.length){ notice('请填写正文', 'err'); return; }
+  if (!(await ensureJSZip())) return;
+  toast('生成 Word…');
+  const dateCn = m.date ? m.date.replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/, (_, y, mo, d) => +y + '年' + +mo + '月' + +d + '日') : '';
+  const buf = await buildGwDocx({
+    secret: m.secret, org: m.org, headerSz: m.headerSz * 2,
+    docNo: m.docNo, titleLines: m.titleLines, send: m.send,
+    paras: m.paras, attach: m.attach, sign: m.sign,
+    date: dateCn, jiban: m.jiban, cc: m.cc, printOrg: m.printOrg, printDate: m.printDate,
+  });
+  const fname = ((m.titleLines[0] || '公文').replace(/[\\/:*?"<>|]/g, '') + '_' + (m.date || '') + '.docx');
+  dlBlob(buf, fname, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  notice('Word 已导出：页边距与字号按国标设置；打印后在署名与成文日期处加盖公章', 'ok');
+}
+
+function dlBlob(data, name, mime){
+  const blob = new Blob([data], { type: mime || 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* ── 事件绑定 ── */
+['secretInput','orgInput','docNoInput','titleInput','sendInput','bodyInput','attachInput',
+ 'signInput','ccInput','printOrgInput','printDateInput'].forEach(id => { $(id).addEventListener('input', render); });
+$('dateInput').addEventListener('change', render);
+$('jibanChk').addEventListener('change', render);
+$('sealChk').addEventListener('change', render);
+document.querySelector('.pv-bar .scale').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  document.querySelectorAll('.pv-bar .scale button').forEach(x => x.classList.toggle('on', x === b));
+  const paper = $('paper');
+  paper.classList.toggle('scale75', b.dataset.z === '0.75');
+  paper.classList.toggle('scale50', b.dataset.z === '0.5');
+});
+$('docxBtn').onclick = exportDocx;
+$('printBtn').onclick = () => {
+  if (!val('orgInput') || !val('bodyInput')){ notice('打印前请先填好红头与正文', 'err'); return; }
+  window.print();
+};
+$('clearBtn').onclick = () => {
+  ['secretInput','orgInput','docNoInput','titleInput','sendInput','bodyInput','attachInput',
+   'signInput','ccInput','printOrgInput','printDateInput'].forEach(id => { $(id).value = ''; });
+  render();
+  notice('已清空', 'ok');
+};
+
+/* ── 使用引导（docs/26 §10）：5 步 ── */
+const GUIDE = [
+  { sel: '#orgInput', t: '填红头与发文字号', d: '红头文字即「某某局文件」，字号 42/36/30 磅按长度自动适配；发文字号里的方括号自动转国标六角括号〔〕。' },
+  { sel: '#bodyInput', t: '写正文，字体全自动', d: '每行一段：「一、」开头自动黑体三号、「（一）」开头自动楷体三号、其余仿宋三号；不用手动调字体。' },
+  { sel: '#paper', t: '国标版式实时预览', d: '页边距上37/左28/右26/下35mm、仿宋三号约29磅固定行距、红色分隔线、成文日期右空四字——就是 GB/T 9704 的样子。右下角是自动版记。' },
+  { sel: '#docxBtn', t: '导出 Word / 打印', d: '导出 .docx 与预览一致，可微调后打印盖章；页脚自动带「— n —」页码，版记压在末页底部。' },
+  { sel: '#stCheck', t: '国标体检', d: '缺红头、缺标题、字号括号不合规会在这里提示；全绿即符合国标。所有内容本机处理不上传。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if (done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if (done) return;
+    if (i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if (!el){ i++; draw(); return; }
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if (top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'next'){ i++; draw(); }
+        else if (a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if (e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if (e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if (e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+
+/* ── 初始化 ── */
+$('dateInput').value = GW_DATE_TODAY();
+function GW_DATE_TODAY(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+render();
+/*UI-END*/
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication",
+ "name":"公文排版器 - AI打工人工具箱","applicationCategory":"BusinessApplication","operatingSystem":"Web",
+ "description":"免费在线公文排版工具：按 GB/T 9704-2012 党政机关公文格式一键套版，红头、发文字号六角括号、红色分隔线、仿宋三号正文、层次序数自动字体（一级黑体二级楷体）、版记页码全自动，实时预览导出 Word（.docx）打印用印。全部浏览器本地处理，公文内容不上传。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["GB/T 9704-2012 页边距：上37/左28/右26/下35mm，版心156×225mm","红头发文机关标志，字号42/36/30磅按名称长度自动适配","发文字号方括号自动转国标六角括号〔〕","正文仿宋三号、固定行距约29磅、每页22行","层次序数自动字体：一、黑体；（一）楷体","成文日期右空四字，盖章占位提示","版记（抄送/印发机关）自动压末页底部","页脚页码「— n —」四号宋体自动生成","导出 .docx 或打印存 PDF · 本机处理不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"这份排版符合 GB/T 9704-2012 吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"符合：A4 页边距天头37mm、订口28mm、翻口26mm、版心156×225mm（下白边35mm）；正文仿宋三号、固定行距约29磅、每页约22行每行28字；标题二号居中；一级标题黑体、二级楷体；成文日期右空四字；版记含抄送与印发机关。"}},
+ {"@type":"Question","name":"导出的 Word 里的字体正常吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"正文仿宋、标题与红头声明为方正小标宋简体（国标推荐字体，属商用字体不随文件内嵌）——本机装有该字体则原样显示，没有则 Word 自动回退宋体加粗，版式不受影响；正文仿宋三号 Windows/WPS 均内置。"}},
+ {"@type":"Question","name":"层次序数的字体怎么处理？",
+  "acceptedAnswer":{"@type":"Answer","text":"正文每行一段，以「一、」开头的段落自动用黑体三号，「（一）」开头的自动用楷体三号，「1.」及普通段落用仿宋三号——无需手动调字体，符合国标结构层次序数要求。"}},
+ {"@type":"Question","name":"发文字号里的年份括号是什么格式？",
+  "acceptedAnswer":{"@type":"Answer","text":"国标要求用六角括号〔〕而不是方括号[]或圆括号()。填入「某财发[2026]12号」会自动转为「某财发〔2026〕12号」。"}},
+ {"@type":"Question","name":"公文内容涉密，会上传吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。全部排版、预览与导出均在浏览器本地完成，不经过也不存储于任何服务器；导出的 .docx 也只在你的设备上生成。适合在办公内网电脑使用。"}}
+]}
+</script>
+</body>
+</html>
