@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  批量标签/证件打印引擎（工单 G-063，docs/37 §5 P0）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-19)
+  职责:    导入 .xlsx / .csv（表头即字段）→ 三种模板（资产标签 / 工牌 / 通用标签）
+           → 尺寸预设（50×30 ~ 100×60mm、工牌 85×54mm、可自定义）
+           → A4 自动排布 + 虚线裁切线 + 按行区间打印 / 存 PDF；可选二维码列
+  架构:    单页零首屏依赖；SheetJS / qrcode 惰性动态注入（仿 pay-slip ensureXLSX）；
+           解析与排版核心块为纯函数（node 可单测）
+  复用:    pay-slip 的导入引擎 / CSV 手工解码 / A4 打印管线 / 引导框架；
+           qrcode.min.js（自 qrcode 页抽到共享 vendor）
+-->
+<meta name="description" content="免费在线批量标签打印工具：导入 Excel/CSV 资产台账或员工名册，一键生成资产标签、工牌（工作证）、通用标签，常用尺寸预设（50×30/60×40/70×40/80×50/100×60/85×54mm）或自定义毫米尺寸，A4 自动排布带虚线裁切线，可加二维码，按行区间打印或存 PDF。全部浏览器本地处理，台账数据不上传服务器，无需注册。">
+<title>批量标签打印 - 资产标签/工牌/通用标签 Excel导入 A4裁切打印 | AI打工人工具箱</title>
+<meta name="keywords" content="标签打印,资产标签,固定资产标签,工牌制作,工作证生成,批量标签,标签模板,Excel标签,A4标签打印,标签裁切线,二维码标签,标贴打印,不干胶排版">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/labels/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="批量标签打印 - 资产标签/工牌/通用标签 Excel导入 A4裁切打印 | AI打工人工具箱">
+<meta property="og:description" content="导入 Excel/CSV 一键生成资产标签、工牌、通用标签，常用尺寸预设或自定义，A4 自动排布带裁切线与二维码，按行区间打印存 PDF，全部本机处理。">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--primary-soft:#eff4ff;--ok:#16a34a;
+    --danger:#dc2626;--warn:#d97706;--cut:#9db2cc;
+    --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  a{color:var(--primary);text-decoration:none}
+  button{font-family:inherit}
+  .skip-link{position:absolute;left:-9999px}
+  .skip-link:focus{left:12px;top:12px;background:#fff;padding:6px 12px;border-radius:6px;z-index:99}
+
+  header{display:flex;align-items:center;gap:12px;padding:14px 24px;max-width:1560px;margin:0 auto;flex-wrap:wrap}
+  .back{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;padding:5px 12px;font-size:12.5px;min-height:30px;flex-shrink:0}
+  .back:hover{color:var(--primary);border-color:var(--primary)}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#7c3aed);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0}
+  header h1{font-size:17px;font-weight:700}
+  .tagline{font-size:12.5px;color:var(--muted)}
+  .privacy{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);border:1px solid var(--line);
+    background:#fff;border-radius:999px;padding:3px 10px}
+  .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+  #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
+
+  main{display:grid;grid-template-columns:300px minmax(0,1fr) 280px;gap:16px;
+    max-width:1560px;margin:0 auto;padding:0 24px 30px;align-items:start}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .side-l{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .side-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  .op-lb{font-size:12.5px;font-weight:700;color:var(--ink);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+  .op-lb:first-child{margin-top:0}
+  .op-lb::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--primary)}
+
+  .drop{border:1.5px dashed var(--line);border-radius:10px;padding:16px 12px;text-align:center;cursor:pointer;
+    background:rgba(255,255,255,.6);transition:all .15s}
+  .drop:hover,.drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  .drop .big{font-size:13px;font-weight:600}
+  .drop .small{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.7}
+  .frow{margin-bottom:10px}
+  .frow>label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  select,input[type=text],input[type=number]{width:100%;border:1px solid var(--line);border-radius:7px;
+    padding:6px 9px;font-size:13px;background:#fff;color:var(--ink);min-height:32px}
+  select:focus,input:focus{outline:none;border-color:var(--primary)}
+  .hint{font-size:12px;color:var(--muted);line-height:1.7}
+  .colchk{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;
+    padding:3px 10px 3px 8px;font-size:12px;margin:0 6px 6px 0;cursor:pointer;background:#fff}
+  .colchk input{accent-color:var(--primary)}
+  .mini-ops{display:flex;gap:8px;margin-top:6px}
+  .mbtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--muted)}
+  .mbtn:hover{color:var(--primary);border-color:var(--primary)}
+
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg .sb{flex:1;border:none;background:#fff;padding:7px 4px;font-size:12.5px;cursor:pointer;color:var(--muted);min-height:34px}
+  .seg .sb+.sb{border-left:1px solid var(--line)}
+  .seg .sb.on{background:var(--primary);color:#fff;font-weight:600}
+  .tpl-desc{font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:6px}
+
+  .notice{font-size:12.5px;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:none;line-height:1.7}
+  .notice.show{display:block}
+  .notice.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+  .notice.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .notice.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+
+  .pv-wrap{min-width:0}
+  #slips{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
+  .page{width:794px;height:1123px;background:#fff;border:1px solid var(--line);
+    box-shadow:0 2px 12px rgba(15,23,42,.08);margin:0 auto;display:grid;justify-content:center;align-content:center;
+    content-visibility:auto;contain-intrinsic-size:794px 1123px;overflow:hidden}
+  .cell{overflow:hidden;background:#fff;position:relative}
+  .cell.cut-r{border-right:1px dashed var(--cut)}
+  .cell.cut-b{border-bottom:1px dashed var(--cut)}
+  .lb{width:100%;height:100%;padding:calc(var(--k)*1.4mm) calc(var(--k)*1.6mm);display:flex;flex-direction:column;overflow:hidden}
+  .qrs{flex-shrink:0}
+  /* 资产标签 */
+  .a-top{display:flex;align-items:flex-start;gap:6px}
+  .a-code{font-family:var(--mono);font-weight:800;font-size:calc(var(--k)*11pt);letter-spacing:.02em;
+    color:var(--ink);flex:1;min-width:0;word-break:break-all;line-height:1.15}
+  .a-name{font-weight:700;font-size:calc(var(--k)*8.5pt);margin-top:calc(var(--k)*1.2mm);line-height:1.25;
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .a-kv{margin-top:auto;display:grid;gap:calc(var(--k)*0.6mm)}
+  .a-kv .f{display:flex;gap:5px;font-size:calc(var(--k)*6.5pt);min-width:0}
+  .a-kv .k{color:var(--muted);white-space:nowrap;flex-shrink:0}
+  .a-kv .v{font-weight:600;word-break:break-all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 工牌 */
+  .b-co{text-align:center;font-size:calc(var(--k)*7pt);font-weight:700;letter-spacing:.08em;color:var(--ink);
+    border-bottom:calc(var(--k)*0.5mm) solid var(--ink);padding-bottom:calc(var(--k)*1mm);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .b-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--k)*0.8mm);min-height:0}
+  .b-name{font-size:calc(var(--k)*13pt);font-weight:800;letter-spacing:.12em}
+  .b-sub{font-size:calc(var(--k)*6.5pt);color:var(--muted);text-align:center;max-width:100%;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .b-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
+  .b-code{font-family:var(--mono);font-size:calc(var(--k)*6.5pt);color:var(--muted);word-break:break-all}
+  /* 通用标签 */
+  .g-title{font-weight:800;font-size:calc(var(--k)*9pt);line-height:1.25;
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .g-kv{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--k)*0.5mm) calc(var(--k)*2mm)}
+  .g-kv .f{display:flex;gap:4px;font-size:calc(var(--k)*6pt);min-width:0;border-bottom:1px dotted #eef2f7}
+  .g-kv .k{color:var(--muted);white-space:nowrap;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;max-width:38%}
+  .g-kv .v{font-weight:600;word-break:break-all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .empty{width:794px;max-width:100%;margin:0 auto;padding:40px 16px;text-align:center;
+    color:var(--muted);font-size:13px;line-height:2;border:1px dashed var(--line);
+    border-radius:12px;background:rgba(255,255,255,.7)}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+  .stat.wide{grid-column:1/-1}
+  .stat .k{font-size:11.5px;color:var(--muted)}
+  .stat .v{font-size:16px;font-weight:800;font-family:var(--mono);margin-top:2px}
+  .stat .v.sm{font-size:12.5px;font-weight:600;font-family:inherit}
+  .stat .v.warn{color:var(--warn)}
+  .btn{display:block;width:100%;border:none;background:var(--primary);color:#fff;border-radius:8px;
+    padding:9px 12px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:40px}
+  .btn:hover{background:var(--primary-dark)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--muted)}
+  .btn.ghost:hover{color:var(--danger);border-color:var(--danger);background:#fff}
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .tips{border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:11.5px;color:var(--muted);
+    line-height:1.8;background:#fff;margin-top:12px}
+  .tips b{color:var(--ink)}
+
+  .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;
+    opacity:0;pointer-events:none;transition:all .25s;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .seo-note{max-width:1360px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  footer{max-width:1360px;margin:20px auto 0;border-top:1px solid var(--line);padding:22px 24px 10px;
+    font-size:12.5px;color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
+  @media (max-width:1080px){
+    main{grid-template-columns:1fr;padding:0 16px 30px}
+    .side-l,.side-r{position:static;max-height:none}
+    .pv-wrap{order:-1}
+    .page{width:100%;height:auto;aspect-ratio:210/297;contain-intrinsic-size:auto}
+    .cell{aspect-ratio:var(--ar)}
+  }
+  @media (max-width:640px){
+    header{padding:12px 16px}
+    header .tagline{display:none}
+    .seo-note,footer{padding-left:16px;padding-right:16px}
+  }
+  /* 打印：只输出 #slips 区域（A4 原大，页间自动分页） */
+  @media print{
+    body{background:#fff}
+    header,.side-l,.side-r,.seo-note,footer,.toast,.guide-ov,#noticeBox{display:none!important}
+    main{display:block;padding:0;max-width:none;margin:0}
+    .pv-wrap{margin:0}
+    #slips{zoom:1!important;gap:0}
+    .page{border:none;box-shadow:none;margin:0;content-visibility:visible;page-break-after:always;break-after:page}
+    .page:last-child{page-break-after:auto}
+    .empty{display:none}
+    @page{size:A4;margin:0}
+  }
+  /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要功能</a>
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo" aria-hidden="true">AI</div>
+  <h1>批量标签打印</h1>
+  <div class="tagline">资产标签 / 工牌 / 通用标签 · Excel 导入 · A4 裁切打印</div>
+  <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理 · 台账数据不上传</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：导入 + 模板 + 字段映射 -->
+  <section class="panel side-l" aria-label="导入数据与模板选择">
+    <div class="op-lb">导入台账 / 名册</div>
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入台账 .xlsx / .csv 文件">
+      <div class="big">点此选择表格，或把文件拖进来</div>
+      <div class="small">支持 <b>.xlsx</b> / <b>.csv</b>（UTF-8）<br>首行表头即标签字段 · ≤ 2000 行</div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
+
+    <div class="op-lb">标签模板</div>
+    <div class="seg" id="tplSeg" role="group" aria-label="选择标签模板">
+      <button type="button" class="sb on" data-tpl="asset" aria-pressed="true">资产标签</button>
+      <button type="button" class="sb" data-tpl="badge" aria-pressed="false">工 牌</button>
+      <button type="button" class="sb" data-tpl="generic" aria-pressed="false">通用标签</button>
+    </div>
+    <div class="tpl-desc" id="tplDesc"></div>
+
+    <div class="op-lb">字段映射与显示列</div>
+    <div id="mapPanel">
+      <div class="hint" id="mapEmpty">导入表格后自动识别列，可在这里调整。</div>
+      <div id="mapBody" hidden>
+        <div class="frow" id="mainRow"><label for="mainSel" id="mainLb">主列（标签大字）</label><select id="mainSel"></select></div>
+        <div class="frow"><label for="colList">标签上显示的列</label>
+          <div id="colList" role="group" aria-label="选择标签上显示的列"></div>
+          <div class="mini-ops">
+            <button type="button" class="mbtn" id="colAllBtn">全选</button>
+            <button type="button" class="mbtn" id="colNoneBtn">全不选</button>
+          </div>
+        </div>
+        <div class="frow" id="coRow" hidden><label for="coInput">单位抬头（工牌顶部）</label>
+          <input type="text" id="coInput" placeholder="不填则自动读表格中的公司/单位列"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 中：A4 预览 -->
+  <section class="mid" aria-label="标签 A4 预览">
+    <div class="notice" id="noticeBox" aria-live="polite"></div>
+    <div class="pv-wrap" id="pvWrap">
+      <div id="slips">
+        <div class="empty">还没有标签数据。<br>在左侧导入 .xlsx / .csv 台账或名册（首行表头），<br>这里会出现按尺寸排好的 A4 标签页，卡片间虚线即裁切线。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：尺寸 / 二维码 / 区间 / 统计 / 操作 -->
+  <aside class="panel side-r" aria-label="尺寸排版与打印操作">
+    <div class="op-lb">标签尺寸</div>
+    <div id="sizePanel">
+      <div class="frow"><label for="sizeSel">尺寸预设（宽 × 高 mm）</label>
+        <select id="sizeSel">
+          <option value="50x30">50 × 30 mm（小标贴）</option>
+          <option value="60x40">60 × 40 mm</option>
+          <option value="70x40">70 × 40 mm</option>
+          <option value="80x50" selected>80 × 50 mm（常用）</option>
+          <option value="100x60">100 × 60 mm</option>
+          <option value="85x54">85 × 54 mm（工牌）</option>
+          <option value="custom">自定义…</option>
+        </select>
+      </div>
+      <div class="frow" id="customRow" hidden>
+        <label>自定义尺寸（毫米）</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="number" id="wInput" min="25" max="200" step="1" value="80" aria-label="标签宽度毫米">
+          <span style="color:var(--muted)">×</span>
+          <input type="number" id="hInput" min="15" max="150" step="1" value="50" aria-label="标签高度毫米">
+        </div>
+        <div class="hint" style="margin-top:5px">宽 25–200 · 高 15–150</div>
+      </div>
+      <div class="hint" id="layoutHint">—</div>
+    </div>
+
+    <div class="op-lb">二维码</div>
+    <div id="qrPanel">
+      <label class="colchk" style="display:flex"><input type="checkbox" id="qrChk"> 在标签上加二维码</label>
+      <div class="frow" id="qrColRow" hidden><label for="qrSel">二维码内容列</label><select id="qrSel"></select></div>
+      <div class="hint" id="qrHint">二维码为纯黑白矢量绘制，打印清晰可扫。</div>
+    </div>
+
+    <div class="op-lb">打印区间</div>
+    <div class="frow">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="number" id="fromInput" min="1" value="1" aria-label="起始行">
+        <span style="color:var(--muted)">至</span>
+        <input type="number" id="toInput" min="1" value="1" aria-label="结束行">
+        <span style="color:var(--muted);font-size:12px" id="rangeMax">/ 0 行</span>
+      </div>
+      <div class="hint" style="margin-top:5px">表格的第 N 至 M 行（按数据行计），换纸补打漏印的行很好用。</div>
+    </div>
+
+    <div class="op-lb">实时统计</div>
+    <div class="stats">
+      <div class="stat"><div class="k">打印标签数</div><div class="v" id="stCount">0</div></div>
+      <div class="stat"><div class="k">每页排布</div><div class="v" id="stPer" style="font-size:13px">—</div></div>
+      <div class="stat wide"><div class="k">A4 页数</div><div class="v" id="stPages">0</div></div>
+    </div>
+
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="printBtn" disabled>打印 / 存 PDF</button>
+      <button class="btn ghost" id="clearBtn" disabled>清空数据</button>
+    </div>
+    <div class="tips">
+      <b>打印建议</b>：A4 纸即可；打印对话框里边距选「无」、缩放 100%，裁切线位置最准。不干胶 / 卡纸打工牌同理。
+    </div>
+  </aside>
+</main>
+
+<div class="seo-note">
+  <h2>批量标签打印：导入 Excel 台账，一键排出可裁切的 A4 标签</h2>
+  <p>行政和资产管理同事最常遇到的活儿：新到一批固定资产要贴标签、新员工入职要做工牌、库房物料要换标贴。这款免费在线标签打印工具把流程压缩成三步——把 .xlsx / .csv 台账拖进来（首行表头就是标签字段），选一种模板（资产标签 / 工牌 / 通用标签）和尺寸（50×30 到 100×60mm 常用预设，或按毫米自定义），页面立刻按 A4 自动排布：放得下几列几行一目了然，标签之间是虚线裁切线，打印后沿虚线剪开或直接用预切不干胶对位张贴。</p>
+  <h3>三种模板分别适合什么场景？</h3>
+  <p><b>资产标签</b>突出资产编号（配二维码可扫码盘点），下方带资产名称、使用人、部门、位置、购置日期等字段，适合固定资产、设备、办公器材的标识贴；<b>工牌</b>是证件卡式版式——单位抬头、大字姓名、部门与职位、工号，配 85×54mm（信用卡尺寸）预设正好套工牌卡套；<b>通用标签</b>把主列作为大字标题、其余勾选的列以两列小字铺开，物料标贴、货架签、文件夹侧签、座位牌都能做。</p>
+  <h3>按行区间补打，不浪费纸</h3>
+  <p>右上角可以指定只打印表格的第 N 至 M 行：上次打印有几张贴坏了，只需输入对应的行号区间，一页纸补齐，不用整版重打。</p>
+  <h3>二维码有什么用？</h3>
+  <p>勾选二维码并选一列（通常是资产编号或工号），每张标签右侧会生成对应的黑白矢量二维码——手机扫码直接读出编号，资产盘点、设备报修扫码即达，无需人工抄号。</p>
+</div>
+
+<footer>
+  <span>批量标签打印工具 · 资产标签 / 工牌 / 通用标签</span>
+  <span>解析、排版与二维码生成均在浏览器本地完成，台账数据不上传服务器</span>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*CORE-BEGIN（列识别 + A4 排版模型 + 字段拣选 · 纯函数，node 可单测）*/
+'use strict';
+const LC = {};
+const MM = { W: 210, H: 297 };           /* A4 毫米 */
+LC.MM = MM;
+const PXMM = 96 / 25.4;                   /* 1mm ≈ 3.7795px @96dpi */
+LC.PXMM = PXMM;
+
+/* 从表头自动识别各语义列；同一正则组先命中先得。返回各列下标，找不到为 -1 */
+LC.detectCols = function (headers){
+  const hs = headers.map(h => String(h == null ? '' : h));
+  const find = res => {
+    for (let i = 0; i < hs.length; i++){ if (hs[i] && res.some(r => r.test(hs[i]))) return i; }
+    return -1;
+  };
+  const nameA = find([/资产名称|名称|设备|物品|物料/]);
+  const nameB = find([/姓名|名字/]);
+  const person = find([/使用人|领用人|保管人|负责人/]);
+  return {
+    idCol: find([/编号|标签号|资产号|工号|编码|序列号/]),
+    nameCol: nameA >= 0 ? nameA : nameB,
+    nameB,
+    personCol: person,
+    deptCol: find([/部门|科室/]),
+    postCol: find([/岗位|职位|职务/]),
+    dateCol: find([/购置日期|购买日期|采购日期|入账日期|日期/]),
+    posCol: find([/位置|存放|地点|房间|区域/]),
+    coCol: find([/公司|单位/]),
+  };
+};
+
+/* A4 排布：宽高 mm → 每页列数 / 行数 / 每页张数（放不下时自动放大标签占满整页） */
+LC.paginate = function (w, h){
+  w = Math.max(10, Math.min(MM.W, w));
+  h = Math.max(10, Math.min(MM.H, h));
+  const cols = Math.max(1, Math.floor(MM.W / w));
+  const rows = Math.max(1, Math.floor(MM.H / h));
+  return { cols, rows, perPage: cols * rows, cellW: w, cellH: h };
+};
+
+/* 行下标序列 → 分页（每页 perPage 个） */
+LC.buildPages = function (idxs, perPage){
+  const pages = [];
+  for (let i = 0; i < idxs.length; i += perPage) pages.push(idxs.slice(i, i + perPage));
+  return pages;
+};
+
+/* 按模板从一行里拣出渲染字段（visible: 列布尔数组；C: detectCols 结果）
+   返回 { big, name, sub, kv:[[k,v]...], code, co, qrVal }，全为字符串 */
+LC.pickFields = function (tpl, headers, row, C, visible, mainCol){
+  const val = i => (i >= 0 && visible[i] !== false) ? String(row[i] == null ? '' : row[i]).trim() : '';
+  const hl = i => (i >= 0 && i < headers.length) ? String(headers[i]).trim() : '';
+  const push = (arr, i) => { const v = val(i); if (v) arr.push([hl(i) || '—', v]); };
+  const out = { big: '', name: '', sub: '', kv: [], code: '', co: '', qrVal: '' };
+  if (tpl === 'asset'){
+    out.code = val(C.idCol);
+    out.name = val(C.nameCol);
+    [C.personCol, C.deptCol, C.posCol, C.dateCol].forEach(i => push(out.kv, i));
+    out.kv = out.kv.slice(0, 4);
+    out.qrVal = out.code;
+    if (!out.code && !out.name) out.big = val(mainCol);
+  } else if (tpl === 'badge'){
+    /* 姓名大字优先取「姓名/名字」列；表格没有姓名列时退到 UI 传入的 mainCol（使用人列） */
+    out.name = val(C.nameB >= 0 ? C.nameB : mainCol);
+    const bits = [];
+    const dv = val(C.deptCol); if (dv) bits.push(dv);
+    const pv = val(C.postCol); if (pv) bits.push(pv);
+    out.sub = bits.join(' · ');
+    out.code = val(C.idCol);
+    out.co = val(C.coCol);
+    out.qrVal = out.code || out.name;
+  } else {
+    out.big = val(mainCol);
+    for (let i = 0; i < headers.length; i++){
+      if (i === mainCol) continue;
+      push(out.kv, i);
+      if (out.kv.length >= 6) break;
+    }
+    out.qrVal = out.big;
+  }
+  return out;
+};
+
+if (typeof module !== 'undefined' && module.exports){ module.exports = LC; }
+/*CORE-END*/
+</script>
+
+<script>
+/*UI-BEGIN（界面 + 交互 + 渲染）*/
+const $ = id => document.getElementById(id);
+
+/* ── SheetJS / qrcode 惰性动态注入：首屏零库，导入或勾选二维码时按需拉取 ── */
+let _xlsxP = null;
+function ensureXLSX(){
+  if (window.XLSX) return Promise.resolve(true);
+  if (!_xlsxP){
+    toast('加载 Excel 组件…');
+    _xlsxP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/xlsx.full.min.js';
+      s.onload = () => window.XLSX ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _xlsxP = null; rej(new Error('xlsx.full.min.js')); };
+      document.head.appendChild(s);
+    }).catch(() => { toast('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _xlsxP;
+}
+let _qrP = null;
+function ensureQRLib(){
+  if (window.QRCode) return Promise.resolve(true);
+  if (!_qrP){
+    _qrP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/qrcode.min.js';
+      s.onload = () => window.QRCode ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _qrP = null; rej(new Error('qrcode.min.js')); };
+      document.head.appendChild(s);
+    }).catch(() => { notice('二维码组件加载失败，请检查网络后重试', 'err'); return false; });
+  }
+  return _qrP;
+}
+
+const MAX_ROWS = 2000;
+/* 主列默认：工牌优先姓名列→使用人列；其余模板编号→名称 */
+function pickMainCol(tpl, C){
+  if (tpl === 'badge'){
+    if (C.nameB >= 0) return C.nameB;
+    if (C.personCol >= 0) return C.personCol;
+    if (C.nameCol >= 0) return C.nameCol;
+    return 0;
+  }
+  return C.idCol >= 0 ? C.idCol : (C.nameCol >= 0 ? C.nameCol : 0);
+}
+const TPL_DESC = {
+  asset: '编号大字 + 名称 + 使用人/部门/位置/日期，右上可配二维码，适合固定资产、设备标识贴。',
+  badge: '证件卡版式：单位抬头 + 大字姓名 + 部门·职位 + 工号，85×54mm 预设正好套工牌卡套。',
+  generic: '主列做大字标题，其余勾选列两列小字铺开，物料标贴、货架签、座位牌、文件夹侧签通用。',
+};
+const S = { headers: [], rows: [], tpl: 'asset', w: 80, h: 50, qr: false, qrCol: -1,
+  mainCol: 0, visible: [], co: '', from: 1, to: 0 };
+
+let toastTimer = 0;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+let noticeTimer = 0;
+function notice(msg, type){
+  const box = $('noticeBox');
+  clearTimeout(noticeTimer);
+  if (!msg){ box.className = 'notice'; box.textContent = ''; return; }
+  box.className = 'notice show ' + (type || 'ok');
+  box.textContent = msg;
+  noticeTimer = setTimeout(() => { box.className = 'notice'; box.textContent = ''; }, 9000);
+}
+function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function stamp(){
+  const d = new Date();
+  return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+}
+function fmtN(n){ return n.toLocaleString('zh-CN'); }
+
+/* ── CSV 手工解码（仿 pay-slip：UTF-8 优先，FFFD/拉丁乱码则回退 GBK） ── */
+function csvToAoa(buf){
+  let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const fffd = (text.match(/\uFFFD/g) || []).length;
+  const mojibake = (text.match(/[\u00C0-\u00FF\u0100-\u024F]/g) || []).length;
+  const cjk = (text.match(/[\u4E00-\u9FA5]/g) || []).length;
+  if (fffd > 0 || (mojibake > 2 && cjk === 0)){
+    try { text = new TextDecoder('gbk').decode(buf); if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); } catch (e) { /* 环境无 GBK 则维持 UTF-8 */ }
+  }
+  const rows = []; let row = [], cur = '', inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i + 1] === '"'){ cur += '"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if (c === '"'){ inQ = true; }
+    else if (c === ','){ row.push(cur); cur = ''; }
+    else if (c === '\n'){ row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+
+/* ── 二维码：qrcodejs 矩阵 → 内联 SVG（矢量打印清晰；同值复用缓存） ── */
+let qrLib = null;
+const qrCache = new Map();
+function qrSvg(text){
+  const key = String(text);
+  if (qrCache.has(key)) return qrCache.get(key);
+  if (!window.QRCode) return '';
+  try{
+    if (!qrLib) qrLib = new QRCode(document.createElement('div'), { width: 64, height: 64 });
+    qrLib._htOption.correctLevel = QRCode.CorrectLevel.M;
+    qrLib.makeCode(key);
+    const m = qrLib._oQRCode;
+    const n = m.getModuleCount();
+    let path = '';
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        if (m.isDark(r, c)) path += 'M' + c + ' ' + r + 'h1v1h-1z';
+    const svg = '<svg class="qrs" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" aria-label="二维码">'
+      + '<rect width="' + n + '" height="' + n + '" fill="#fff"/><path d="' + path + '" fill="#000"/></svg>';
+    if (qrCache.size > 300) qrCache.clear();
+    qrCache.set(key, svg);
+    return svg;
+  } catch (e){ return ''; }
+}
+
+/* ── 字段映射 UI ── */
+function renderMapping(){
+  const has = S.rows.length > 0;
+  $('mapEmpty').hidden = has;
+  $('mapBody').hidden = !has;
+  $('coRow').hidden = !has || S.tpl !== 'badge';
+  if (!has) return;
+  const opts = S.headers.map((h, i) => '<option value="' + i + '"' + (i === S.mainCol ? ' selected' : '') + '>' + esc(h) + '</option>').join('');
+  $('mainSel').innerHTML = opts;
+  $('mainLb').textContent = S.tpl === 'badge' ? '姓名列（标签大字）' : '主列（标签大字）';
+  let ch = '';
+  S.headers.forEach((h, i) => {
+    ch += '<label class="colchk"><input type="checkbox" data-col="' + i + '"' + (S.visible[i] ? ' checked' : '') + '><span>' + esc(h) + '</span></label>';
+  });
+  $('colList').innerHTML = ch;
+  const qopts = '<option value="-1">（自动：编号/主列）</option>' +
+    S.headers.map((h, i) => '<option value="' + i + '"' + (i === S.qrCol ? ' selected' : '') + '>' + esc(h) + '</option>').join('');
+  $('qrSel').innerHTML = qopts;
+  $('qrColRow').hidden = !S.qr;
+}
+
+/* ── 尺寸与排布提示 ── */
+function renderLayoutHint(){
+  if (!S.rows.length){ $('layoutHint').textContent = '—'; return; }
+  const pg = LC.paginate(S.w, S.h);
+  $('layoutHint').textContent = 'A4 每页排 ' + pg.cols + ' 列 × ' + pg.rows + ' 行 = ' + pg.perPage + ' 张/页'
+    + (Math.floor(LC.MM.W / S.w) < 1 || Math.floor(LC.MM.H / S.h) < 1 ? '（超出部分已自动放大占满整页）' : '');
+}
+
+/* ── 主渲染：区间行 → 分页 → A4 页面 HTML ── */
+function render(){
+  const has = S.rows.length > 0;
+  $('printBtn').disabled = !has;
+  $('clearBtn').disabled = !has;
+  const slipsEl = $('slips');
+  if (!has){
+    slipsEl.innerHTML = '<div class="empty">还没有标签数据。<br>在左侧导入 .xlsx / .csv 台账或名册（首行表头），<br>这里会出现按尺寸排好的 A4 标签页，卡片间虚线即裁切线。</div>';
+    $('stCount').textContent = '0';
+    $('stPages').textContent = '0';
+    $('stPer').textContent = '—';
+    $('rangeMax').textContent = '/ 0 行';
+    renderLayoutHint();
+    return;
+  }
+  const pg = LC.paginate(S.w, S.h);
+  const from = Math.max(1, Math.min(S.from, S.rows.length));
+  const to = Math.max(from, Math.min(S.to || S.rows.length, S.rows.length));
+  const idxs = [];
+  for (let i = from - 1; i < to; i++) idxs.push(i);
+  const pages = LC.buildPages(idxs, pg.perPage);
+  const C = LC.detectCols(S.headers);
+  const Wpx = (S.w * LC.PXMM).toFixed(2), Hpx = (S.h * LC.PXMM).toFixed(2);
+  /* 字号缩放系数：以 80×50 为基准，随尺寸线性缩放并限幅 */
+  const k = Math.max(0.6, Math.min(1.6, Math.min(S.w / 80, S.h / 50))).toFixed(3);
+  let html = '';
+  pages.forEach((pidx, pi) => {
+    html += '<section class="page" style="grid-template-columns:repeat(' + pg.cols + ',' + Wpx + 'px);grid-auto-rows:' + Hpx + 'px'
+      + '" aria-label="第 ' + (pi + 1) + ' 页，共 ' + pages.length + ' 页">';
+    pidx.forEach((ri, i) => {
+      const col = i % pg.cols, row = Math.floor(i / pg.cols);
+      let cls = 'cell';
+      if (col < pg.cols - 1) cls += ' cut-r';
+      if (row < pg.rows - 1) cls += ' cut-b';
+      const f = LC.pickFields(S.tpl, S.headers, S.rows[ri], C, S.visible, S.mainCol);
+      let qr = '';
+      if (S.qr){
+        const qv = S.qrCol >= 0 ? String(S.rows[ri][S.qrCol] == null ? '' : S.rows[ri][S.qrCol]).trim() : f.qrVal;
+        if (qv) qr = qrSvg(qv);
+      }
+      const qsz = (S.tpl === 'badge' ? S.h * 0.22 : Math.min(S.w * 0.22, S.h * 0.3));
+      if (qr) qr = qr.replace('class="qrs"', 'class="qrs" style="width:' + qsz.toFixed(1) + 'mm;height:' + qsz.toFixed(1) + 'mm"');
+      html += '<div class="' + cls + '" style="--k:' + k + '">' + labelHtml(S.tpl, f, qr) + '</div>';
+    });
+    html += '</section>';
+  });
+  slipsEl.innerHTML = html;
+  $('stCount').textContent = fmtN(idxs.length);
+  $('stPer').textContent = pg.cols + '×' + pg.rows;
+  $('stPages').textContent = pages.length;
+  $('rangeMax').textContent = '/ ' + fmtN(S.rows.length) + ' 行';
+  renderLayoutHint();
+  fitZoom();
+}
+
+/* 模板 → 标签内层 HTML（f: pickFields 结果；qr: 二维码 SVG 字符串） */
+function labelHtml(tpl, f, qr){
+  if (tpl === 'asset'){
+    return '<div class="lb">'
+      + '<div class="a-top"><span class="a-code">' + esc(f.code || f.big || '—') + '</span>' + qr + '</div>'
+      + (f.name ? '<div class="a-name">' + esc(f.name) + '</div>' : '')
+      + (f.kv.length ? '<div class="a-kv">' + f.kv.map(x =>
+          '<div class="f"><span class="k">' + esc(x[0]) + '</span><span class="v">' + esc(x[1]) + '</span></div>').join('') + '</div>' : '')
+      + '</div>';
+  }
+  if (tpl === 'badge'){
+    const co = (S.co || f.co || '工牌');
+    return '<div class="lb">'
+      + '<div class="b-co">' + esc(co) + '</div>'
+      + '<div class="b-mid"><div class="b-name">' + esc(f.name || '—') + '</div>'
+      + (f.sub ? '<div class="b-sub">' + esc(f.sub) + '</div>' : '') + '</div>'
+      + '<div class="b-foot"><span class="b-code">' + esc(f.code) + '</span>' + qr + '</div>'
+      + '</div>';
+  }
+  return '<div class="lb">'
+    + '<div class="g-title">' + esc(f.big || '—') + '</div>' + qr
+    + (f.kv.length ? '<div class="g-kv">' + f.kv.map(x =>
+        '<div class="f"><span class="k">' + esc(x[0]) + '</span><span class="v">' + esc(x[1]) + '</span></div>').join('') + '</div>' : '')
+    + '</div>';
+}
+
+/* ── A4（794px）缩放适配中栏宽度 ── */
+function fitZoom(){
+  const el = $('slips');
+  if (!S.rows.length){ el.style.zoom = ''; return; }
+  const w = $('pvWrap').clientWidth - 4;
+  el.style.zoom = w > 0 ? Math.min(1, w / 794) : 1;
+}
+window.addEventListener('resize', fitZoom);
+
+/* ── 导入 ── */
+async function addFiles(fs){
+  const files = Array.from(fs || []);
+  if (!files.length) return;
+  const f = files[0];
+  if (files.length > 1) toast('一次只处理一个表格，已取第一个文件');
+  if (!/\.(xlsx|csv)$/i.test(f.name)){ notice('请导入 .xlsx 或 .csv 表格（当前文件：' + f.name + '）', 'err'); return; }
+  if (!(await ensureXLSX())) return;
+  toast('解析表格…');
+  let aoa = null;
+  try{
+    const buf = await f.arrayBuffer();
+    if (/\.csv$/i.test(f.name)){
+      aoa = csvToAoa(buf);
+    } else {
+      const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+    }
+  } catch (e){
+    notice('解析失败：' + (e.message || '不是有效的表格文件'), 'err');
+    return;
+  }
+  if (!aoa.length || !aoa[0].length){ notice('没有读到数据：请确认首行是表头、表头下是数据行', 'err'); return; }
+  const headers = aoa[0].map(h => String(h == null ? '' : h).trim() || '列' + (aoa[0].indexOf(h) + 1));
+  const rows = aoa.slice(1).filter(r => r.some(c => String(c == null ? '' : c).trim() !== ''));
+  if (!rows.length){ notice('表头下没有数据行', 'err'); return; }
+  if (rows.length > MAX_ROWS){ notice('最多支持 ' + MAX_ROWS + ' 行，当前 ' + rows.length + ' 行，请拆分表格后分批导入', 'err'); return; }
+  S.headers = headers;
+  S.rows = rows;
+  S.mainCol = 0;
+  const C = LC.detectCols(headers);
+  S.mainCol = pickMainCol(S.tpl, C);
+  S.visible = headers.map(() => true);
+  S.qr = false;
+  S.qrCol = -1;
+  S.from = 1;
+  S.to = rows.length;
+  $('fromInput').value = 1;
+  $('toInput').value = rows.length;
+  $('qrChk').checked = false;
+  $('coInput').value = '';
+  S.co = '';
+  qrCache.clear();
+  renderMapping();
+  render();
+  const pg = LC.paginate(S.w, S.h);
+  notice('已导入 ' + rows.length + ' 行，A4 每页 ' + pg.cols + '×' + pg.rows + '=' + pg.perPage + ' 张、共 ' +
+    Math.ceil(rows.length / pg.perPage) + ' 页。到右栏调尺寸 / 二维码 / 打印区间', 'ok');
+}
+
+const drop = $('drop'), input = $('fileInput');
+drop.onclick = () => input.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); input.click(); } };
+input.onchange = () => { addFiles(input.files); input.value = ''; };
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+/* ── 模板切换 ── */
+$('tplSeg').addEventListener('click', e => {
+  const b = e.target.closest('.sb');
+  if (!b || b.dataset.tpl === S.tpl) return;
+  S.tpl = b.dataset.tpl;
+  document.querySelectorAll('#tplSeg .sb').forEach(x => {
+    const on = x === b;
+    x.classList.toggle('on', on);
+    x.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  $('tplDesc').textContent = TPL_DESC[S.tpl];
+  if (S.rows.length){
+    const C = LC.detectCols(S.headers);
+    S.mainCol = pickMainCol(S.tpl, C);
+    /* 尺寸预设联动：工牌切 85×54 */
+    if (S.tpl === 'badge' && $('sizeSel').value !== '85x54'){ $('sizeSel').value = '85x54'; applyPreset(); }
+  }
+  renderMapping();
+  render();
+});
+
+/* ── 尺寸 ── */
+function applyPreset(){
+  const v = $('sizeSel').value;
+  $('customRow').hidden = v !== 'custom';
+  if (v !== 'custom'){
+    const p = v.split('x');
+    S.w = +p[0]; S.h = +p[1];
+    $('wInput').value = S.w;
+    $('hInput').value = S.h;
+  } else {
+    S.w = Math.max(25, Math.min(200, +$('wInput').value || 80));
+    S.h = Math.max(15, Math.min(150, +$('hInput').value || 50));
+  }
+  render();
+}
+$('sizeSel').onchange = applyPreset;
+$('wInput').onchange = $('hInput').onchange = () => { if ($('sizeSel').value === 'custom') applyPreset(); };
+
+/* ── 二维码 ── */
+$('qrChk').onchange = async () => {
+  S.qr = $('qrChk').checked;
+  if (S.qr && !(await ensureQRLib())){ S.qr = false; $('qrChk').checked = false; }
+  $('qrColRow').hidden = !S.qr || !S.rows.length;
+  render();
+};
+$('qrSel').onchange = () => { S.qrCol = +$('qrSel').value; render(); };
+
+/* ── 字段映射 ── */
+$('mainSel').addEventListener('change', () => { S.mainCol = +$('mainSel').value; render(); });
+$('coInput').addEventListener('input', () => { S.co = $('coInput').value.trim(); render(); });
+$('colList').addEventListener('change', e => {
+  const t = e.target;
+  if (t && t.dataset && t.dataset.col != null){
+    S.visible[+t.dataset.col] = t.checked;
+    render();
+  }
+});
+$('colAllBtn').onclick = () => { S.visible = S.visible.map(() => true); renderMapping(); render(); };
+$('colNoneBtn').onclick = () => { S.visible = S.visible.map(() => false); renderMapping(); render(); };
+
+/* ── 打印区间 ── */
+$('fromInput').onchange = () => { S.from = Math.max(1, parseInt($('fromInput').value, 10) || 1); render(); };
+$('toInput').onchange = () => { S.to = Math.max(1, parseInt($('toInput').value, 10) || 0); render(); };
+
+/* ── 操作 ── */
+$('printBtn').onclick = () => { if (S.rows.length) window.print(); };
+$('clearBtn').onclick = () => {
+  S.rows = []; S.headers = []; S.visible = []; S.qr = false; S.qrCol = -1; S.co = '';
+  $('qrChk').checked = false;
+  $('qrColRow').hidden = true;
+  qrCache.clear();
+  renderMapping();
+  render();
+  notice('已清空数据', 'ok');
+};
+
+/* ── 使用引导（docs/26 §10）：6 步，默认不打开 ── */
+const GUIDE = [
+  { sel: '#drop', t: '导入台账 / 名册 Excel / CSV', d: '点选或拖入 .xlsx / .csv 表格：首行表头就是标签字段，每行生成一张标签；资产台账、员工名册、物料清单都行，单表最多 2000 行。' },
+  { sel: '#tplSeg', t: '选模板', d: '资产标签（编号大字+二维码，盘点贴）、工牌（证件卡式，85×54mm 套卡套）、通用标签（主列大字+字段铺开，物料/货架/座位牌通用）。' },
+  { sel: '#mapPanel', t: '核对主列与显示列', d: '「主列」是标签上的大字（编号 / 姓名 / 物品名），认错了在下拉里改；下方勾选要印上标签的列，默认全选。' },
+  { sel: '#sizePanel', t: '选尺寸（也可自定义毫米）', d: '常用预设 50×30 到 100×60mm，工牌选 85×54；自定义按毫米输入，中栏立刻显示每页能排几列几行。' },
+  { sel: '#slips', t: 'A4 预览即打印效果', d: '标签按所选尺寸在 A4 上自动排布，卡片间虚线是裁切线；右上角还能限定只打第 N 至 M 行，补打漏印不浪费纸。' },
+  { sel: '#printBtn', t: '打印 / 存 PDF', d: '打印对话框里边距选「无」、缩放 100%，裁切线最准；选「另存为 PDF」可留存电子版。二维码为矢量绘制，打印后扫码清晰。所有处理都在本机完成，台账数据不上传。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if (done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if (done) return;
+    if (i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if (!el){ i++; draw(); return; }
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if (top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'next'){ i++; draw(); }
+        else if (a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if (e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if (e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if (e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+
+/* ── 初始化 ── */
+$('tplDesc').textContent = TPL_DESC[S.tpl];
+render();
+/*UI-END*/
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication",
+ "name":"批量标签打印 - AI打工人工具箱","applicationCategory":"BusinessApplication","operatingSystem":"Web",
+ "description":"免费在线批量标签打印工具：导入 Excel/CSV 台账或名册，一键生成资产标签、工牌、通用标签，常用尺寸预设或按毫米自定义，A4 自动排布带虚线裁切线与可选二维码，支持按行区间补打，打印存 PDF。全部浏览器本地处理，数据不上传。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["资产标签：编号大字+名称+使用人/部门/位置/日期，可配二维码","工牌：证件卡版式（单位抬头+姓名+部门·职位+工号），85×54mm 套卡套","通用标签：主列大字+勾选列两列铺开","尺寸预设 50×30/60×40/70×40/80×50/100×60/85×54mm 或自定义毫米","A4 自动排布+虚线裁切线，每页排布实时提示","按行区间补打","二维码矢量绘制可扫","2000 行上限 · 浏览器本地处理，数据不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"支持哪些标签尺寸？可以自定义吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"预设 50×30、60×40、70×40、80×50、100×60mm 五档常用标签尺寸和 85×54mm 工牌尺寸（信用卡规格，正好套工牌卡套）；选「自定义」后按毫米输入宽 25–200、高 15–150 的任意尺寸，页面会实时显示 A4 每页能排几列几行。"}},
+ {"@type":"Question","name":"打印后怎么裁切？裁切线准不准？",
+  "acceptedAnswer":{"@type":"Answer","text":"A4 页面按标签尺寸原大排布，相邻标签之间是虚线裁切线。打印对话框里边距选「无」、缩放 100%，裁切线位置最准；使用预切不干胶纸时按排布对位即可。页与页连续排，右栏显示每页排布（如 2×5=10 张/页）。"}},
+ {"@type":"Question","name":"二维码怎么加？扫码出来是什么？",
+  "acceptedAnswer":{"@type":"Answer","text":"右栏勾选「在标签上加二维码」，选择内容列（通常是资产编号或工号列），每张标签会生成对应的黑白矢量二维码，打印后手机扫码直接读出该行内容，资产盘点、设备报修扫码即达。二维码为 SVG 矢量绘制，缩放打印都清晰。"}},
+ {"@type":"Question","name":"上次打印有几张贴坏了，能只补打那几行吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"可以。右栏「打印区间」输入表格的第 N 至 M 行（按数据行计），页面只排出该区间的标签，一页纸补齐，不用整版重打。"}},
+ {"@type":"Question","name":"表格里的列怎么对应到标签上？",
+  "acceptedAnswer":{"@type":"Answer","text":"首行表头即字段：工具自动识别编号、名称/姓名、使用人、部门、职位、日期、位置、公司等语义列。左栏可改「主列」（标签大字），勾选要显示的列；资产标签默认印编号大字+名称+使用人/部门/位置/日期，工牌默认印姓名大字+部门·职位+工号。"}}
+]}
+</script>
+</body>
+</html>
