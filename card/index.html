@@ -15,14 +15,14 @@
            卡片绘制 drawCard 统一供预览与导出（同函数不同 DPI）
   复用:    labels 的 QR 矩阵→canvas 用法 / certificate 三栏骨架 / 打印管线
 -->
-<meta name="description" content="免费在线名片生成器：6 款模板 × 5 种国际标准尺寸（中国 90×54mm 等）正反面设计，Logo 上传、品牌色、vCard 二维码扫码存联系人，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，名片信息不上传，无水印无注册。">
+<meta name="description" content="免费在线名片生成器：36 款精选模板（8 大布局 × 行业分组）× 5 种国际标准尺寸（中国 90×54mm 等）正反面设计，模板缩略图墙点选即换，Logo 上传、自定义配色、vCard 二维码扫码存联系人，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，名片信息不上传，无水印无注册。">
 <title>名片生成器 - 免费在线设计制作 正反面/印刷PDF/vCard二维码 | AI打工人工具箱</title>
 <meta name="keywords" content="名片生成器,名片设计,名片模板,在线名片,免费名片制作,名片印刷,vCard二维码,电子名片,名片尺寸,90x54,名片PDF,正反面名片">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/card/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="名片生成器 - 免费在线设计制作 正反面/印刷PDF/vCard二维码 | AI打工人工具箱">
-<meta property="og:description" content="6 模板 × 5 国际尺寸正反面名片设计，印刷 PDF 出血裁切标记、A4 十联打印、300/600 DPI PNG、vCard 二维码 .vcf，全部本机处理无水印。">
+<meta property="og:description" content="36 款模板 × 5 国际尺寸正反面名片设计，模板墙点选即换，印刷 PDF 出血裁切标记、A4 十联打印、300/600 DPI PNG、vCard 二维码 .vcf，全部本机处理无水印。">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   :root{
@@ -72,6 +72,20 @@
   .seg .sb.grd{flex-basis:33%}
   .req::after{content:' *';color:var(--danger)}
   .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);cursor:pointer;margin:6px 0}
+  /* 模板墙（G-069） */
+  .tpl-groups{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+  .tpl-groups button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;
+    font-size:12px;cursor:pointer;color:var(--muted);min-height:24px}
+  .tpl-groups button:hover{color:var(--primary);border-color:var(--primary)}
+  .tpl-groups button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .tpl-wall{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .tpl-card{position:relative;border:2px solid var(--line);border-radius:8px;padding:0;background:#fff;
+    cursor:pointer;overflow:hidden;text-align:center;transition:border-color .12s ease}
+  .tpl-card canvas{display:block;width:100%;height:auto}
+  .tpl-card span{display:block;font-size:10.5px;color:var(--muted);padding:2px 3px;line-height:1.4}
+  .tpl-card:hover{border-color:#93c5fd}
+  .tpl-card.on{border-color:var(--primary);box-shadow:0 0 0 2px rgba(37,99,235,.16)}
+  .tpl-card.on span{color:var(--primary);font-weight:600}
   .chk input{width:15px;height:15px;accent-color:var(--primary)}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   input[type=color]{width:100%;height:34px;border:1px solid var(--line);border-radius:7px;padding:2px;background:#fff;cursor:pointer}
@@ -155,7 +169,7 @@
   <a class="back" href="../">&#8592; 返回首页</a>
   <div class="logo" aria-hidden="true">AI</div>
   <h1>名片生成器</h1>
-  <div class="tagline">6 模板 · 5 国际尺寸 · 正反面 · 印刷 PDF · vCard 二维码</div>
+  <div class="tagline">36 模板 · 5 国际尺寸 · 正反面 · 印刷 PDF · vCard 二维码</div>
   <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理 · 名片信息不上传 · 无水印</div>
   <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
 </header>
@@ -188,24 +202,21 @@
         </div>
       </div>
     </div>
-    <div class="frow"><label for="tplSel">模板</label>
-      <select id="tplSel">
-        <option value="minimal">极简 Minimal</option>
-        <option value="classic">商务经典 Classic</option>
-        <option value="sideband">色块侧栏 Sideband</option>
-        <option value="dark">深色 Dark</option>
-        <option value="photo">头像型 Photo</option>
-        <option value="gradient">渐变 Gradient</option>
-      </select>
+    <div class="frow"><label>模板（<span id="tplCount">36</span> 款 · 点选即换）</label>
+      <div class="tpl-groups" id="tplGroups" role="group" aria-label="模板分组"></div>
+      <div class="tpl-wall" id="tplWall" aria-label="模板缩略图墙"></div>
     </div>
 
     <div class="op-lb">品牌与 Logo</div>
-    <div class="row2">
-      <div class="frow"><label for="cBg">背景色</label><input type="color" id="cBg" value="#ffffff"></div>
-      <div class="frow"><label for="cAccent">强调色</label><input type="color" id="cAccent" value="#2563eb"></div>
+    <label class="chk"><input type="checkbox" id="cCustom">自定义配色（覆盖模板默认色）</label>
+    <div id="customColors" style="display:none">
+      <div class="row2">
+        <div class="frow"><label for="cBg">背景色</label><input type="color" id="cBg" value="#ffffff"></div>
+        <div class="frow"><label for="cAccent">强调色</label><input type="color" id="cAccent" value="#2563eb"></div>
+      </div>
+      <div class="frow"><label>色板（点按套到强调色）</label><div id="palette" style="display:flex;gap:5px;flex-wrap:wrap"></div></div>
+      <label class="chk"><input type="checkbox" id="cGrad">渐变背景（强调色 → 深化）</label>
     </div>
-    <div class="frow"><label>色板（点按套到强调色）</label><div id="palette" style="display:flex;gap:5px;flex-wrap:wrap"></div></div>
-    <label class="chk"><input type="checkbox" id="cGrad">渐变背景（强调色 → 深化）</label>
     <div class="frow"><label for="logoInput">Logo / 头像（可选）</label><input type="file" id="logoInput" accept="image/*"></div>
     <label class="chk"><input type="checkbox" id="cRoundLogo" checked>圆形裁剪 Logo</label>
 
@@ -264,8 +275,8 @@
 </main>
 
 <div class="seo-note">
-  <h2>名片生成器：在线设计正反面名片，导出印刷 PDF 与 vCard 二维码</h2>
-  <p>做一批名片要去印厂或淘宝店排队排版？这款免费在线名片生成器填好姓名、公司、电话，右侧立刻出正反面成品预览：6 款模板（极简 / 商务经典 / 色块侧栏 / 深色 / 头像型 / 渐变）× 5 种国际标准尺寸（中国 90×54mm、欧标 85×55mm、美标 3.5×2 英寸、日本 91×55mm、俄韩巴 90×50mm），横竖版式自动适配；品牌色、渐变背景、圆形 Logo、12 色板随手调。</p>
+  <h2>名片生成器：36 款模板在线设计正反面名片，导出印刷 PDF 与 vCard 二维码</h2>
+  <p>做一批名片要去印厂或淘宝店排队排版？这款免费在线名片生成器填好姓名、公司、电话，右侧立刻出正反面成品预览：36 款精选模板按行业分组（通用商务、色带侧栏、居中对称、分割结构、首字徽章、中式风格、创意几何、深色系），缩略图用你填写的信息实时渲染、点选即换；再乘 5 种国际标准尺寸（中国 90×54mm、欧标 85×55mm、美标 3.5×2 英寸、日本 91×55mm、俄韩巴 90×50mm），横竖版式自动适配；勾选「自定义配色」可覆盖模板默认颜色，Logo、12 色板随手调。</p>
   <h3>vCard 二维码：扫一扫直接存进通讯录</h3>
   <p>开启 vCard 二维码后，反面（或正面角标）出现名片码——手机相机扫码即可把姓名、公司、职位、电话、邮箱一次性存进通讯录，比纸质名片更不容易被弄丢。也可以直接导出 .vcf 电子名片文件发给对方。</p>
   <h3>印刷 PDF：3mm 出血 + 裁切标记，直接送印厂</h3>
@@ -275,7 +286,7 @@
 </div>
 
 <footer>
-  <span>名片生成器 · 6 模板 × 5 国际尺寸 · 正反面</span>
+  <span>名片生成器 · 36 模板 × 5 国际尺寸 · 正反面</span>
   <span>渲染与导出均在浏览器本地完成，名片信息不上传服务器</span>
 </footer>
 
@@ -385,6 +396,205 @@ CD.contactLine = function (f, keys){
   return parts.join('  ·  ');
 };
 
+/* ════════ 模板引擎（G-069）：声明式 spec + 通用渲染器 ════════
+   新增模板 = 在 CD.TPL 加一条数据，零渲染代码。
+   spec = { name, group, layout, font?, shape?, splitStyle?, front:{bg,grad?,ink,accent,sub,decor?,rule?,frame?,bandCut?,topColor?}, back:{bg,ink?,sub?,accent?} } */
+
+/* 8 种布局族 */
+CD.LAYOUTS = {
+  left: '左对齐经典', classic: '居中对称', sideband: '色带侧栏', initial: '首字徽章',
+  seal: '中式印章', vertical: '竖排中式', frame: '线框极简', split: '分割结构',
+};
+
+/* 程序化装饰图案类型与锚位 */
+CD.DECOR_TYPES = ['dots', 'rings', 'diag', 'grid', 'wave', 'block'];
+CD.DECOR_AT = ['tl', 'tr', 'bl', 'br'];
+
+/* 36 款精选模板（8 布局族 × 行业分组） */
+CD.TPL = {
+  /* ── 通用商务 ── */
+  minimal: { name: '极简白', group: '通用商务', layout: 'left',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b', rule: true },
+    back: { bg: '#1d4ed8' } },
+  navy: { name: '靛蓝商务', group: '通用商务', layout: 'left',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#1e40af', sub: '#64748b', rule: true },
+    back: { bg: '#1e3a8a' } },
+  slate: { name: '石墨灰', group: '通用商务', layout: 'left',
+    front: { bg: '#f8fafc', ink: '#1e293b', accent: '#334155', sub: '#64748b', rule: true },
+    back: { bg: '#1e293b' } },
+  teal: { name: '青绿清爽', group: '通用商务', layout: 'left',
+    front: { bg: '#f0fdfa', ink: '#134e4a', accent: '#0d9488', sub: '#64748b', rule: true },
+    back: { bg: '#0f766e' } },
+  amber: { name: '暖橙活力', group: '通用商务', layout: 'left',
+    front: { bg: '#fffbeb', ink: '#451a03', accent: '#d97706', sub: '#78716c', rule: true },
+    back: { bg: '#b45309' } },
+  classicBlue: { name: '商务经典框', group: '通用商务', layout: 'classic',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b', frame: 'single' },
+    back: { bg: '#1d4ed8' } },
+  classicSteel: { name: '冷灰经典框', group: '通用商务', layout: 'classic',
+    front: { bg: '#f8fafc', ink: '#1e293b', accent: '#475569', sub: '#64748b', frame: 'single' },
+    back: { bg: '#334155' } },
+  frameLine: { name: '全线框极简', group: '通用商务', layout: 'frame',
+    front: { bg: '#ffffff', ink: '#27272a', accent: '#52525b', sub: '#71717a' },
+    back: { bg: '#27272a' } },
+  /* ── 色带侧栏 ── */
+  sidebandBlue: { name: '蓝带商务', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b' },
+    back: { bg: '#1d4ed8' } },
+  sidebandGreen: { name: '松绿侧带', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#15803d', sub: '#64748b' },
+    back: { bg: '#15803d' } },
+  sidebandCut: { name: '斜切紫带', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#7c3aed', sub: '#64748b', bandCut: true },
+    back: { bg: '#6d28d9' } },
+  sidebandPlum: { name: '绛红侧带', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#be123c', sub: '#64748b' },
+    back: { bg: '#9f1239' } },
+  sidebandCyan: { name: '海湾青带', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#0e7490', sub: '#64748b' },
+    back: { bg: '#0e7490' } },
+  /* ── 居中对称 ── */
+  centerPlain: { name: '居中留白', group: '居中对称', layout: 'classic',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#0f766e', sub: '#64748b' },
+    back: { bg: '#0f766e' } },
+  centerBorder: { name: '中式双线框', group: '居中对称', layout: 'classic', font: 'serif',
+    front: { bg: '#faf7f0', ink: '#292524', accent: '#9a3412', sub: '#6f675c', frame: 'double' },
+    back: { bg: '#7c2d12' } },
+  centerRice: { name: '宣纸茶褐', group: '居中对称', layout: 'classic', font: 'serif',
+    front: { bg: '#faf6ef', ink: '#3f3a34', accent: '#8c6d46', sub: '#6e6759', frame: 'single' },
+    back: { bg: '#5c4d3c' } },
+  centerGold: { name: '金边黑卡', group: '居中对称', layout: 'classic',
+    front: { bg: '#18181b', ink: '#fafafa', accent: '#ca8a04', sub: '#a1a1aa', frame: 'single' },
+    back: { bg: '#09090b' } },
+  /* ── 分割结构 ── */
+  splitSky: { name: '上蓝下白', group: '分割结构', layout: 'split', splitStyle: 'top',
+    front: { bg: '#f8fafc', ink: '#1f2937', accent: '#0369a1', sub: '#64748b', topColor: '#0369a1' },
+    back: { bg: '#075985' } },
+  splitDiag: { name: '对角靛蓝', group: '分割结构', layout: 'split', splitStyle: 'diag',
+    front: { bg: '#fafafa', ink: '#1f2937', accent: '#4338ca', sub: '#64748b', topColor: '#4338ca' },
+    back: { bg: '#3730a3' } },
+  splitArc: { name: '圆弧青绿', group: '分割结构', layout: 'split', splitStyle: 'arc',
+    front: { bg: '#f0fdfa', ink: '#134e4a', accent: '#0f766e', sub: '#64748b', topColor: '#0f766e' },
+    back: { bg: '#115e59' } },
+  splitSide: { name: '右侧墨块', group: '分割结构', layout: 'split', splitStyle: 'right',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#1e293b', sub: '#64748b', topColor: '#1e293b' },
+    back: { bg: '#0f172a' } },
+  /* ── 首字徽章 ── */
+  initialBlue: { name: '首字蓝章', group: '首字徽章', layout: 'initial', shape: 'square',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b' },
+    back: { bg: '#1d4ed8' } },
+  initialRound: { name: '圆形徽章', group: '首字徽章', layout: 'initial', shape: 'circle',
+    front: { bg: '#f0fdfa', ink: '#134e4a', accent: '#0d9488', sub: '#64748b' },
+    back: { bg: '#0f766e' } },
+  initialDark: { name: '深底首字', group: '首字徽章', layout: 'initial', shape: 'circle',
+    front: { bg: '#1f2937', ink: '#f9fafb', accent: '#38bdf8', sub: '#cbd5e1' },
+    back: { bg: '#111827' } },
+  /* ── 中式风格 ── */
+  sealRed: { name: '朱砂印章', group: '中式风格', layout: 'seal', font: 'kai',
+    front: { bg: '#faf6f0', ink: '#1c1917', accent: '#b91c1c', sub: '#6b6355' },
+    back: { bg: '#7f1d1d' } },
+  sealInk: { name: '玄墨金印', group: '中式风格', layout: 'seal', font: 'kai',
+    front: { bg: '#1c1917', ink: '#e7e5e4', accent: '#d4a017', sub: '#a8a29e' },
+    back: { bg: '#0c0a09' } },
+  verticalCn: { name: '竖排雅集', group: '中式风格', layout: 'vertical', font: 'kai',
+    front: { bg: '#f7f4ec', ink: '#26221c', accent: '#9a3412', sub: '#6e6759' },
+    back: { bg: '#9a3412' } },
+  /* ── 创意几何 ── */
+  geoDots: { name: '蓝点阵', group: '创意几何', layout: 'left',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b',
+      decor: [{ type: 'dots', at: 'br', opacity: .4 }] },
+    back: { bg: '#1d4ed8' } },
+  geoRings: { name: '同心圆环', group: '创意几何', layout: 'left',
+    front: { bg: '#faf5ff', ink: '#2e1065', accent: '#7c3aed', sub: '#5b5470',
+      decor: [{ type: 'rings', at: 'tr', opacity: .35 }] },
+    back: { bg: '#6d28d9' } },
+  geoDiag: { name: '青斜纹', group: '创意几何', layout: 'left',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#0e7490', sub: '#64748b',
+      decor: [{ type: 'diag', at: 'bl', opacity: .3 }] },
+    back: { bg: '#0e7490' } },
+  geoGrid: { name: '灰细网格', group: '创意几何', layout: 'left',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#334155', sub: '#64748b',
+      decor: [{ type: 'grid', color: '#e2e8f0', opacity: 1 }] },
+    back: { bg: '#334155' } },
+  geoWave: { name: '波纹暖橙', group: '创意几何', layout: 'left',
+    front: { bg: '#fff7ed', ink: '#431407', accent: '#ea580c', sub: '#786e62',
+      decor: [{ type: 'wave', opacity: .35 }] },
+    back: { bg: '#c2410c' } },
+  /* ── 深色系 ── */
+  darkNavy: { name: '深蓝磨砂', group: '深色系', layout: 'left',
+    front: { bg: '#1e3a8a', grad: ['#1e3a8a', '#0c1f4d'], ink: '#eff6ff', accent: '#60a5fa', sub: '#93c5fd', rule: true },
+    back: { bg: '#0c1f4d' } },
+  darkGold: { name: '黑金质感', group: '深色系', layout: 'left',
+    front: { bg: '#18181b', grad: ['#18181b', '#000000'], ink: '#fafafa', accent: '#ca8a04', sub: '#a1a1aa', rule: true },
+    back: { bg: '#000000' } },
+  darkViolet: { name: '紫夜渐变', group: '深色系', layout: 'left',
+    front: { bg: '#4c1d95', grad: ['#4c1d95', '#1e1b4b'], ink: '#f5f3ff', accent: '#c4b5fd', sub: '#ddd6fe', rule: true },
+    back: { bg: '#1e1b4b' } },
+  darkForest: { name: '墨绿松石', group: '深色系', layout: 'left',
+    front: { bg: '#064e3b', grad: ['#064e3b', '#022c22'], ink: '#ecfdf5', accent: '#34d399', sub: '#a7f3d0', rule: true },
+    back: { bg: '#022c22' } },
+};
+
+/* 旧模板 id 兼容映射 */
+CD.TPL_ALIAS = { classic: 'classicBlue', dark: 'darkNavy', sideband: 'sidebandBlue', photo: 'initialBlue', gradient: 'minimal' };
+CD.tplOf = function (id){
+  if (CD.TPL[id]) return CD.TPL[id];
+  const a = CD.TPL_ALIAS[id];
+  return (a && CD.TPL[a]) || CD.TPL.minimal;
+};
+CD.tplGroups = function (){
+  const g = [];
+  Object.keys(CD.TPL).forEach(id => { if (!g.includes(CD.TPL[id].group)) g.push(CD.TPL[id].group); });
+  return g;
+};
+
+/* spec 结构校验（返回错误数组，空 = 通过） */
+CD.validateSpec = function (id){
+  const s = CD.TPL[id], errs = [];
+  if (!s) return ['missing'];
+  if (!s.name || !s.group) errs.push('name/group');
+  if (!CD.LAYOUTS[s.layout]) errs.push('layout:' + s.layout);
+  if (s.font && !['sans', 'serif', 'kai'].includes(s.font)) errs.push('font:' + s.font);
+  const f = s.front;
+  if (!f || !f.bg || !f.ink || !f.accent || !f.sub) errs.push('front fields');
+  if (f && f.grad && (!Array.isArray(f.grad) || f.grad.length !== 2 || f.grad.some(c => !/^#[0-9a-fA-F]{6}$/.test(c)))) errs.push('grad');
+  if (f && Array.isArray(f.decor)) f.decor.forEach((d, i) => {
+    if (!CD.DECOR_TYPES.includes(d.type)) errs.push('decor' + i + ':' + d.type);
+    if (d.at && !CD.DECOR_AT.includes(d.at)) errs.push('decor' + i + ':at');
+    if (d.opacity != null && (d.opacity < 0 || d.opacity > 1)) errs.push('decor' + i + ':opacity');
+  });
+  if (f && f.frame && !['single', 'double'].includes(f.frame)) errs.push('frame');
+  if (!s.back || !/^#[0-9a-fA-F]{6}$/.test(s.back.bg || '')) errs.push('back.bg');
+  return errs;
+};
+CD.checkAllSpecs = function (){
+  return Object.keys(CD.TPL).map(id => {
+    const e = CD.validateSpec(id);
+    return e.length ? id + ':' + e.join(',') : null;
+  }).filter(Boolean);
+};
+
+/* WCAG 对比度（相对亮度），模板正文文字 ≥ 4.5 */
+CD.lum = function (hex){
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+  return .2126 * f(n >> 16 & 255) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255);
+};
+CD.contrast = function (a, b){
+  const l1 = CD.lum(a), l2 = CD.lum(b);
+  return (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
+};
+CD.checkTplContrast = function (min){
+  const bad = [];
+  Object.keys(CD.TPL).forEach(id => {
+    const f = CD.TPL[id].front;
+    const bg = (f.grad && f.grad[0]) || f.bg;
+    if (CD.contrast(f.ink, bg) < (min || 4.5)) bad.push(id + ':ink');
+    if (CD.contrast(f.sub, bg) < (min || 4.5)) bad.push(id + ':sub');
+  });
+  return bad;
+};
+
 if (typeof module !== 'undefined' && module.exports){ module.exports = CD; }
 /*CORE-END*/
 </script>
@@ -433,6 +643,7 @@ const PALETTE = ['#2563eb','#0ea5e9','#059669','#16a34a','#d97706','#dc2626','#d
 const DEF = {
   fields: { name: '', title: '', co: '', tel: '', wechat: '', mail: '', url: '', addr: '', slogan: '' },
   size: 'cn', ori: 'h', tpl: 'minimal',
+  custom: false,                          // 自定义配色覆盖模板默认（G-069）
   cBg: '#ffffff', cAccent: '#2563eb', grad: false,
   roundLogo: true, logo: null,            // logo: dataURL
   qrMode: 'vcard', qrText: '', qrFront: false,
@@ -441,7 +652,15 @@ let S = load();
 function load(){
   try {
     const j = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (j && j.fields) return Object.assign(JSON.parse(JSON.stringify(DEF)), j);
+    if (j && j.fields){
+      const s = Object.assign(JSON.parse(JSON.stringify(DEF)), j);
+      /* v1→v2 迁移：旧版改过颜色/渐变 → 自动开启自定义配色保持观感 */
+      if (!j.custom && (j.grad === true
+        || (j.cBg && j.cBg !== DEF.cBg) || (j.cAccent && j.cAccent !== DEF.cAccent))) s.custom = true;
+      /* 旧 gradient 模板 = minimal + 用户渐变 */
+      if (j.tpl === 'gradient'){ s.custom = true; s.grad = true; s.tpl = 'minimal'; }
+      return s;
+    }
   } catch(e){ /* 忽略 */ }
   return JSON.parse(JSON.stringify(DEF));
 }
@@ -495,18 +714,21 @@ function qrCanvas(text, px){
   return c;
 }
 
+/* ── 字体族：spec.font 决定（sans / serif 宋体感 / kai 楷体） ── */
+function famOf(spec){
+  return spec && spec.font === 'kai' ? '"KaiTi","STKaiti","楷体","SimSun",serif'
+    : spec && spec.font === 'serif' ? '"SimSun","STSong","Songti SC","Noto Serif SC",serif'
+    : '"PingFang SC","Microsoft YaHei",sans-serif';
+}
 /* ── 文字自适应：maxW 内尽量大，返回实际字号 ── */
-function fitFont(ctx, text, maxW, base, min){
+function fitFont(ctx, text, maxW, base, min, fam){
   let size = base;
-  ctx.font = '600 ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.font = '600 ' + size + 'px ' + (fam || '"PingFang SC","Microsoft YaHei",sans-serif');
   while (size > min && ctx.measureText(text).width > maxW){
     size -= Math.max(1, (size - min) / 4);
-    ctx.font = '600 ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.font = '600 ' + size + 'px ' + (fam || '"PingFang SC","Microsoft YaHei",sans-serif');
   }
   return size;
-}
-function fontStr(size, bold){
-  return (bold ? '700 ' : '400 ') + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
 }
 function darken(hex, k){
   const n = parseInt(hex.slice(1), 16);
@@ -522,168 +744,472 @@ function loadLogo(){
     img.src = S.logo;
   });
 }
+/* 圆角矩形路径（canvas roundRect 兼容写法） */
+function rrPath(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+/* Logo 裁剪绘制（独立函数，返回是否绘制） */
+function drawLogoImg(ctx, logo, x, y, d, round){
+  if (!logo) return false;
+  ctx.save();
+  ctx.beginPath();
+  if (round) ctx.arc(x + d/2, y + d/2, d/2, 0, 7);
+  else ctx.rect(x, y, d, d);
+  ctx.clip();
+  const s = Math.max(d / logo.width, d / logo.height);
+  ctx.drawImage(logo, x + (d - logo.width * s) / 2, y + (d - logo.height * s) / 2, logo.width * s, logo.height * s);
+  ctx.restore();
+  return true;
+}
+/* 首字徽章：底色块 + 白字 */
+function drawInitialBadge(ctx, x, y, d, circle, bg, fg, initial, FF){
+  ctx.save();
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  if (circle) ctx.arc(x + d/2, y + d/2, d/2, 0, 7); else rrPath(ctx, x, y, d, d, d * .12);
+  ctx.fill();
+  ctx.fillStyle = fg;
+  ctx.font = '700 ' + d * .52 + 'px ' + FF;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(initial, x + d/2, y + d/2 + d * .02);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+}
+/* 联系行自适应字号绘制（溢出自动缩小） */
+function paintFitted(ctx, text, x, y, base, min, maxW, color, align, fam){
+  if (!text) return;
+  const s = fitFont(ctx, text, maxW, base, min, fam);
+  ctx.fillStyle = color;
+  ctx.font = '400 ' + s + 'px ' + (fam || '"PingFang SC","Microsoft YaHei",sans-serif');
+  ctx.textAlign = align || 'left';
+  ctx.fillText(text, x, y);
+}
 
-/* ── 卡片绘制：drawCard(ctx, W, H, mm, side, f, extras) ──
-   mm：1mm = 多少 px（随画布 DPI 变化）；extras: {logo, qr} */
-async function drawCard(ctx, W, H, mm, side, f){
-  const logo = await loadLogo();
-  const qrMode = S.qrMode;
-  const qrOn = qrMode !== 'none' && ((side === 'back' && !S.qrFront) || (side === 'front' && S.qrFront));
-  const qr = qrOn ? qrCanvas(CD.qrPayload(qrMode, f, S.qrText), Math.round(22 * mm)) : null;
-  const bg = S.cBg, ac = S.cAccent, dk = darken(ac, .35);
-  const M = 8 * mm;                       /* 安全区 8mm（>3mm 出血要求） */
-  const FF = '"PingFang SC","Microsoft YaHei",sans-serif';
+/* ── 有效主题：模板 spec ⊕ 用户自定义配色覆盖 ── */
+function tplSpec(){ return CD.tplOf(S.tpl); }
+function frontTheme(spec){
+  const t = Object.assign({}, spec.front);
+  if (S.custom){
+    t.bg = S.cBg; t.accent = S.cAccent;
+    if (S.grad){ t.grad = [S.cAccent, darken(S.cAccent, .45)]; t.bg = S.cAccent; }
+    else delete t.grad;
+  }
+  return t;
+}
+function backTheme(spec){
+  const b = Object.assign({ ink: '#ffffff', sub: 'rgba(255,255,255,.8)', accent: '#ffffff' }, spec.back);
+  if (S.custom && S.grad) b.bg = darken(S.cAccent, .45);
+  else if (S.custom && !S.grad && S.cBg) b.bg = S.cBg;
+  return b;
+}
 
-  /* 背景 */
-  if (side === 'front' && (S.tpl === 'gradient' || S.grad)){
+/* ── 正面背景（纯色 / 渐变） ── */
+function paintFrontBg(ctx, W, H, t){
+  if (t.grad){
     const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, ac); g.addColorStop(1, darken(ac, .45));
+    g.addColorStop(0, t.grad[0]); g.addColorStop(1, t.grad[1]);
     ctx.fillStyle = g;
-  } else if (side === 'back'){
-    ctx.fillStyle = S.tpl === 'dark' ? '#111827' : (S.tpl === 'gradient' || S.grad ? darken(ac, .45) : (S.tpl === 'sideband' ? ac : bg));
-  } else if (S.tpl === 'dark'){
-    ctx.fillStyle = '#111827';
   } else {
-    ctx.fillStyle = bg;
+    ctx.fillStyle = t.bg || '#ffffff';
   }
   ctx.fillRect(0, 0, W, H);
+}
 
-  const isLightBg = side === 'front' && S.tpl !== 'dark' && S.tpl !== 'gradient' && !S.grad && S.tpl !== 'sideband';
-  const ink = (S.tpl === 'dark' || S.tpl === 'gradient' || S.grad) ? '#ffffff' : (side === 'back' && (S.tpl === 'sideband' || S.tpl === 'gradient') ? '#ffffff' : '#1f2937');
-  const sub = (S.tpl === 'dark') ? '#9ca3af' : (ink === '#ffffff' ? 'rgba(255,255,255,.85)' : '#64748b');
-  const acc = (ink === '#ffffff' && S.tpl !== 'dark') ? '#ffffff' : ac;
-
-  /* 圆角 Logo 辅助 */
-  const drawLogo = (x, y, d, round) => {
-    if (!logo) return false;
-    ctx.save();
-    ctx.beginPath();
-    if (round) ctx.arc(x + d/2, y + d/2, d/2, 0, 7);
-    else ctx.rect(x, y, d, d);
-    ctx.clip();
-    const s = Math.max(d / logo.width, d / logo.height);
-    ctx.drawImage(logo, x + (d - logo.width * s) / 2, y + (d - logo.height * s) / 2, logo.width * s, logo.height * s);
-    ctx.restore();
-    return true;
-  };
-  const initial = (f.name || f.co || 'A').trim()[0] || 'A';
-  const drawInitial = (x, y, d, circle) => {
-    ctx.save();
-    ctx.fillStyle = ink === '#ffffff' ? 'rgba(255,255,255,.22)' : ac;
-    ctx.beginPath();
-    if (circle) ctx.arc(x + d/2, y + d/2, d/2, 0, 7); else ctx.rect(x, y, d, d);
-    ctx.fill();
-    ctx.fillStyle = ink === '#ffffff' ? '#ffffff' : '#ffffff';
-    ctx.font = '700 ' + d * .52 + 'px ' + FF;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(initial, x + d/2, y + d/2 + d * .02);
-    ctx.restore();
-  };
-  const contact = CD.contactLine(f);
-  const contactShort = CD.contactLine(f, ['tel', 'mail']);
-  const contact2 = f.addr || '';
-  /* 联系行自适应字号绘制（溢出自动缩小） */
-  const paintFitted = (text, x, y, base, min, maxW, color, align) => {
-    if (!text) return;
-    const s = fitFont(ctx, text, maxW, base, min);
-    ctx.fillStyle = color;
-    ctx.font = '400 ' + s + 'px ' + FF;
-    ctx.textAlign = align || 'left';
-    ctx.fillText(text, x, y);
-  };
-
-  /* ── 正面 6 模板 ── */
-  if (side === 'front'){
-    if (S.tpl === 'minimal' || S.tpl === 'gradient' || S.tpl === 'dark'){
-      /* 左对齐：公司 / 姓名 / 职位 / 底部联系行 */
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      if (f.co){
-        ctx.fillStyle = acc; ctx.font = '700 ' + 3.6 * mm + 'px ' + FF;
-        ctx.fillText(f.co, M, M + 3.6 * mm);
+/* ── 程序化装饰图案（mm 定参，DPI 无关；预览/导出/缩略图一致） ── */
+function decorZone(at, W, H){
+  const w = W * .3, h = H * .48;
+  if (at === 'tl') return { x: 0, y: 0, w, h };
+  if (at === 'tr') return { x: W - w, y: 0, w, h };
+  if (at === 'bl') return { x: 0, y: H - h, w, h };
+  return { x: W - w, y: H - h, w, h };  /* br 默认 */
+}
+const DECOR_PAINT = {
+  dots(ctx, W, H, mm, d, t){
+    const z = decorZone(d.at, W, H);
+    const step = 3.2 * mm, dot = .8 * mm;
+    ctx.fillStyle = d.color || t.accent;
+    ctx.globalAlpha = d.opacity != null ? d.opacity : .4;
+    for (let y = z.y + step; y < z.y + z.h - dot; y += step)
+      for (let x = z.x + step; x < z.x + z.w - dot; x += step){
+        ctx.beginPath(); ctx.arc(x, y, dot / 2, 0, 7); ctx.fill();
       }
-      if (f.name){
-        const ns = fitFont(ctx, f.name, W - 2 * M - (qr ? 24 * mm : 0), 6.4 * mm, 3.6 * mm);
-        ctx.fillStyle = ink; ctx.font = '700 ' + ns + 'px ' + FF;
-        ctx.fillText(f.name, M, H / 2 + ns * .34);
-      }
-      if (f.title){
-        ctx.fillStyle = sub; ctx.font = '400 ' + 3 * mm + 'px ' + FF;
-        ctx.fillText(f.title, M, H / 2 + 6.4 * mm + 3 * mm);
-      }
-      if (S.tpl === 'minimal'){
-        ctx.fillStyle = ac; ctx.fillRect(M, H - M - 5.4 * mm, 12 * mm, .8 * mm);
-      }
-      paintFitted(contact, M, H - M - 2.4 * mm - (contact2 ? 3.4 * mm : 0), 2.5 * mm, 1.6 * mm, W - 2 * M - (qr ? 20 * mm : 0), sub);
-      paintFitted(contact2, M, H - M - 1.2 * mm, 2.5 * mm, 1.6 * mm, W - 2 * M, sub);
-    } else if (S.tpl === 'classic'){
-      /* 居中 + 细线框 */
-      ctx.strokeStyle = ac; ctx.lineWidth = .4 * mm;
-      ctx.strokeRect(4.5 * mm, 4.5 * mm, W - 9 * mm, H - 9 * mm);
-      ctx.textAlign = 'center';
-      let y = H / 2 - 8 * mm;
-      if (f.co){ ctx.fillStyle = acc; ctx.font = '700 ' + 3.4 * mm + 'px ' + FF; ctx.fillText(f.co, W / 2, y); y += 5 * mm; }
-      if (f.name){
-        const ns = fitFont(ctx, f.name, W - 2 * M, 6 * mm, 3.4 * mm);
-        ctx.fillStyle = ink; ctx.font = '700 ' + ns + 'px ' + FF;
-        ctx.fillText(f.name, W / 2, y + ns * .9); y += ns + 4.4 * mm;
-      }
-      if (f.title){ ctx.fillStyle = sub; ctx.font = '400 ' + 3 * mm + 'px ' + FF; ctx.fillText(f.title, W / 2, y); y += 4.6 * mm; }
-      ctx.fillStyle = sub; ctx.font = '400 ' + 2.5 * mm + 'px ' + FF;
-      paintFitted(contact, W / 2, H - M - (contact2 ? 5.6 * mm : 2.6 * mm), 2.5 * mm, 1.6 * mm, W - 2 * M, sub, 'center');
-      paintFitted(contact2, W / 2, H - M - 2.2 * mm, 2.5 * mm, 1.6 * mm, W - 2 * M, sub, 'center');
-    } else if (S.tpl === 'sideband'){
-      /* 左 35% 色块 + 右信息 */
-      const bw = W * .34;
-      const g = ctx.createLinearGradient(0, 0, bw, H);
-      g.addColorStop(0, ac); g.addColorStop(1, dk);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, bw, H);
-      const d = Math.min(bw * .58, H * .4);
-      const has = logo ? drawLogo((bw - d) / 2, (H - d) / 2, d, S.roundLogo) : false;
-      if (!has) drawInitial((bw - d) / 2, (H - d) / 2, d, true);
-      const rx = bw + 6 * mm;
-      ctx.textAlign = 'left';
-      if (f.name){
-        const ns = fitFont(ctx, f.name, W - rx - M, 5.6 * mm, 3 * mm);
-        ctx.fillStyle = '#1f2937'; ctx.font = '700 ' + ns + 'px ' + FF;
-        ctx.fillText(f.name, rx, H / 2 - (f.title ? 1.6 * mm : -ns * .3));
-      }
-      if (f.title){ ctx.fillStyle = '#64748b'; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, rx, H / 2 + 4.6 * mm); }
-      if (f.co){ ctx.fillStyle = ac; ctx.font = '700 ' + 3.2 * mm + 'px ' + FF; ctx.fillText(f.co, rx, H - M - 4.6 * mm - (contact ? 4 * mm : 0)); }
-      paintFitted(contactShort, rx, H - M - 1.6 * mm, 2.4 * mm, 1.5 * mm, W - rx - M, '#64748b');
-    } else if (S.tpl === 'photo'){
-      /* 左侧头像/Logo 区 + 右信息 */
-      const zone = Math.min(W * .38, H - 12 * mm);
-      const d = zone, x0 = M, y0 = (H - d) / 2;
-      const has = logo ? drawLogo(x0, y0, d, S.roundLogo) : false;
-      if (!has) drawInitial(x0, y0, d, true);
-      const rx = x0 + d + 6 * mm;
-      ctx.textAlign = 'left';
-      if (f.co){ ctx.fillStyle = ac; ctx.font = '700 ' + 3 * mm + 'px ' + FF; ctx.fillText(f.co, rx, y0 + 3 * mm); }
-      if (f.name){
-        const ns = fitFont(ctx, f.name, W - rx - M, 5.8 * mm, 3 * mm);
-        ctx.fillStyle = '#1f2937'; ctx.font = '700 ' + ns + 'px ' + FF;
-        ctx.fillText(f.name, rx, y0 + d / 2 + ns * .34);
-      }
-      if (f.title){ ctx.fillStyle = '#64748b'; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, rx, y0 + d / 2 + 6.6 * mm); }
-      paintFitted(contactShort, rx, H - M - (contact2 ? 4 * mm : 1.6 * mm), 2.4 * mm, 1.5 * mm, W - rx - M, '#64748b');
-      paintFitted(contact2, rx, H - M - 1.2 * mm, 2.4 * mm, 1.5 * mm, W - rx - M, '#64748b');
+    ctx.globalAlpha = 1;
+  },
+  rings(ctx, W, H, mm, d, t){
+    const z = decorZone(d.at, W, H);
+    ctx.strokeStyle = d.color || t.accent;
+    ctx.globalAlpha = d.opacity != null ? d.opacity : .35;
+    ctx.lineWidth = .8 * mm;
+    for (let i = 1; i <= 5; i++){
+      ctx.beginPath();
+      ctx.arc(z.x + z.w / 2, z.y + z.h / 2, i * 4.2 * mm, 0, 7);
+      ctx.stroke();
     }
-    /* 正面 QR 角标 */
-    if (qr){
-      const qs = 18 * mm;
-      ctx.drawImage(qr, W - M - qs, H - M - qs, qs, qs);
+    ctx.globalAlpha = 1;
+  },
+  diag(ctx, W, H, mm, d, t){
+    const z = decorZone(d.at, W, H);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(z.x, z.y, z.w, z.h); ctx.clip();
+    ctx.strokeStyle = d.color || t.accent;
+    ctx.globalAlpha = d.opacity != null ? d.opacity : .3;
+    ctx.lineWidth = .8 * mm;
+    const step = 3.5 * mm;
+    for (let o = -z.h; o < z.w + z.h; o += step){
+      ctx.beginPath();
+      ctx.moveTo(z.x + o, z.y);
+      ctx.lineTo(z.x + o + z.h, z.y + z.h);
+      ctx.stroke();
     }
-    return;
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  },
+  grid(ctx, W, H, mm, d, t){
+    ctx.strokeStyle = d.color || '#e2e8f0';
+    ctx.globalAlpha = d.opacity != null ? d.opacity : 1;
+    ctx.lineWidth = .3 * mm;
+    const step = 6 * mm;
+    for (let x = step; x < W; x += step){ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = step; y < H; y += step){ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  },
+  wave(ctx, W, H, mm, d, t){
+    ctx.strokeStyle = d.color || t.accent;
+    ctx.globalAlpha = d.opacity != null ? d.opacity : .35;
+    ctx.lineWidth = 1 * mm;
+    const amp = 2.4 * mm, per = 18 * mm;
+    for (let k = 0; k < 3; k++){
+      const y0 = H - (4 + k * 5) * mm;
+      ctx.beginPath();
+      for (let px = 0; px <= W; px += 2){
+        const y = y0 + Math.sin((px / per) * Math.PI * 2 + k * 1.3) * amp;
+        if (px === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  },
+  block(ctx, W, H, mm, d, t){
+    const z = decorZone(d.at, W, H);
+    ctx.fillStyle = d.color || t.accent;
+    ctx.globalAlpha = d.opacity != null ? d.opacity : .9;
+    ctx.fillRect(z.x, z.y, z.w, z.h);
+    ctx.globalAlpha = 1;
+  },
+};
+function paintDecor(ctx, W, H, mm, arr, t){
+  (arr || []).forEach(d => { const p = DECOR_PAINT[d.type]; if (p) p(ctx, W, H, mm, d, t); });
+}
+
+/* ── 布局族渲染：spec.layout 决定调用哪个 ──
+   QR 默认右下角标；seal/vertical 放左下（避开印章/竖排姓名列） */
+const QR_AT = { seal: 'bl', vertical: 'bl' };
+
+/* 左对齐正文（left / frame / 几何装饰系共用） */
+function paintLeftBody(ctx, W, H, mm, f, x, padR){
+  const t = x.t, M = 8 * mm, FF = x.FF;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  if (f.co){
+    ctx.fillStyle = t.accent; ctx.font = '700 ' + 3.6 * mm + 'px ' + FF;
+    ctx.fillText(f.co, M, M + 3.6 * mm);
   }
+  if (f.name){
+    const ns = fitFont(ctx, f.name, W - 2 * M - padR, 6.4 * mm, 3.6 * mm, FF);
+    ctx.fillStyle = t.ink; ctx.font = '700 ' + ns + 'px ' + FF;
+    ctx.fillText(f.name, M, H / 2 + ns * .34);
+  }
+  if (f.title){
+    ctx.fillStyle = t.sub; ctx.font = '400 ' + 3 * mm + 'px ' + FF;
+    ctx.fillText(f.title, M, H / 2 + 6.4 * mm + 3 * mm);
+  }
+  const contact = CD.contactLine(f);
+  paintFitted(ctx, contact, M, H - M - 2.4 * mm - (f.addr ? 3.4 * mm : 0), 2.5 * mm, 1.6 * mm, W - 2 * M - padR, t.sub, 'left', FF);
+  paintFitted(ctx, f.addr || '', M, H - M - 1.2 * mm, 2.5 * mm, 1.6 * mm, W - 2 * M - padR, t.sub, 'left', FF);
+}
 
-  /* ── 反面：整体垂直排布（Logo/公司名 → slogan → QR），计算总高居中 ── */
+const PAINT = {};
+
+/* 左对齐经典（极简白 / 深色渐变 / 几何装饰系） */
+PAINT.left = function (ctx, W, H, mm, f, spec, x){
+  const padR = x.qr && (QR_AT[spec.layout] || 'br') === 'br' ? 26 * mm : 0;
+  paintLeftBody(ctx, W, H, mm, f, x, padR);
+  /* 装饰短线：有地址行时让位（避免压字，旧版遗留问题修正） */
+  if (x.t.rule && !f.addr){
+    ctx.fillStyle = x.t.accent;
+    ctx.fillRect(8 * mm, H - 8 * mm - 5.4 * mm, 12 * mm, .8 * mm);
+  }
+};
+
+/* 居中对称（可选单/双线框） */
+PAINT.classic = function (ctx, W, H, mm, f, spec, x){
+  const t = x.t, M = 8 * mm, FF = x.FF;
+  if (t.frame){
+    ctx.strokeStyle = t.accent; ctx.lineWidth = .4 * mm;
+    ctx.strokeRect(4.5 * mm, 4.5 * mm, W - 9 * mm, H - 9 * mm);
+    if (t.frame === 'double') ctx.strokeRect(6 * mm, 6 * mm, W - 12 * mm, H - 12 * mm);
+  }
   ctx.textAlign = 'center';
-  const blocks = [];                         /* [height(mm px), draw(yTop)] */
+  let y = H / 2 - 8 * mm;
+  if (f.co){ ctx.fillStyle = t.accent; ctx.font = '700 ' + 3.4 * mm + 'px ' + FF; ctx.fillText(f.co, W / 2, y); y += 5 * mm; }
+  if (f.name){
+    const ns = fitFont(ctx, f.name, W - 2 * M, 6 * mm, 3.4 * mm, FF);
+    ctx.fillStyle = t.ink; ctx.font = '700 ' + ns + 'px ' + FF;
+    ctx.fillText(f.name, W / 2, y + ns * .9); y += ns + 4.4 * mm;
+  }
+  if (f.title){ ctx.fillStyle = t.sub; ctx.font = '400 ' + 3 * mm + 'px ' + FF; ctx.fillText(f.title, W / 2, y); y += 4.6 * mm; }
+  const contact = CD.contactLine(f);
+  paintFitted(ctx, contact, W / 2, H - M - (f.addr ? 5.6 * mm : 2.6 * mm), 2.5 * mm, 1.6 * mm, W - 2 * M, t.sub, 'center', FF);
+  paintFitted(ctx, f.addr || '', W / 2, H - M - 2.2 * mm, 2.5 * mm, 1.6 * mm, W - 2 * M, t.sub, 'center', FF);
+};
+
+/* 色带侧栏（bandCut 时右缘斜切） */
+PAINT.sideband = function (ctx, W, H, mm, f, spec, x){
+  const t = x.t, M = 8 * mm, FF = x.FF;
+  const bw = W * .34;
+  ctx.save();
+  ctx.beginPath();
+  if (t.bandCut){
+    ctx.moveTo(0, 0); ctx.lineTo(bw - 4 * mm, 0); ctx.lineTo(bw + 4 * mm, H); ctx.lineTo(0, H); ctx.closePath();
+  } else {
+    ctx.rect(0, 0, bw, H);
+  }
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, 0, bw, H);
+  g.addColorStop(0, t.accent); g.addColorStop(1, darken(t.accent, .35));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, bw + 10 * mm, H);
+  ctx.restore();
+  const d = Math.min(bw * .58, H * .4);
+  const has = drawLogoImg(ctx, x.logo, (bw - d) / 2, (H - d) / 2, d, S.roundLogo);
+  if (!has) drawInitialBadge(ctx, (bw - d) / 2, (H - d) / 2, d, true, t.accent, '#ffffff', (f.name || f.co || 'A').trim()[0] || 'A', FF);
+  const rx = bw + 6 * mm;
+  ctx.textAlign = 'left';
+  if (f.name){
+    const ns = fitFont(ctx, f.name, W - rx - M, 5.6 * mm, 3 * mm, FF);
+    ctx.fillStyle = t.ink; ctx.font = '700 ' + ns + 'px ' + FF;
+    ctx.fillText(f.name, rx, H / 2 - (f.title ? 1.6 * mm : -ns * .3));
+  }
+  if (f.title){ ctx.fillStyle = t.sub; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, rx, H / 2 + 4.6 * mm); }
+  const cs = CD.contactLine(f, ['tel', 'mail']);
+  if (f.co){ ctx.fillStyle = t.accent; ctx.font = '700 ' + 3.2 * mm + 'px ' + FF; ctx.fillText(f.co, rx, H - M - 4.6 * mm - (cs ? 4 * mm : 0)); }
+  paintFitted(ctx, cs, rx, H - M - 1.6 * mm, 2.4 * mm, 1.5 * mm, W - rx - M, t.sub, 'left', FF);
+};
+
+/* 首字徽章（Logo 优先；shape: square/circle） */
+PAINT.initial = function (ctx, W, H, mm, f, spec, x){
+  const t = x.t, M = 8 * mm, FF = x.FF;
+  const zone = Math.min(W * .38, H - 12 * mm);
+  const d = zone, x0 = M, y0 = (H - d) / 2;
+  const circle = (spec.shape || 'circle') === 'circle';
+  const has = drawLogoImg(ctx, x.logo, x0, y0, d, true);
+  if (!has) drawInitialBadge(ctx, x0, y0, d, circle, t.accent, '#ffffff', (f.name || f.co || 'A').trim()[0] || 'A', FF);
+  const rx = x0 + d + 6 * mm;
+  ctx.textAlign = 'left';
+  if (f.co){ ctx.fillStyle = t.accent; ctx.font = '700 ' + 3 * mm + 'px ' + FF; ctx.fillText(f.co, rx, y0 + 3 * mm); }
+  if (f.name){
+    const ns = fitFont(ctx, f.name, W - rx - M, 5.8 * mm, 3 * mm, FF);
+    ctx.fillStyle = t.ink; ctx.font = '700 ' + ns + 'px ' + FF;
+    ctx.fillText(f.name, rx, y0 + d / 2 + ns * .34);
+  }
+  if (f.title){ ctx.fillStyle = t.sub; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, rx, y0 + d / 2 + 6.6 * mm); }
+  const cs = CD.contactLine(f, ['tel', 'mail']);
+  paintFitted(ctx, cs, rx, H - M - (f.addr ? 4 * mm : 1.6 * mm), 2.4 * mm, 1.5 * mm, W - rx - M, t.sub, 'left', FF);
+  paintFitted(ctx, f.addr || '', rx, H - M - 1.2 * mm, 2.4 * mm, 1.5 * mm, W - rx - M, t.sub, 'left', FF);
+};
+
+/* 中式印章（kai 字体、右下印章、细装饰线） */
+PAINT.seal = function (ctx, W, H, mm, f, spec, x){
+  const t = x.t, M = 8 * mm, FF = x.FF;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  if (f.co){
+    ctx.fillStyle = t.accent; ctx.font = '700 ' + 3 * mm + 'px ' + FF;
+    ctx.fillText(f.co, M, M + 3 * mm);
+  }
+  ctx.strokeStyle = t.accent;
+  ctx.globalAlpha = .3; ctx.lineWidth = .3 * mm;
+  ctx.beginPath(); ctx.moveTo(M, M + 4.6 * mm); ctx.lineTo(W - M, M + 4.6 * mm); ctx.stroke();
+  ctx.globalAlpha = 1;
+  if (f.name){
+    const ns = fitFont(ctx, f.name, W - 2 * M, 7 * mm, 4 * mm, FF);
+    ctx.fillStyle = t.ink; ctx.font = '700 ' + ns + 'px ' + FF;
+    ctx.fillText(f.name, M, H * .52 + ns * .3);
+  }
+  if (f.title){ ctx.fillStyle = t.sub; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, M, H * .52 + 6.8 * mm); }
+  /* 右下印章（微倾斜 + 内框 + 公司/姓名首字） */
+  const sd = Math.min(15 * mm, W * .22);
+  const sx = W - M - sd, sy = H - M - sd;
+  ctx.save();
+  ctx.translate(sx + sd / 2, sy + sd / 2);
+  ctx.rotate(-.06);
+  ctx.fillStyle = t.accent;
+  rrPath(ctx, -sd / 2, -sd / 2, sd, sd, 1.6 * mm);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = .5 * mm;
+  rrPath(ctx, -sd * .36, -sd * .36, sd * .72, sd * .72, .9 * mm);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 ' + sd * .42 + 'px ' + FF;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText((f.co || f.name || '印').trim()[0] || '印', 0, sd * .02);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+  /* 底部联系行（避开印章宽度） */
+  paintFitted(ctx, CD.contactLine(f), M, H - M - 1.4 * mm, 2.4 * mm, 1.5 * mm, W - 2 * M - sd - 3 * mm, t.sub, 'left', FF);
+};
+
+/* 竖排中式（姓名竖排右列 + 分隔线 + 左区信息；横竖版通用） */
+PAINT.vertical = function (ctx, W, H, mm, f, spec, x){
+  const t = x.t, M = 8 * mm, FF = x.FF;
+  const chars = Array.from(f.name || '');
+  const ns = chars.length ? Math.min(7 * mm, (H - 2 * M) / chars.length / 1.18) : 0;
+  const colX = W - M - (ns || 7 * mm);          /* 姓名列左缘 */
+  if (chars.length){
+    ctx.fillStyle = t.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    chars.forEach((ch, i) => {
+      ctx.font = '700 ' + ns + 'px ' + FF;
+      ctx.fillText(ch, colX + ns / 2, M + ns * 1.18 * (i + .62));
+    });
+    ctx.textBaseline = 'alphabetic';
+  }
+  if (f.title){
+    const ts = Math.min(2.8 * mm, ns * .5);
+    const tx = colX - ts * 1.4;
+    ctx.fillStyle = t.sub; ctx.textAlign = 'center';
+    Array.from(f.title).forEach((ch, i) => {
+      ctx.font = '400 ' + ts + 'px ' + FF;
+      ctx.fillText(ch, tx, M + ts * 1.45 * (i + .8));
+    });
+  }
+  /* 分隔竖线 */
+  ctx.strokeStyle = t.accent; ctx.lineWidth = .5 * mm;
+  ctx.globalAlpha = .5;
+  const lx = colX - (f.title ? 5 * mm : 3.4 * mm);
+  ctx.beginPath(); ctx.moveTo(lx, M); ctx.lineTo(lx, H - M); ctx.stroke();
+  ctx.globalAlpha = 1;
+  /* 左区横排 */
+  ctx.textAlign = 'left';
+  const maxW = lx - M - 2 * mm;
+  if (f.co){ ctx.fillStyle = t.accent; ctx.font = '700 ' + 3.4 * mm + 'px ' + FF; ctx.fillText(f.co, M, M + 3.4 * mm); }
+  if (f.slogan) paintFitted(ctx, f.slogan, M, H / 2, 3 * mm, 2 * mm, maxW, t.sub, 'left', FF);
+  paintFitted(ctx, CD.contactLine(f), M, H - M - 1.4 * mm, 2.4 * mm, 1.5 * mm, maxW, t.sub, 'left', FF);
+};
+
+/* 线框极简（全卡内框 + 四角 L 角标 + 左对齐正文） */
+PAINT.frame = function (ctx, W, H, mm, f, spec, x){
+  const t = x.t;
+  ctx.strokeStyle = t.accent; ctx.lineWidth = .4 * mm;
+  ctx.strokeRect(4.5 * mm, 4.5 * mm, W - 9 * mm, H - 9 * mm);
+  ctx.lineWidth = 1.1 * mm;
+  const o = 4.5 * mm, L = 4.5 * mm;
+  [[o, o, 1, 1], [W - o, o, -1, 1], [o, H - o, 1, -1], [W - o, H - o, -1, -1]].forEach(([cx, cy, sx, sy]) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + sy * L);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + sx * L, cy);
+    ctx.stroke();
+  });
+  const padR = x.qr ? 26 * mm : 0;
+  paintLeftBody(ctx, W, H, mm, f, x, padR);
+};
+
+/* 分割结构（splitStyle: top / diag / arc / right） */
+PAINT.split = function (ctx, W, H, mm, f, spec, x){
+  const t = x.t, M = 8 * mm, FF = x.FF;
+  const st = spec.splitStyle || 'top';
+  const tc = t.topColor || t.accent;
+  ctx.save();
+  ctx.beginPath();
+  if (st === 'top') ctx.rect(0, 0, W, H * .42);
+  else if (st === 'diag'){
+    ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * .30); ctx.lineTo(0, H * .44); ctx.closePath();
+  } else if (st === 'arc'){
+    ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H * .34);
+    ctx.quadraticCurveTo(W * .5, H * .58, 0, H * .30);
+    ctx.closePath();
+  } else {
+    ctx.rect(W - W * .3, 0, W * .3, H);
+  }
+  ctx.clip();
+  if (st === 'right'){
+    const g = ctx.createLinearGradient(W * .7, 0, W, 0);
+    g.addColorStop(0, tc); g.addColorStop(1, darken(tc, .3));
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = tc;
+  }
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const contact = CD.contactLine(f, ['tel', 'mail']);
+  if (st === 'right'){
+    /* 右色块内首字 */
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 ' + 8 * mm + 'px ' + FF;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText((f.name || f.co || 'A').trim()[0] || 'A', W - W * .15, H / 2);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    const maxW = W * .7 - 2 * M;
+    if (f.co){ ctx.fillStyle = tc; ctx.font = '700 ' + 3.2 * mm + 'px ' + FF; ctx.fillText(f.co, M, M + 3.2 * mm); }
+    if (f.name){
+      const ns = fitFont(ctx, f.name, maxW, 5.8 * mm, 3 * mm, FF);
+      ctx.fillStyle = t.ink; ctx.font = '700 ' + ns + 'px ' + FF;
+      ctx.fillText(f.name, M, H / 2 + ns * .3);
+    }
+    if (f.title){ ctx.fillStyle = t.sub; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF; ctx.fillText(f.title, M, H / 2 + 6.8 * mm); }
+    paintFitted(ctx, contact, M, H - M - (f.addr ? 4 * mm : 1.6 * mm), 2.4 * mm, 1.5 * mm, maxW, t.sub, 'left', FF);
+    paintFitted(ctx, f.addr || '', M, H - M - 1.2 * mm, 2.4 * mm, 1.5 * mm, maxW, t.sub, 'left', FF);
+  } else {
+    const topH = st === 'top' ? H * .42 : (st === 'diag' ? H * .40 : H * .36);
+    if (f.co){
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + 3.6 * mm + 'px ' + FF;
+      ctx.fillText(f.co, M, topH / 2 + 1.4 * mm);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.font = '700 ' + 5.6 * mm + 'px ' + FF;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText((f.name || 'A').trim()[0] || 'A', M + 6 * mm, topH / 2);
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    }
+    const padR = x.qr ? 26 * mm : 0;
+    const ny = topH + 6.2 * mm;
+    if (f.name){
+      const ns = fitFont(ctx, f.name, W - 2 * M - padR, 5.8 * mm, 3.2 * mm, FF);
+      ctx.fillStyle = t.ink; ctx.font = '700 ' + ns + 'px ' + FF;
+      ctx.fillText(f.name, M, ny + ns * .3);
+      if (f.title){
+        ctx.fillStyle = t.sub; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF;
+        ctx.fillText(f.title, M, ny + ns * .3 + 4.6 * mm);
+      }
+    } else if (f.title){
+      ctx.fillStyle = t.sub; ctx.font = '400 ' + 2.8 * mm + 'px ' + FF;
+      ctx.fillText(f.title, M, ny + 3 * mm);
+    }
+    paintFitted(ctx, f.addr || '', M, H - M - (contact ? 5.6 * mm : 1.4 * mm), 2.4 * mm, 1.5 * mm, W - 2 * M - padR, t.sub, 'left', FF);
+    paintFitted(ctx, contact, M, H - M - 1.4 * mm, 2.4 * mm, 1.5 * mm, W - 2 * M - padR, t.sub, 'left', FF);
+  }
+};
+
+/* ── 反面：整体垂直排布（Logo/公司名 → slogan/地址 → QR），计算总高居中 ── */
+function paintBack(ctx, W, H, mm, f, spec, x){
+  const bt = x.t, M = 8 * mm, FF = x.FF;
+  const logo = x.logo, qr = x.qr;
+  ctx.fillStyle = bt.bg;
+  ctx.fillRect(0, 0, W, H);
+  if (bt.decor) paintDecor(ctx, W, H, mm, bt.decor, bt);
+  const ink = bt.ink || '#ffffff';
+  const sub = bt.sub || 'rgba(255,255,255,.8)';
+  ctx.textAlign = 'center';
   const logoBlock = logo ? Math.min(H * .3, 20 * mm) : 0;
-  const coSize = f.co ? fitFont(ctx, f.co, W - 2 * M, 6.4 * mm, 3.4 * mm) : 0;
+  const coSize = f.co ? fitFont(ctx, f.co, W - 2 * M, 6.4 * mm, 3.4 * mm, FF) : 0;
   const initD = 16 * mm;
   const headH = logo ? logoBlock + 5 * mm : (f.co ? coSize * 1.35 + 5 * mm : initD + 5 * mm);
-  const slSize = f.slogan ? fitFont(ctx, f.slogan, W - 2 * M, 3.6 * mm, 2.4 * mm) : 0;
+  const slSize = f.slogan ? fitFont(ctx, f.slogan, W - 2 * M, 3.6 * mm, 2.4 * mm, FF) : 0;
   const adSize = (f.addr && !f.slogan) ? 2.6 * mm : 0;
   const midH = (slSize ? slSize * 1.5 + 4 * mm : 0) + (adSize ? adSize * 1.5 + 3 * mm : 0);
   const qrModeOn = !!qr;
@@ -696,14 +1222,14 @@ async function drawCard(ctx, W, H, mm, side, f){
   let yTop = (H - (headH + midH + (qrModeOn ? qrH + gap1 : 0))) / 2;
   /* 头部：Logo / 公司名 / 首字母 */
   if (logo){
-    drawLogo((W - logoBlock) / 2, yTop, logoBlock, S.roundLogo);
+    drawLogoImg(ctx, logo, (W - logoBlock) / 2, yTop, logoBlock, S.roundLogo);
     yTop += logoBlock + 5 * mm;
   } else if (f.co){
     ctx.fillStyle = ink; ctx.font = '700 ' + coSize + 'px ' + FF;
     ctx.fillText(f.co, W / 2, yTop + coSize);
     yTop += coSize * 1.35 + 5 * mm;
   } else {
-    drawInitial(W / 2 - initD / 2, yTop, initD, true);
+    drawInitialBadge(ctx, W / 2 - initD / 2, yTop, initD, true, 'rgba(255,255,255,.22)', '#ffffff', (f.name || f.co || 'A').trim()[0] || 'A', FF);
     yTop += initD + 5 * mm;
   }
   /* 中部：slogan / 地址 */
@@ -720,6 +1246,33 @@ async function drawCard(ctx, W, H, mm, side, f){
   /* QR 贴尾居中 */
   if (qr){
     ctx.drawImage(qr, (W - qrH) / 2, yTop + gap1, qrH, qrH);
+  }
+}
+
+/* ── 卡片绘制入口：drawCard(ctx, W, H, mm, side, f) ──
+   spec 驱动：正面 = 背景 + 装饰 + 布局族；反面 = 统一排布。预览/导出/缩略图同源 */
+async function drawCard(ctx, W, H, mm, side, f){
+  const spec = tplSpec();
+  const logo = await loadLogo();
+  const qrMode = S.qrMode;
+  const qrOn = qrMode !== 'none' && ((side === 'back' && !S.qrFront) || (side === 'front' && S.qrFront));
+  const qr = qrOn ? qrCanvas(CD.qrPayload(qrMode, f, S.qrText), Math.round(22 * mm)) : null;
+  const FF = famOf(spec);
+  const M = 8 * mm;                       /* 安全区 8mm（>3mm 出血要求） */
+  if (side === 'front'){
+    const t = frontTheme(spec);
+    paintFrontBg(ctx, W, H, t);
+    paintDecor(ctx, W, H, mm, t.decor, t);
+    (PAINT[spec.layout] || PAINT.left)(ctx, W, H, mm, f, spec, { logo, qr, t, FF });
+    /* 正面 QR 角标 */
+    if (qr){
+      const qs = 18 * mm;
+      const at = QR_AT[spec.layout] || 'br';
+      const qx = at === 'bl' ? M : W - M - qs;
+      ctx.drawImage(qr, qx, H - M - qs, qs, qs);
+    }
+  } else {
+    paintBack(ctx, W, H, mm, f, spec, { logo, qr, t: backTheme(spec), FF });
   }
 }
 
@@ -889,7 +1442,7 @@ $('jsonInput').addEventListener('change', () => {
       const j = JSON.parse(r.result);
       if (!j.fields) throw new Error('bad');
       S = Object.assign(JSON.parse(JSON.stringify(DEF)), j);
-      fillForm(); syncDesign(); render();
+      fillForm(); syncCustomUI(); buildTplGroups(); buildTplWall(); render();
       notice('设计已导入', 'ok');
     } catch(e){ notice('JSON 格式不对：请用本工具导出的设计文件', 'err'); }
   };
@@ -919,14 +1472,61 @@ FIELDS.forEach(k => {
 });
 $('sizeSel').innerHTML = CD.SIZES.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('');
 $('sizeSel').value = S.size;
-$('sizeSel').onchange = () => { S.size = $('sizeSel').value; render(); };
+$('sizeSel').onchange = () => { S.size = $('sizeSel').value; render(); buildTplWall(); };
 $('oriSeg').querySelectorAll('.sb').forEach(b => b.classList.toggle('on', b.dataset.v === S.ori));
 $('oriSeg').querySelectorAll('.sb').forEach(b => b.onclick = () => {
   $('oriSeg').querySelectorAll('.sb').forEach(x => x.classList.toggle('on', x === b));
-  S.ori = b.dataset.v; render();
+  S.ori = b.dataset.v; render(); buildTplWall();
 });
-$('tplSel').value = S.tpl;
-$('tplSel').onchange = () => { S.tpl = $('tplSel').value; render(); };
+/* ── 模板墙（G-069）：分组筛选 + 缩略图墙，点选即换模板 ── */
+S.tpl = CD.TPL[S.tpl] ? S.tpl : (CD.TPL_ALIAS[S.tpl] || 'minimal');   /* 旧 id 规范化 */
+let tplGroup = '全部';
+function buildTplGroups(){
+  const gs = ['全部'].concat(CD.tplGroups());
+  $('tplGroups').innerHTML = gs.map(g =>
+    '<button type="button" data-g="' + g + '" class="' + (g === tplGroup ? 'on' : '') + '">' + g + '</button>').join('');
+  $('tplGroups').querySelectorAll('button').forEach(b => {
+    b.onclick = () => { tplGroup = b.dataset.g; buildTplGroups(); buildTplWall(); };
+  });
+}
+function buildTplWall(){
+  const { w: cw, h: ch } = CD.sizeOf(S.size, S.ori);
+  const wall = $('tplWall');
+  wall.innerHTML = '';
+  const f = fields();
+  const TH = 54;
+  Object.keys(CD.TPL).forEach(id => {
+    if (tplGroup !== '全部' && CD.TPL[id].group !== tplGroup) return;
+    const spec = CD.TPL[id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tpl-card' + (S.tpl === id ? ' on' : '');
+    btn.title = spec.name + ' · ' + spec.group;
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(24, Math.round(TH * cw / ch));
+    cv.height = TH;
+    const g = cv.getContext('2d');
+    try {
+      const mm0 = cv.width / cw;
+      paintFrontBg(g, cv.width, cv.height, spec.front);
+      paintDecor(g, cv.width, cv.height, mm0, spec.front.decor, spec.front);
+      (PAINT[spec.layout] || PAINT.left)(g, cv.width, cv.height, mm0, f, spec,
+        { logo: null, qr: null, t: Object.assign({}, spec.front), FF: famOf(spec) });
+    } catch(e){ /* 缩略图绘制失败不阻塞选择 */ }
+    btn.appendChild(cv);
+    const sp = document.createElement('span');
+    sp.textContent = spec.name;
+    btn.appendChild(sp);
+    btn.onclick = () => { S.tpl = id; buildTplWall(); render(); };
+    wall.appendChild(sp && btn);
+  });
+}
+buildTplGroups();
+/* ── 自定义配色（覆盖模板默认） ── */
+$('cCustom').checked = S.custom;
+function syncCustomUI(){ $('customColors').style.display = S.custom ? '' : 'none'; }
+$('cCustom').addEventListener('change', () => { S.custom = $('cCustom').checked; syncCustomUI(); render(); });
+syncCustomUI();
 $('cBg').value = S.cBg;
 $('cAccent').value = S.cAccent;
 $('cBg').addEventListener('input', () => { S.cBg = $('cBg').value; render(); });
@@ -991,7 +1591,7 @@ $('dlBackPng').onclick = () => dlPng(300, 'back');
 /* ── 使用引导（docs/26 §10）：5 步 ── */
 const GUIDE = [
   { sel: '#fName', t: '填名片信息', d: '姓名必填，其余可选；空字段自动从卡片上移除；信息自动存本机 localStorage，刷新不丢。' },
-  { sel: '#tplSel', t: '选模板与尺寸', d: '6 款模板 × 5 种国际标准尺寸（中国 90×54mm 等）横竖自适应；品牌色、渐变、Logo 在下方调整。' },
+  { sel: '#tplWall', t: '选模板与尺寸', d: '36 款精选模板按行业分组，缩略图用你的信息实时渲染，点选即换；5 种国际标准尺寸（中国 90×54mm 等）横竖自适应；勾选「自定义配色」可覆盖模板默认色。' },
   { sel: '#cvBack', t: '正反面实时预览', d: '反面默认放 Logo/公司名 + Slogan；vCard 二维码扫一扫即可存进手机通讯录（可勾选放到正面角标）。' },
   { sel: '#pdfBtn', t: '印刷 PDF / A4 十联', d: '送印厂用「印刷 PDF」（3mm 出血+裁切标记）；家用打印用「A4 十联裁切打印」，打印时选 100% 实际大小。' },
   { sel: '#vcfBtn', t: 'PNG / vCard / 设计', d: '300/600 DPI PNG 可直接上传线上印刷；.vcf 电子名片发给对方；设计 JSON 导出导入换设备不丢。全部在本机浏览器处理、不上传服务器，导出无水印。' },
@@ -1060,6 +1660,7 @@ fillForm();
   }
 })();
 $('qrTextRow').style.display = S.qrMode === 'text' ? '' : 'none';
+buildTplWall();                           /* 表单回填后首次构建模板墙（示例信息入缩略图） */
 (async () => {
   if (S.qrMode !== 'none') await ensureQR();
   render();
@@ -1070,9 +1671,9 @@ $('qrTextRow').style.display = S.qrMode === 'text' ? '' : 'none';
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication",
  "name":"名片生成器 - AI打工人工具箱","applicationCategory":"DesignApplication","operatingSystem":"Web",
- "description":"免费在线名片生成器：6 款模板 × 5 种国际标准尺寸正反面设计，Logo、品牌色、渐变、vCard 二维码，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，信息不上传，无水印无注册。",
+ "description":"免费在线名片生成器：36 款精选模板（8 大布局 × 行业分组）× 5 种国际标准尺寸正反面设计，Logo、自定义配色、vCard 二维码，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，信息不上传，无水印无注册。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
- "featureList":["6 款模板：极简/商务经典/色块侧栏/深色/头像型/渐变","5 种国际尺寸：中国90×54、欧标85×55、美标3.5×2in、日本91×55、俄韩巴90×50，横竖自适应","正反面设计，反面 Logo/公司名+Slogan","vCard 二维码扫码存联系人，5 种 QR 模式","印刷 PDF：3mm 出血+四角裁切标记，毫米精确页面","A4 十联裁切打印（带裁切导轨）","300/600 DPI PNG 导出，无水印","vCard .vcf 电子名片文件","设计 JSON 导出导入，localStorage 自动保存 · 本机处理不上传"],
+ "featureList":["36 款精选模板：通用商务/色带侧栏/居中对称/分割结构/首字徽章/中式风格/创意几何/深色系，缩略图墙点选即换","8 大布局族 + 程序化装饰图案（点阵/圆环/斜纹/网格/波纹）","5 种国际尺寸：中国90×54、欧标85×55、美标3.5×2in、日本91×55、俄韩巴90×50，横竖自适应","自定义配色覆盖模板默认色","正反面设计，反面 Logo/公司名+Slogan","vCard 二维码扫码存联系人，5 种 QR 模式","印刷 PDF：3mm 出血+四角裁切标记，毫米精确页面","A4 十联裁切打印（带裁切导轨）","300/600 DPI PNG 导出，无水印","vCard .vcf 电子名片文件","设计 JSON 导出导入，localStorage 自动保存 · 本机处理不上传"],
  "inLanguage":"zh-CN"}
 </script>
 <script type="application/ld+json">
