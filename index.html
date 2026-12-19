@@ -155,7 +155,17 @@
   footer .priv::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
   footer .cp{font-family:var(--mono)}
 
-  /* ── 联系开发者：左侧小拉手 + 点击弹出微信名片 ── */
+  /* ── 联系开发者：大屏默认展开名片，中小屏拉手，移动端底部胶囊 ── */
+  .contact-panel{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:60;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:14px 12px 10px;width:158px;text-align:center;
+    box-shadow:0 4px 16px rgba(15,23,42,.10)}
+  .contact-panel h4{font-size:13px;line-height:1.5;margin-bottom:9px;letter-spacing:.03em;font-weight:700}
+  .contact-panel img{width:100%;height:auto;border-radius:6px;display:block;border:1px solid var(--line)}
+  .contact-panel p{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .contact-panel .x{position:absolute;right:0;top:0;border:none;background:none;cursor:pointer;
+    color:var(--muted);font-size:15px;line-height:1;padding:7px}
+  .contact-panel .x:hover{color:var(--ink)}
   .contact-tab{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:60;
     display:flex;flex-direction:column;align-items:center;gap:7px;
     background:var(--card);border:1px solid var(--line);border-left:none;
@@ -203,7 +213,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite",
  "name":"AI 打工人工具箱","url":"https://aidagongren.com/",
- "description":"免费在线图片与文档处理工具合集：加水印、压缩、裁剪旋转、拼图与自由拼图、打码、EXIF 清除、favicon 生成、PDF 合并拆分加水印去水印涂黑遮挡表单填写页码转图片压缩拼版签名、报价单送货单收据装箱单报销单对账单工资条等九种单据生成、发票台账（数电票 XML 去重汇总导出）、报销图片/凭证整理（A5 分块可裁切导出 Word）、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册。",
+ "description":"免费在线图片与文档处理工具合集：加水印、压缩、裁剪旋转、拼图与自由拼图、打码、EXIF 清除、PDF 合并拆分加水印去水印涂黑遮挡表单填写页码转图片压缩拼版签名、报价单送货单收据装箱单报销单对账单工资条等九种单据生成、发票台账（数电票 XML 去重汇总导出）、报销图片/凭证整理（A5 分块可裁切导出 Word）、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册。",
  "inLanguage":"zh-CN"}
 </script>
 <script type="application/ld+json">
@@ -362,7 +372,13 @@
   </section>
 </main>
 
-<!-- 联系开发者：左侧拉手（手机端在屏幕底部），点开微信名片弹层 -->
+<!-- 联系开发者：大屏（≥1440px）默认展开左侧名片；中小屏拉手、移动端底部胶囊，点开微信名片弹层 -->
+<div class="contact-panel" id="contactPanel" hidden>
+  <button class="x" id="contactPanelClose" type="button" aria-label="收起联系开发者">×</button>
+  <h4>微信扫码<br>联系开发者</h4>
+  <img src="./assets/wechat-contact.jpg" alt="开发者微信二维码，扫码添加好友" loading="lazy" width="420" height="620">
+  <p>功能建议 · 问题反馈<br>定制需求</p>
+</div>
 <button class="contact-tab" id="contactTab" type="button" aria-haspopup="dialog" aria-controls="contactMask">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3c-1.5 0-2.9-.3-4.1-.9L3 20l1.2-4.2A8 8 0 0 1 3.5 11.5 8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z"/><circle cx="9" cy="11.5" r="1"/><circle cx="15" cy="11.5" r="1"/></svg>
   <span class="vt">联系开发者</span>
@@ -385,14 +401,21 @@
 
 
 <script>
-/* 联系开发者：拉手/胶囊 → 微信名片弹层；点遮罩或 × 或 Esc 关闭 */
+/* 联系开发者：≥1440px 大屏默认展开左侧名片（可收起）；中小屏拉手/移动端胶囊 → 微信名片弹层 */
 (function(){
   var tab = document.getElementById('contactTab');
   var mask = document.getElementById('contactMask');
-  if (!tab || !mask) return;
+  var panel = document.getElementById('contactPanel');
+  if (!tab || !mask || !panel) return;
+  var big = window.matchMedia('(min-width: 1440px)');
   function open(){ mask.hidden = false; document.getElementById('contactClose').focus(); }
   function close(){ mask.hidden = true; tab.focus(); }
-  tab.addEventListener('click', open);
+  function expand(){ panel.hidden = false; tab.hidden = true; }
+  function collapse(){ panel.hidden = true; tab.hidden = false; }
+  (big.matches ? expand : collapse)(); /* 大屏默认展开，无需点击 */
+  big.addEventListener('change', function(e){ e.matches ? expand() : collapse(); });
+  tab.addEventListener('click', function(){ big.matches ? expand() : open(); });
+  document.getElementById('contactPanelClose').addEventListener('click', collapse);
   document.getElementById('contactClose').addEventListener('click', close);
   mask.addEventListener('click', function(e){ if (e.target === mask) close(); });
   document.addEventListener('keydown', function(e){
