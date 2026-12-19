@@ -4,14 +4,34 @@
 
 核心卖点：零上传隐私安全 / 打开即用零安装 / 全部免费。
 
+首页按文件类型分区：图片 / PDF / Word / Excel / 单据 / 财务&报销 / 文本与开发 / 其他。
+
 ## 图片工具
 
-- [图片加水印](https://aidagongren.com/watermark/)：文字/Logo 水印、平铺密度可调、批量导出
-- [图片压缩改尺寸](https://aidagongren.com/compress/)：压缩体积、改尺寸、JPEG/PNG/WebP 互转，导出前可见体积对比
-- [批量裁剪旋转](https://aidagongren.com/transform/)：拖框裁剪、旋转翻转、边框圆角背景板
+- [图片处理工作台](https://aidagongren.com/studio/)：PS 式三区编辑器（左功能、中画布、右参数），加水印（文字/Logo、平铺/单个、拖拽定位）、打码马赛克、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看拍摄时间、设备、GPS 定位，导出自动抹除）、图片转 PDF（单图 1 页/多图逐页）、多图批量 ZIP 导出；深链 `?tool=watermark|mosaic|crop|rotate|resize|exif|pdf`
 - [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、自由拼图（拖动/缩放/旋转/图层）、九宫格切图
-- [图片打码](https://aidagongren.com/mosaic/)：矩形选区马赛克/局部模糊，多选区可撤销
-- EXIF 隐私检查已并入[图片处理工作台](https://aidagongren.com/studio/?tool=exif)（与打码、水印、裁剪同一编辑器）：查看拍摄时间、设备、GPS 定位等元信息，GPS 含位置隐私红色警示；导出走 Canvas 全新编码，EXIF/GPS 全部不会写入导出件
+- 旧独立页（[图片加水印](https://aidagongren.com/watermark/)、[图片压缩改尺寸](https://aidagongren.com/compress/)、[批量裁剪旋转](https://aidagongren.com/transform/)、[图片打码](https://aidagongren.com/mosaic/)）已并入图片处理工作台，链接自动跳转。
+
+## PDF 工具
+
+- [PDF 处理](https://aidagongren.com/pdf-studio/)（原：PDF 工作台）：按单一功能命名的 PDF 工具，入口一目了然——合并 PDF（多文件按顺序合成一个）、拆分 PDF（按页码范围或全部拆单页 ZIP）、加水印（文字/图片、平铺/单个、范围边距）、**去水印**（先检测每页内容流：水印为「文字指令」时列出候选——跨页重复/斜排/大字号/浅色短文本——勾选后整段删除文字指令与水印/图章注释；水印印在图片里或扫描件会如实提示「去不掉」，不破坏原文件）、**涂黑遮挡**（识别文字层里的手机号/身份证号/银行卡号/统一社会信用代码/邮箱/¥金额/日期并默认勾选，可加自定义词与预览拖拽框选；涂黑页整页重渲染后填黑，遮盖处文字彻底删除不可复制，未涂黑页原样复制保留文字层）、加页码（页码/贝茨编号）、PDF 转图片（72/96/150/300 DPI、页码范围）、提取文字图片、压缩（DPI 档位与自定义画质）、**表单填写**（读取 PDF 表单域——文本/复选/单选/下拉，中文按 /V+NeedAppearances 保真，可选压平，只导出所选文件）、**拼版打印**（一页印 2/4/6/9 张，A4/A3 横纵、间距与边距可调、可选裁切边框，等比缩放居中且保留文字层）、电子签名（拖放定位、缩放、透明度、多枚盖章）。深链 `?tool=merge|split|watermark|unwm|redact|form|number|toimg|extract|compress|nup|sign|meta`
+- 旧版独立页（[PDF 合并拆分](https://aidagongren.com/pdf-merge/)、[PDF 加水印页码](https://aidagongren.com/pdf-stamp/)、[PDF 转图片](https://aidagongren.com/pdf-to-image/)、[图片转 PDF](https://aidagongren.com/image-to-pdf/)、[PDF 压缩](https://aidagongren.com/pdf-compress/)、[PDF 提取](https://aidagongren.com/pdf-extract/)、[PDF 电子签名](https://aidagongren.com/pdf-sign/)）已全部并入对应工作台，链接自动跳转。
+
+## Word 工具
+
+- [Word模板批量生成](https://aidagongren.com/word-merge/)：上传含 {{字段名}} 占位符的 docx 模板 + Excel/CSV 名单，一键批量填充生成合同、通知、证明等文档并打包 zip 下载；支持跨 run 占位符、字段匹配检查、首份预览抽检；模板格式原样保留，全部本机处理
+- [Markdown 转 Word](https://aidagongren.com/md-to-docx/)：Markdown 渲染为 docx 文档（标题/列表/表格/代码块），本地转换不上传
+
+## Excel 工具
+
+- [Excel批量处理](https://aidagongren.com/excel-tools/)：五个子工具——多表合并（列并集对齐+来源列）、按列拆分（多 sheet 或多文件 zip）、按键列去重、两表比对（仅A有/仅B有/两边都有，键列匹配）、**敏感信息脱敏**（自动识别手机号/身份证/银行卡/邮箱/姓名五类列，依据列名关键词与内容特征；每列可选遮蔽规则——保留前3后4/前4后4/前6后4/仅后4/仅首字/全遮/跳过；导出脱敏副本 xlsx，原文件不受影响，遮蔽内容无法还原）；xlsx/csv 导入，结果导出 Excel
+- [工资条批量生成](https://aidagongren.com/pay-slip/)：Excel/CSV 工资名册导入，任意列数自适应，逐人生成工资条卡片（抬头/姓名/字段明细/实发大字），A4 每页 2/3/4/6 条带虚线裁切线，可选金额打码，打印存 PDF 或导出 Word；工资数据不出设备
+- [CSV/JSON/YAML 互转](https://aidagongren.com/table-convert/)：CSV、Excel、JSON、YAML 四种格式两两互转，本地解析
+
+## 单据处理（原：单据工坊）
+
+- [单据处理](https://aidagongren.com/quote/)：一页九单在线生成报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条——表单填写、行项目自动算金额、自动合计与中文大写金额（央行票据规则）、单据编号自动生成（QT/SH/RC/PL/BX/YJ/PO/DZ/GZ+日期+序号）、多公司抬头预设、A4 实时预览；报销单自动统计单据张数、对账单支持期初余额与滚动余额、工资条支持 Excel/CSV 批量导入（表头含姓名即可，应发工资/基本工资自动识别，一页 6 条带裁切线）；打印对话框「另存为 PDF」输出文字可复制的单据（系统字体渲染），SheetJS 导出 Excel；localStorage 自动存草稿，单据 JSON 可导出给同事改；全部本地处理
+- [跟单工作台](https://aidagongren.com/order-bill/)：导入订单表（xlsx/csv）自动列映射为台账，交货日期自动算超期（红）/3 日内到期（橙）状态，完成状态本地保存；按客户一键生成对账单（明细+合计+中文大写金额）或送货单，A4 打印存 PDF 或导出 Word
 
 ## 财务&报销
 
@@ -19,17 +39,15 @@
 - [报销图片/凭证整理](https://aidagongren.com/voucher/)：付款截图、购买记录截图、发票图片或发票 PDF 批量导入——支持点击选择、拖拽、**Ctrl+V 直接粘贴**（微信/QQ 截图、Win+Shift+S、文件管理器复制均可，无意义剪贴板命名自动改为「粘贴_N」）；自动识别发票与截图（PDF 按发票；宽高比 1.2~2.6 判发票，竖长判截图，可手动改判，发票=单独占 1 块、截图=并排拼块），按上传顺序 / 拍摄时间（EXIF）/ 手动排序；纸张 A4（默认）/ A5 直接 / Letter；默认「A5 分块」排版：A4 上下两块 + 虚线裁切线，发票 1 张占 1 块、截图自动 3~5 张挤 1 块（可固定 3/4/5），每块自动标「附件 N」（前缀与起始号可改）；画布点击图片放大查看并录入金额、右键切换凭证/发票类型，支持拖拽排序与全屏模式；打印对话框「另存为 PDF」或一键导出 Word（.docx，纸面同源、行间虚线即裁切线，Word/WPS 直接打印）；文件全部本机处理不持久化
 - [发票台账](https://aidagongren.com/invoice-ledger/)：批量导入数电发票（全电发票）XML 或 JSON，自动提取发票号码、开票日期、销售方、购买方、不含税金额、税额、价税合计与项目摘要，按发票号码自动去重，按日期倒序汇总为台账，一键导出带 UTF-8 BOM 的 CSV（Excel 双击即开，末行合计）；只读 XML/JSON，PDF/OFD 版式发票需先在开票平台下载 XML；全部本地解析不上传
 
-## PDF 工具
+## 文本与开发工具
 
-- [PDF 处理](https://aidagongren.com/pdf-studio/)（原：PDF 工作台）：按单一功能命名的 PDF 工具，入口一目了然——合并 PDF（多文件按顺序合成一个）、拆分 PDF（按页码范围或全部拆单页 ZIP）、加水印（文字/图片、平铺/单个、范围边距）、**去水印**（先检测每页内容流：水印为「文字指令」时列出候选——跨页重复/斜排/大字号/浅色短文本——勾选后整段删除文字指令与水印/图章注释；水印印在图片里或扫描件会如实提示「去不掉」，不破坏原文件）、**涂黑遮挡**（识别文字层里的手机号/身份证号/银行卡号/统一社会信用代码/邮箱/¥金额/日期并默认勾选，可加自定义词与预览拖拽框选；涂黑页整页重渲染后填黑，遮盖处文字彻底删除不可复制，未涂黑页原样复制保留文字层）、加页码（页码/贝茨编号）、PDF 转图片（72/96/150/300 DPI、页码范围）、提取文字图片、压缩（DPI 档位与自定义画质）、**表单填写**（读取 PDF 表单域——文本/复选/单选/下拉，中文按 /V+NeedAppearances 保真，可选压平，只导出所选文件）、**拼版打印**（一页印 2/4/6/9 张，A4/A3 横纵、间距与边距可调、可选裁切边框，等比缩放居中且保留文字层）、电子签名（拖放定位、缩放、透明度、多枚盖章）。深链 `?tool=merge|split|watermark|unwm|redact|form|number|toimg|extract|compress|nup|sign|meta`
-- 图片转 PDF 归入[图片处理工作台](https://aidagongren.com/studio/?tool=pdf)（与加水印、打码、裁剪同一编辑器，单图 1 页 / 多图逐页）
-- 旧版独立页（[PDF 合并拆分](https://aidagongren.com/pdf-merge/)、[PDF 加水印页码](https://aidagongren.com/pdf-stamp/)、[PDF 转图片](https://aidagongren.com/pdf-to-image/)、[图片转 PDF](https://aidagongren.com/image-to-pdf/)、[PDF 压缩](https://aidagongren.com/pdf-compress/)、[PDF 提取](https://aidagongren.com/pdf-extract/)、[PDF 电子签名](https://aidagongren.com/pdf-sign/)）已全部并入对应工作台，链接自动跳转。
+- [文本差异比对](https://aidagongren.com/text-diff/)：双栏对照行级 diff，增删改高亮
+- [字数统计清洗](https://aidagongren.com/text-clean/)：字数统计、去空行、去重、简繁转换
+- [JSON 格式化](https://aidagongren.com/json-format/)：校验、美化、压缩、错误定位
+- [正则测试](https://aidagongren.com/regex-test/)：正则匹配高亮、捕获组
+- [编码转换](https://aidagongren.com/encode-tool/)：Base64 / URL / Unicode / 进制 / JWT
+- [时间戳与日期](https://aidagongren.com/datetime-tool/)：时间戳转换、日期与工作日计算
 
 ## 其他工具
 
 - [二维码生成与识别](https://aidagongren.com/qrcode/)：文本/网址生成、图片批量解码
-- [文本差异比对](https://aidagongren.com/text-diff/)：双栏对照行级 diff，增删改高亮
-
-## 单据处理（原：单据工坊）
-
-- [单据处理](https://aidagongren.com/quote/)：一页九单在线生成报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条——表单填写、行项目自动算金额、自动合计与中文大写金额（央行票据规则）、单据编号自动生成（QT/SH/RC/PL/BX/YJ/PO/DZ/GZ+日期+序号）、多公司抬头预设、A4 实时预览；报销单自动统计单据张数、对账单支持期初余额与滚动余额、工资条支持 Excel/CSV 批量导入（表头含姓名即可，应发工资/基本工资自动识别，一页 6 条带裁切线）；打印对话框「另存为 PDF」输出文字可复制的单据（系统字体渲染），SheetJS 导出 Excel；localStorage 自动存草稿，单据 JSON 可导出给同事改；全部本地处理

@@ -2,10 +2,15 @@
 <!--
   AI 打工人工具箱 · 站点首页
   ─────────────────────────────────────────────────────────
-  版本:    v1.8.0 (2026-12-19)
+  版本:    v1.9.0 (2026-12-19)
   职责:    aidagongren.com 根路径首页，工具导航中枢（含 SEO 头）
   理念:    工具都是 AI 开发的，打工人需要什么就做什么软件
   架构:    单文件零依赖；工具按文件类型分栏目，卡片仅含工具名
+  v1.9.0:  首页按文件类型重排五大功能区：图片 / PDF / Word（新增，承接
+           Word模板批量生成 + Markdown转Word）/ Excel（新增，承接 Excel批量处理、
+           工资条批量生成、CSV/JSON/YAML 互转）；「办公助手」撤编——
+           跟单工作台归入单据工具，其余按文件类型分流；JSON-LD ItemList
+           补齐 4 个办公助手工具并重排为 20 条
   v1.8.0:  新增「联系开发者」——桌面端左侧中部拉手、移动端屏幕底部小胶囊，
            点击弹出微信二维码名片（assets/wechat-contact.jpg），遮罩/×/Esc 可关；
            移除「网站图标生成」（定位偏差）；财务&报销 分类承接发票排版打印、
@@ -24,8 +29,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="BPDbT3uPpbOskH3MuaA0rV">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f4f5f7">
-<meta name="description" content="AI 打工人工具箱：免费在线图片处理（加水印、打码、裁剪、旋转、尺寸调整）、拼图切图（含自由拼图）、EXIF 清除、PDF 工具（合并、拆分、加水印、去水印、涂黑遮挡、表单填写、页码、转图片、压缩、拼版、签名）、单据处理（报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条）、发票台账（数电发票 XML 批量解析去重导出）、报销图片/凭证整理（付款截图发票PDF按A5分块排A4、可裁切、导出Word）、二维码、文本对比等工具，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
-<meta name="keywords" content="AI工具箱,在线图片工具,PDF工具,免费图片处理,图片加水印,图片压缩,PDF合并,PDF转图片,PDF去水印,PDF涂黑,敏感信息涂抹,PDF表单填写,PDF拼版,发票台账,数电发票,报销图片整理,报销凭证word,二维码生成,报价单生成器,送货单模板,本地处理不上传" data-page-node-id="Db651DrDDVHVfw9yxZL0HD">
+<meta name="description" content="AI 打工人工具箱：免费在线文件处理工具，按文件类型分区——图片工具（加水印、打码、裁剪、旋转、尺寸、EXIF 清除、图片转 PDF、拼图切图）、PDF 工具（合并、拆分、加水印、去水印、涂黑遮挡、表单填写、页码、转图片、压缩、拼版、签名）、Word 工具（模板批量生成、Markdown 转 Word）、Excel 工具（多表合并拆分去重比对、敏感信息脱敏、工资条批量生成、表格互转）、单据工具（报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单）、财务&报销（发票排版打印、报销凭证整理、发票台账）、跟单工作台，全部浏览器本地处理，文件不上传服务器，无需注册打开即用。" data-page-node-id="5e5nslWb8RhnL1TazgczF1">
+<meta name="keywords" content="AI工具箱,在线图片工具,PDF工具,Word工具,Excel工具,免费图片处理,图片加水印,图片压缩,PDF合并,PDF转图片,PDF去水印,PDF涂黑,敏感信息涂抹,PDF表单填写,PDF拼版,Word模板批量生成,邮件合并,Excel批量合并,Excel两表比对,Excel脱敏,表格脱敏,工资条批量生成,发票台账,数电发票,报销图片整理,报销凭证word,二维码生成,报价单生成器,送货单模板,对账单生成,跟单台账,本地处理不上传" data-page-node-id="Db651DrDDVHVfw9yxZL0HD">
 <meta name="applicable-device" content="pc,mobile" data-page-node-id="8DSWrcsMDLgFS8iWBG4WIb">
 <link rel="canonical" href="https://aidagongren.com/" data-page-node-id="tKC7QwGt22LitG62wm92g3">
 <meta property="og:type" content="website" data-page-node-id="SiCzO0VuQJ8hUhSUVGjXYA">
@@ -213,7 +218,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite",
  "name":"AI 打工人工具箱","url":"https://aidagongren.com/",
- "description":"免费在线图片与文档处理工具合集：加水印、压缩、裁剪旋转、拼图与自由拼图、打码、EXIF 清除、PDF 合并拆分加水印去水印涂黑遮挡表单填写页码转图片压缩拼版签名、报价单送货单收据装箱单报销单对账单工资条等九种单据生成、发票台账（数电票 XML 去重汇总导出）、报销图片/凭证整理（A5 分块可裁切导出 Word）、二维码、文本对比，全部浏览器本地处理，文件不上传服务器，无需注册。",
+ "description":"免费在线文件处理工具合集，按文件类型分区：图片工具（加水印、压缩、裁剪旋转、拼图切图、打码、EXIF 清除、图片转 PDF）、PDF 工具（合并拆分、加水印去水印、涂黑遮挡、表单填写、页码、转图片、压缩、拼版、签名）、Word 工具（模板批量生成、Markdown 转 Word）、Excel 工具（多表合并拆分去重比对、敏感信息脱敏、工资条批量生成、表格互转）、单据工具（报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单）、财务&报销（发票排版打印、报销凭证整理、发票台账）、跟单工作台，全部浏览器本地处理，文件不上传服务器，无需注册。",
  "inLanguage":"zh-CN"}
 </script>
 <script type="application/ld+json">
@@ -222,19 +227,23 @@
  {"@type":"ListItem","position":1,"name":"图片处理（加水印、打码、裁剪、EXIF 隐私清除）","url":"https://aidagongren.com/studio/"},
  {"@type":"ListItem","position":2,"name":"拼图与切图","url":"https://aidagongren.com/collage/"},
  {"@type":"ListItem","position":3,"name":"PDF 工具（合并/拆分/加水印/去水印/涂黑遮挡/页码/转图片/压缩/签名）","url":"https://aidagongren.com/pdf-studio/"},
- {"@type":"ListItem","position":4,"name":"二维码生成识别","url":"https://aidagongren.com/qrcode/"},
- {"@type":"ListItem","position":5,"name":"文本差异比对","url":"https://aidagongren.com/text-diff/"},
- {"@type":"ListItem","position":6,"name":"发票排版打印","url":"https://aidagongren.com/photo-print/"},
- {"@type":"ListItem","position":7,"name":"JSON 格式化","url":"https://aidagongren.com/json-format/"},
- {"@type":"ListItem","position":8,"name":"正则测试","url":"https://aidagongren.com/regex-test/"},
- {"@type":"ListItem","position":9,"name":"编码转换","url":"https://aidagongren.com/encode-tool/"},
- {"@type":"ListItem","position":10,"name":"时间戳与日期","url":"https://aidagongren.com/datetime-tool/"},
- {"@type":"ListItem","position":11,"name":"字数统计清洗","url":"https://aidagongren.com/text-clean/"},
- {"@type":"ListItem","position":12,"name":"Markdown 转 Word","url":"https://aidagongren.com/md-to-docx/"},
- {"@type":"ListItem","position":13,"name":"CSV/JSON/YAML 互转","url":"https://aidagongren.com/table-convert/"},
- {"@type":"ListItem","position":14,"name":"单据处理（报价单/送货单/收据/装箱单/报销单/押金收条/采购单/对账单/工资条生成）","url":"https://aidagongren.com/quote/"},
- {"@type":"ListItem","position":15,"name":"报销图片/凭证整理（付款截图发票PDF按A5分块排A4、可裁切、导出Word打印）","url":"https://aidagongren.com/voucher/"},
- {"@type":"ListItem","position":16,"name":"发票台账（数电发票XML批量解析、去重汇总、导出Excel）","url":"https://aidagongren.com/invoice-ledger/"}]}
+ {"@type":"ListItem","position":4,"name":"Word模板批量生成（docx 模板占位符 + Excel 名单批量填充）","url":"https://aidagongren.com/word-merge/"},
+ {"@type":"ListItem","position":5,"name":"Markdown 转 Word","url":"https://aidagongren.com/md-to-docx/"},
+ {"@type":"ListItem","position":6,"name":"Excel批量处理（多表合并/拆分/去重/两表比对/敏感信息脱敏）","url":"https://aidagongren.com/excel-tools/"},
+ {"@type":"ListItem","position":7,"name":"工资条批量生成（名册导入、A4 裁切线、可导出 Word）","url":"https://aidagongren.com/pay-slip/"},
+ {"@type":"ListItem","position":8,"name":"CSV/JSON/YAML 互转","url":"https://aidagongren.com/table-convert/"},
+ {"@type":"ListItem","position":9,"name":"单据处理（报价单/送货单/收据/装箱单/报销单/押金收条/采购单/对账单/工资条生成）","url":"https://aidagongren.com/quote/"},
+ {"@type":"ListItem","position":10,"name":"跟单工作台（订单台账、交期预警、按客户生成对账单送货单）","url":"https://aidagongren.com/order-bill/"},
+ {"@type":"ListItem","position":11,"name":"发票排版打印","url":"https://aidagongren.com/photo-print/"},
+ {"@type":"ListItem","position":12,"name":"报销图片/凭证整理（付款截图发票PDF按A5分块排A4、可裁切、导出Word打印）","url":"https://aidagongren.com/voucher/"},
+ {"@type":"ListItem","position":13,"name":"发票台账（数电发票XML批量解析、去重汇总、导出Excel）","url":"https://aidagongren.com/invoice-ledger/"},
+ {"@type":"ListItem","position":14,"name":"文本差异比对","url":"https://aidagongren.com/text-diff/"},
+ {"@type":"ListItem","position":15,"name":"JSON 格式化","url":"https://aidagongren.com/json-format/"},
+ {"@type":"ListItem","position":16,"name":"正则测试","url":"https://aidagongren.com/regex-test/"},
+ {"@type":"ListItem","position":17,"name":"编码转换","url":"https://aidagongren.com/encode-tool/"},
+ {"@type":"ListItem","position":18,"name":"时间戳与日期","url":"https://aidagongren.com/datetime-tool/"},
+ {"@type":"ListItem","position":19,"name":"字数统计清洗","url":"https://aidagongren.com/text-clean/"},
+ {"@type":"ListItem","position":20,"name":"二维码生成识别","url":"https://aidagongren.com/qrcode/"}]}
 </script>
 </head>
 <body data-page-node-id="5JbZnC4yXvOcAr5uOZ9G5J">
@@ -252,7 +261,7 @@
 </header>
 
 <section class="hero" data-page-node-id="mqx6dH1UdoIBD4FjpTTAFv">
-  <h2 data-page-node-id="zHMOFVYNxT8Xkc8vmaBNuL">免费在线图片与 PDF 工具，全部本地处理</h2>
+  <h2 data-page-node-id="zHMOFVYNxT8Xkc8vmaBNuL">免费在线文件工具：图片 · PDF · Word · Excel，全部本地处理</h2>
   <div class="meta" data-page-node-id="YCcshIYXD6Ed2NFHnmESM8"><span data-page-node-id="wZBtjWtnTEn6frEttGMnfn">免费使用</span><span data-page-node-id="stzM2KCXdWJcDxPLuKM5F6">无需注册</span><span data-page-node-id="U8xHUUrasCfwnhPCshtOku">数据不出设备</span></div>
 </section>
 
@@ -260,7 +269,7 @@
   <p class="search-count" id="searchCount" aria-live="polite" hidden></p>
   <p class="search-empty" id="searchEmpty" hidden></p>
   <section class="sec" data-page-node-id="AhiByrLd5h3w8jpx5oj5px">
-    <div class="sec-head" data-page-node-id="Yx4LRMyQVDC125UzAD5hkA"><h3 data-page-node-id="kUdi4TPDcCaxJVQQWAMQiF">图片工具</h3><span class="count" data-page-node-id="mF6hnSU5huYQmvn7YjP20t">3</span></div>
+    <div class="sec-head" data-page-node-id="Yx4LRMyQVDC125UzAD5hkA"><h3 data-page-node-id="kUdi4TPDcCaxJVQQWAMQiF">图片工具</h3><span class="count" data-page-node-id="mF6hnSU5huYQmvn7YjP20t">11</span></div>
     <div class="grid" data-page-node-id="krFYwLGeu8jJSFDvSywfNo">
       <div class="tool-hub" role="group" aria-label="图片处理：大磁贴进入工作台，小磁贴直达加水印、打码、旋转、裁剪、尺寸、EXIF 隐私、图片转PDF功能">
         <div class="hubM">
@@ -317,7 +326,24 @@
   </section>
 
   <section class="sec">
-    <div class="sec-head"><h3>单据工具</h3><span class="count">9</span></div>
+    <div class="sec-head"><h3>Word 工具</h3><span class="count">2</span></div>
+    <div class="grid">
+      <a class="tool" href="./word-merge/" data-kw="word 模板 批量 生成 合同 通知 证明 邮件合并 占位符 docx excel 名单 文员"><span class="st" aria-hidden="true"></span>Word模板批量生成<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./md-to-docx/" data-kw="markdown md docx word 转换 文档"><span class="st" aria-hidden="true"></span>Markdown 转 Word<span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Excel 工具</h3><span class="count">3</span></div>
+    <div class="grid">
+      <a class="tool" href="./excel-tools/" data-kw="excel 批量 合并 拆分 去重 比对 差集 交集 多表 工作簿 脱敏 敏感信息 手机号 身份证 遮蔽 表格 文员"><span class="st" aria-hidden="true"></span>Excel批量处理<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./pay-slip/" data-kw="工资条 批量 生成 薪资 名册 打印 裁切 excel 员工 hr 文员"><span class="st" aria-hidden="true"></span>工资条批量生成<span class="arr" aria-hidden="true">→</span></a>
+      <a class="tool" href="./table-convert/" data-kw="csv json yaml excel 表格 转换 互转 数据"><span class="st" aria-hidden="true"></span>CSV/JSON/YAML 互转<span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>单据工具</h3><span class="count">10</span></div>
     <div class="grid">
       <div class="tool-hub wide" role="group" aria-label="单据处理：大磁贴进入单据处理，小磁贴直达报价单、送货单、收据、装箱单、报销单、押金收条、采购单、对账单、工资条">
         <div class="hubM w9 w9n">
@@ -336,6 +362,7 @@
           <a class="mt" href="./quote/?type=payslip" title="工资条：Excel 批量导入员工薪资，逐条生成"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="12" cy="12" r="3"/></svg><b>工资条</b></a>
         </div>
       </div>
+      <a class="tool" href="./order-bill/" data-kw="跟单 订单 台账 交期 超期 预警 对账单 送货单 客户 批量 跟单员"><span class="st" aria-hidden="true"></span>跟单工作台<span class="arr" aria-hidden="true">→</span></a>
     </div>
   </section>
 
@@ -348,7 +375,7 @@
     </div>
   </section>
   <section class="sec" data-page-node-id="r4rwhvDFnHCnxFii1QqVJ0">
-    <div class="sec-head" data-page-node-id="0tyzeFLSFp6TRERONc5kUM"><h3 data-page-node-id="1545GXDj8fcyDHJbrAlgUW">文本与数据工具</h3><span class="count" data-page-node-id="aBL3uj6sJLzCCk55emxorp">8</span></div>
+    <div class="sec-head" data-page-node-id="0tyzeFLSFp6TRERONc5kUM"><h3 data-page-node-id="1545GXDj8fcyDHJbrAlgUW">文本与开发工具</h3><span class="count" data-page-node-id="aBL3uj6sJLzCCk55emxorp">6</span></div>
     <div class="grid" data-page-node-id="IqgpN0eb1dEepHuJfeRh0w">
       <a class="tool" href="./text-diff/" data-kw="diff 对比 比较 差异 文本对比 代码对比" data-page-node-id="UEj7Ep8Pu7VpWxdlLyAkwz"><span class="st" aria-hidden="true" data-page-node-id="xheHpLM6v7CbsXfOaRCx3E"></span>文本差异比对<span class="arr" aria-hidden="true" data-page-node-id="ePPTpAms2WiFqmXgPKQIKU">→</span></a>
       <a class="tool" href="./json-format/" data-kw="json 格式化 校验 美化 压缩"><span class="st" aria-hidden="true"></span>JSON 格式化<span class="arr" aria-hidden="true">→</span></a>
@@ -356,8 +383,6 @@
       <a class="tool" href="./encode-tool/" data-kw="base64 url unicode jwt 编码 解码 进制 转换 哈希"><span class="st" aria-hidden="true"></span>编码转换<span class="arr" aria-hidden="true">→</span></a>
       <a class="tool" href="./datetime-tool/" data-kw="时间戳 日期 计算 工作日 转换 时区"><span class="st" aria-hidden="true"></span>时间戳与日期<span class="arr" aria-hidden="true">→</span></a>
       <a class="tool" href="./text-clean/" data-kw="字数 统计 清洗 繁简 转换 去空行 去重"><span class="st" aria-hidden="true"></span>字数统计清洗<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./md-to-docx/" data-kw="markdown md docx word 转换 文档"><span class="st" aria-hidden="true"></span>Markdown 转 Word<span class="arr" aria-hidden="true">→</span></a>
-      <a class="tool" href="./table-convert/" data-kw="csv json yaml excel 表格 转换 互转 数据"><span class="st" aria-hidden="true"></span>CSV/JSON/YAML 互转<span class="arr" aria-hidden="true">→</span></a>
     </div>
   </section>
 

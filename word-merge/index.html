@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<!--
+  Word 模板批量生成 Word Merge（工单 O-01）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-19)
+  职责:    上传带 {{字段名}} 占位符的 .docx 模板 + Excel/CSV 名单（首行为表头），
+           逐行填充批量生成 .docx 并打包 zip 下载（合同 / 通知 / 工资条等套打场景），
+           全流程浏览器本机处理，模板与名单不上传。
+  架构:    单文件应用；JSZip / SheetJS(xlsx.full.min.js) 自托管且惰性加载
+           （仿 voucher ensureVLibs 动态注入 script，首屏零库请求）；
+           CORE 纯函数区（scanPlaceholders / fillTemplate / buildDocxBytes / readRows /
+           makeFileName / extractPlainText）挂 module.exports，node 可 require 单测。
+  核心难点: Word 排版常把 {{姓名}} 拆进多个 <w:t> run，直接替换找不到。
+           处理方案（见 fillTemplate 注释）：① 先对原文做直接字符串替换（处理未拆开的占位符）；
+           ② 把 document.xml 按 <w:p> 段落分组，拼接段内所有 w:t 纯文本重组出整段文字，
+           在重组文本里定位 {{...}}，替换后回写为单个 w:t（沿用首个 run 的字体格式，
+           段内其余 w:t 置空），保证跨 run 占位符也能填充。
+  限制:    名单 ≤1000 行数据；模板 ≤10MB；仅支持 .docx；行内空值替换为空串；
+           替换值做 XML 转义；仅填充正文 word/document.xml（页眉页脚中的占位符不处理）。
+  隐私:    模板与名单全部在本机解压、填充与重打包，无任何网络上传，关闭页面即销毁。
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
+<title>Word模板批量生成 - 套用模板+Excel名单一键批量生成合同/通知/工资条 | AI打工人工具箱</title>
+<meta name="description" content="免费在线 Word 模板批量生成工具：上传带 {{字段名}} 占位符的 .docx 模板和 Excel/CSV 名单，自动匹配表头并提示缺失字段，先预览抽检再一键逐行填充，批量打包 zip 下载，适合合同、通知、工资条、录取通知书等批量套打。支持被 Word 拆开的跨 run 占位符，全部在本机处理，文件不上传。">
+<meta name="keywords" content="Word模板批量生成,docx批量填充,Word批量生成文档,Excel名单批量生成,合同批量生成,工资条批量生成,通知单批量生成,占位符填充,本地处理">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/word-merge/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Word模板批量生成 - 套用模板+Excel名单一键批量生成合同/通知/工资条 | AI打工人工具箱">
+<meta property="og:description" content="免费在线 Word 模板批量生成工具：上传带 {{字段名}} 占位符的 .docx 模板和 Excel/CSV 名单，自动匹配表头并提示缺失字段，先预览抽检再一键逐行填充，批量打包 zip 下载，适合合同、通知、工资条等批量套打。支持跨 run 占位符，全部在本机处理，文件不上传。">
+<meta property="og:url" content="https://aidagongren.com/word-merge/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --ok:#16a34a;
+    --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+  [hidden]{display:none!important}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  /* 三栏布局（docs/26 §11 强制规范）：左选项 / 中输入输出 / 右参数与操作 */
+  main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .op-list .btn{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 6px}
+  .card h2{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:12px;
+    display:flex;align-items:center;gap:6px}
+  .card h2::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+
+  .steps{margin:8px 0 0 18px;font-size:12.5px;color:var(--muted);line-height:2;padding:0}
+  .conv-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .conv-row label{font-size:13px;flex-shrink:0}
+  .conv-row select,.conv-row input[type=text]{flex:1 1 auto;min-width:0;border:1px solid var(--line);
+    border-radius:6px;padding:7px 10px;font-size:13px;background:#fff;color:var(--ink);outline:none;
+    transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
+  .conv-row select:focus,.conv-row input[type=text]:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+
+  .dropzone{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:16px;text-align:center;
+    cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s;background:#f8fafc;margin-bottom:12px}
+  .dropzone:hover,.dropzone.drag{border-color:var(--primary);background:var(--primary-soft)}
+  .dropzone.done{border-style:solid;border-color:var(--ok);background:#f0fdf4}
+  .dropzone .big{font-size:14px;font-weight:600;color:var(--primary)}
+  .dropzone .small{font-size:12px;color:var(--muted);margin-top:2px}
+
+  .match{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.9;
+    background:#f8fafc;min-height:44px;color:var(--ink)}
+  .pill{display:inline-block;border-radius:999px;padding:1px 10px;margin:2px 6px 2px 0;font-size:12px;border:1px solid}
+  .pill.ok{color:var(--ok);border-color:#bbf7d0;background:#f0fdf4}
+  .pill.bad{color:#dc2626;border-color:#fecaca;background:#fef2f2}
+  .prev{font-family:var(--mono);font-size:12.5px;line-height:1.7;background:#f8fafc;border:1px solid var(--line);
+    border-radius:8px;padding:12px;white-space:pre-wrap;word-break:break-all;max-height:300px;overflow:auto;color:var(--ink)}
+  .stat{display:grid;gap:8px}
+  .stat .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+  .stat .row b{font-weight:700;text-align:right}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:600;padding:9px 18px;cursor:pointer;transition:opacity .15s,transform .15s,color .15s,background-color .15s,border-color .15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:13px;padding:8px 14px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .tip{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
+  .tip.err{color:#dc2626;font-weight:600}
+  .tip.ok{color:var(--ok);font-weight:600}
+  button:focus-visible,select:focus-visible,input:focus-visible,[role=button]:focus-visible,a:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+
+  footer{max-width:960px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--muted)}
+  .seo-note{max-width:960px;margin:0 auto;padding:0 24px 24px;font-size:13px;color:var(--muted);line-height:1.8}
+  .seo-note h2{font-size:14px;color:var(--ink);font-weight:700;margin-bottom:6px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+  /* ── 无障碍基线 ── */
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+  /* 打印：隐藏侧栏、页脚与引导，仅保留中栏内容（docs/26 要求） */
+  @media print{.col-l,.col-r,.guide-ov,#guideBtn,header,footer,.skip-link{display:none!important}}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+  /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+  #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主内容</a>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo" aria-hidden="true">W</div>
+  <h1>Word模板批量生成</h1>
+  <span class="tagline">套用模板 + Excel名单 · 一键批量生成合同/通知/工资条</span>
+  <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理，模板与名单不上传</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：步骤说明 + 输出文件名选项（docs/26 §11） -->
+  <section class="card col-l">
+    <div class="op-lb">使用步骤</div>
+    <ol class="steps">
+      <li>上传带 {{字段名}} 占位符的 .docx 模板</li>
+      <li>上传 .xlsx / .csv 名单（首行为表头）</li>
+      <li>核对字段匹配，点「生成预览」抽检</li>
+      <li>点「批量生成 zip」下载全部文档</li>
+    </ol>
+    <div class="op-lb">输出文件名</div>
+    <div class="conv-row" style="margin-top:10px">
+      <label for="nameMode">命名模式</label>
+      <select id="nameMode">
+        <option value="seq_tpl" selected>序号_模板名</option>
+        <option value="tpl_seq">模板名_序号</option>
+        <option value="seq">纯序号</option>
+        <option value="field">用名单某列</option>
+      </select>
+    </div>
+    <div class="conv-row" id="nameFieldRow" hidden>
+      <label for="nameField">文件名列</label>
+      <input type="text" id="nameField" placeholder="如：姓名">
+    </div>
+    <div class="tip">示例：1_劳动合同.docx。文件名中的 \ / : * ? " &lt; &gt; | 会替换为 _，重名自动加序号；选「用名单某列」时该行为空则回退默认命名。</div>
+  </section>
+
+  <!-- 中：模板上传 + 名单上传 + 字段匹配 + 预览 -->
+  <section class="card col-m">
+    <div class="op-lb">① Word 模板（.docx）</div>
+    <div class="dropzone" id="tplDrop" style="margin-top:10px">
+      <div class="big">点击选择 或 拖入 .docx 模板文件</div>
+      <div class="small">≤10MB；正文里用 {{字段名}} 写占位符，如 {{客户名称}}、{{签订日期}}</div>
+      <input type="file" id="tplFile" accept=".docx" hidden>
+    </div>
+    <div class="tip" id="tplInfo" aria-live="polite">未选择模板</div>
+
+    <div class="op-lb">② 名单（.xlsx / .csv，首行为表头）</div>
+    <div class="dropzone" id="rowDrop">
+      <div class="big">点击选择 或 拖入名单文件</div>
+      <div class="small">≤1000 行数据；表头名与模板占位符对应，如列「姓名」↔ 占位符 {{姓名}}</div>
+      <input type="file" id="rowFile" accept=".xlsx,.csv" hidden>
+    </div>
+    <div class="tip" id="rowInfo" aria-live="polite">未选择名单</div>
+
+    <div class="op-lb">字段匹配结果</div>
+    <div class="match" id="matchBox" aria-live="polite">上传模板与名单后，这里显示占位符 ↔ 表头的匹配情况。</div>
+
+    <div class="op-lb">预览抽检（用第 1 行数据填充后的纯文本）</div>
+    <pre class="prev" id="prevText" aria-live="polite">点右栏「生成预览」后，这里显示填充后的文档文本抽检。</pre>
+    <div class="tip" id="prevTip" aria-live="polite"></div>
+  </section>
+
+  <!-- 右：统计 + 操作按钮 -->
+  <section class="card col-r">
+    <div class="op-lb">统计</div>
+    <div class="stat" style="margin-top:10px">
+      <div class="row"><span>模板占位符</span><b id="statPh">—</b></div>
+      <div class="row"><span>名单数据行</span><b id="statRows">—</b></div>
+      <div class="row"><span>字段匹配</span><b id="statMatch">—</b></div>
+    </div>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="prevBtn" type="button" disabled>生成预览</button>
+      <button class="btn" id="goBtn" type="button" disabled>批量生成 zip</button>
+    </div>
+    <div class="tip" id="goTip" aria-live="polite">两个文件都上传后可操作；生成过程在本机逐行完成，请勿关闭页面。</div>
+  </section>
+</main>
+
+<footer>© Word 模板批量生成 · 模板解压、数据填充与 zip 打包全部在浏览器本机完成，模板与名单不上传服务器，适合含敏感信息的合同、工资条与人事通知。</footer>
+
+<script>
+/* ============ CORE-BEGIN（纯函数区，node 可 require 单测）============ */
+'use strict';
+/* ── XML 转义 / 反解 ──
+   替换值写入 <w:t> 前必须转义，防止值里的 < > & " ' 破坏 XML 结构（如 <w:r> 被吞） */
+function escXml(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+/* 反解 <w:t> 已存文本中的实体（命名 5 种 + 数字/十六进制字符引用），
+   便于重组段落纯文本后再统一转义回写 */
+function unescXml(s){
+  return String(s == null ? '' : s)
+    .replace(/&#x([0-9a-fA-F]+);/g, function(m, h){ try { return String.fromCodePoint(parseInt(h, 16)); } catch(e){ return m; } })
+    .replace(/&#(\d+);/g, function(m, d){ try { return String.fromCodePoint(parseInt(d, 10)); } catch(e){ return m; } })
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+/* ── 按段落重组纯文本 ──
+   Word 常把 {{姓名}} 拆进多个 <w:r><w:t> run（如 {{ 在一个 run、姓名 在另一个），
+   直接扫原文找不到。此函数按 <w:p> 分组，拼接段内所有 w:t 的纯文本（已反解实体），
+   得到「肉眼看到的段落文字」。注意：正则非贪婪匹配到第一个 </w:p>，
+   段内嵌套 <w:p>（如文本框 txbxContent）属极端场景，不在支持范围。 */
+function mergeParagraphText(xml){
+  const texts = [];
+  const reP = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>|<w:p(?:\s[^>]*)?\/>/g;
+  const m = xml.match(reP) || [];
+  m.forEach(function(pBlock){
+    let t = '';
+    pBlock.replace(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g, function(all, c){ t += unescXml(c); return all; });
+    texts.push(t);
+  });
+  return texts;
+}
+/* ── 占位符扫描 ──
+   scanPlaceholders(xml) → 去重后的占位符名数组（保持首次出现顺序，忽略 {{ }} 内首尾空白）。
+   ① 先按段落重组纯文本再扫一遍——顺序与文档阅读顺序一致，覆盖被 Word 拆进多个 run 的占位符；
+   ② 再扫原文里未被拆开的 {{key}} 兜底（key 限定不含 <>{}，防止把跨 run 标签误当占位符名），
+     仅补充 ① 漏掉的特殊位置（如域指令内），已收录的不重复。 */
+function scanPlaceholders(xml){
+  const out = [];
+  const seen = {};
+  const add = function(k){ k = String(k).trim(); if(k && !seen[k]){ seen[k] = 1; out.push(k); } };
+  mergeParagraphText(String(xml)).forEach(function(txt){
+    txt.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, function(all, k){ add(k); return all; });
+  });
+  String(xml).replace(/\{\{\s*([^<>{}]+?)\s*\}\}/g, function(all, k){ add(k); return all; });
+  return out;
+}
+/* ── 模板填充（核心难点）──
+   fillTemplate(xml, row) → 填充后的 document.xml 字符串。
+   row: { 占位符名: 值 }；行内空值 / 名单缺失字段一律替换为空串；替换值做 XML 转义。
+   两步策略（见文件头「核心难点」注释）：
+   第 1 步 直接字符串替换：处理未被 Word 拆开的完整占位符。
+     key 限定不含 <>{}——否则 {{姓</w:t>…}} 这类跨 run 片段会把 XML 标签误捕获成占位符名。
+   第 2 步 跨 run 段落重组替换：
+     · 逐段落（<w:p>…</w:p>）拼接段内所有 w:t 纯文本（反解实体），得到整段文字；
+     · 若整段含 {{...}}：在重组文本上完成替换（转义后），把整段新文本回写进
+       第一个 w:t（沿用首个 run 的字体格式，并加 xml:space="preserve" 保护首尾空格），
+       段内其余 w:t 全部置空——保证跨 run 占位符也能填充；
+     · 段内不含 {{ 的段落原样返回，不动任何格式。
+     已知边界：若名单值本身含 {{...}} 字面量，会被继续当作占位符参与填充（单遍替换不回扫，
+     影响可忽略）。占位符跨段落（{{ 与 }} 分在两段）语义上已残缺，不支持。 */
+function fillTemplate(xml, row){
+  const data = (row && typeof row === 'object') ? row : {};
+  const valOf = function(key){
+    const v = Object.prototype.hasOwnProperty.call(data, key) ? data[key] : '';
+    return escXml(v === undefined || v === null ? '' : v);
+  };
+  /* 第 1 步：直接字符串替换（未拆开的占位符） */
+  let out = String(xml).replace(/\{\{\s*([^<>{}]+?)\s*\}\}/g, function(all, k){ return valOf(k.trim()); });
+  /* 第 2 步：按段落重组，处理跨 run 占位符 */
+  out = out.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>|<w:p(?:\s[^>]*)?\/>/g, function(pBlock){
+    const parts = [];
+    pBlock.replace(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g, function(all, c){ parts.push(c); return all; });
+    if(!parts.length) return pBlock;
+    const full = parts.map(unescXml).join('');
+    if(full.indexOf('{{') < 0) return pBlock;   /* 无占位符 → 原样保留，零格式扰动 */
+    const newText = full.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, function(all, k){ return valOf(k.trim()); });
+    let first = true;
+    return pBlock.replace(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g, function(tBlock){
+      if(first){
+        first = false;
+        return tBlock.replace(/(<w:t(?:\s[^>]*)?>)[\s\S]*?(<\/w:t>)/, function(all, open, close){
+          const openNew = open.replace(/\sxml:space="[^"]*"/g, '').replace(/>$/, ' xml:space="preserve">');
+          return openNew + newText + close;
+        });
+      }
+      /* 其余 w:t 置空（保留标签与属性，段落结构不变） */
+      return tBlock.replace(/(<w:t(?:\s[^>]*)?>)[\s\S]*?(<\/w:t>)/, function(all, open, close){ return open + close; });
+    });
+  });
+  return out;
+}
+/* ── 纯文本抽检 ──
+   extractPlainText(xml) → 按段落换行的纯文本，用于「生成预览」展示（不展示格式） */
+function extractPlainText(xml){
+  return mergeParagraphText(String(xml)).filter(function(t){ return t.trim() !== ''; }).join('\n');
+}
+/* ── docx 重打包 ──
+   buildDocxBytes(zipFiles, filledXml[, JSZipCtor]) → Promise<Uint8Array>
+   zipFiles: 模板解包出的全部条目 { 路径: Uint8Array }；word/document.xml 用 filledXml 覆盖，
+   其余条目（styles/页眉页脚/字体/图片等）原样重打包，保证模板样式完整。
+   JSZipCtor 便于 node 单测注入；浏览器端缺省用全局 JSZip。 */
+function buildDocxBytes(zipFiles, filledXml, JSZipCtor){
+  const Z = JSZipCtor || (typeof JSZip !== 'undefined' ? JSZip : null);
+  if(!Z) return Promise.reject(new Error('JSZip 未加载'));
+  const zip = new Z();
+  Object.keys(zipFiles).forEach(function(name){
+    if(name === 'word/document.xml') return;   /* 正文用填充后的内容覆盖 */
+    zip.file(name, zipFiles[name]);
+  });
+  zip.file('word/document.xml', filledXml);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+/* ── 名单行统一 ──
+   readRows(sheetRows) → { headers:[表头名], list:[{表头名:字符串值}] }
+   sheetRows 为 SheetJS sheet_to_json 的对象数组。要点：
+   · 表头顺序取首行 Object.keys（SheetJS 键序 = 列序），不用全表键并集；
+   · 空表头单元格 SheetJS 产出 __EMPTY / __EMPTY_1 键，改名为 列1/列2…；
+   · 整行为空（全列空白）的行剔除；所有值统一转字符串，null/undefined → 空串。 */
+function readRows(sheetRows){
+  const objs = (sheetRows || []).filter(function(r){
+    return r && typeof r === 'object' && !Array.isArray(r) && Object.keys(r).length;
+  });
+  const nonEmpty = objs.filter(function(r){
+    return Object.keys(r).some(function(k){ return String(r[k] == null ? '' : r[k]).trim() !== ''; });
+  });
+  if(!nonEmpty.length) return { headers: [], list: [] };
+  const rawKeys = Object.keys(nonEmpty[0]);
+  const headers = rawKeys.map(function(k, i){ return /^__EMPTY(_\d+)?$/.test(k) ? ('列' + (i + 1)) : String(k); });
+  const list = nonEmpty.map(function(r){
+    const o = {};
+    rawKeys.forEach(function(k, i){
+      const v = r[k];
+      o[headers[i]] = (v === undefined || v === null) ? '' : String(v);
+    });
+    return o;
+  });
+  return { headers, list };
+}
+/* ── 输出文件名 ──
+   makeFileName(mode, idx, row, tplBase, field) → 'xxx.docx'
+   mode: seq_tpl=序号_模板名（默认）/ tpl_seq=模板名_序号 / seq=纯序号 / field=用名单某列。
+   field 模式该行取值为空时回退「序号_模板名」；Windows 非法字符替换为 _，截断 80 字符。 */
+function makeFileName(mode, idx, row, tplBase, field){
+  let base;
+  if(mode === 'field'){
+    const v = (row && field) ? String(row[field] == null ? '' : row[field]).trim() : '';
+    base = v || ((idx + 1) + '_' + tplBase);
+  } else if(mode === 'tpl_seq'){ base = tplBase + '_' + (idx + 1); }
+  else if(mode === 'seq'){ base = String(idx + 1); }
+  else { base = (idx + 1) + '_' + tplBase; }
+  base = base.replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 80) || 'doc';
+  return base + '.docx';
+}
+if(typeof module !== 'undefined' && module.exports){
+  module.exports = { escXml, unescXml, mergeParagraphText, scanPlaceholders, fillTemplate,
+    extractPlainText, buildDocxBytes, readRows, makeFileName };
+}
+/* ============ CORE-END ============ */
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const MAX_TPL = 10 * 1024 * 1024;   /* 模板 ≤10MB */
+const MAX_ROWS = 1000;              /* 名单 ≤1000 行数据 */
+
+let TPL = null;   /* { name, size, zipFiles:{路径:Uint8Array}, docXml, placeholders:[] } */
+let ROWS = null;  /* { name, headers:[], list:[{列:值}] } */
+let busy = false;
+
+function setTip(id, msg, cls){
+  const el = $(id);
+  el.textContent = msg;
+  el.className = 'tip' + (cls ? ' ' + cls : '');
+}
+function fmtMB(n){ return (n / 1024 / 1024).toFixed(1) + 'MB'; }
+
+/* ── 库惰性加载（仿 voucher ensureVLibs）：首屏零库，首次导入文件时按需注入 script ──
+   JSZip：解压模板 / 重打包 docx / 打包 zip；SheetJS：解析 xlsx / csv 名单 */
+let _libP = null;
+function ensureLibs(){
+  if(window.JSZip && window.XLSX) return Promise.resolve(true);
+  if(!_libP){
+    setTip('goTip', '正在加载处理组件（JSZip / SheetJS）…');
+    _libP = Promise.all([
+      new Promise((res, rej) => { const s = document.createElement('script'); s.src = '../vendor/jszip.min.js'; s.onload = res; s.onerror = () => { _libP = null; rej(new Error('JSZip')); }; document.head.appendChild(s); }),
+      new Promise((res, rej) => { const s = document.createElement('script'); s.src = '../vendor/xlsx.full.min.js'; s.onload = res; s.onerror = () => { _libP = null; rej(new Error('SheetJS')); }; document.head.appendChild(s); }),
+    ]).then(() => true).catch(e => {
+      setTip('goTip', '⚠ 组件加载失败：' + e.message + '，请检查网络后刷新重试', 'err');
+      return false;
+    });
+  }
+  return _libP;
+}
+
+/* ── 通用导入绑定：拖入 + 点击 + 键盘（无障碍基线）── */
+function bindDrop(zoneId, inputId, handler){
+  const zone = $(zoneId), input = $(inputId);
+  zone.onclick = () => input.click();
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add('drag'); };
+  zone.ondragleave = () => zone.classList.remove('drag');
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('drag'); handler(e.dataTransfer.files[0]); };
+  input.onchange = e => { handler(e.target.files[0]); e.target.value = ''; };
+  zone.setAttribute('role', 'button');
+  zone.setAttribute('tabindex', '0');
+  zone.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); input.click(); } });
+}
+
+/* ── 模板导入：JSZip 解压 → 缓存全部条目 + document.xml → 扫描占位符 ── */
+async function loadTemplate(f){
+  if(!f) return;
+  if(!/\.docx$/i.test(f.name)){ setTip('tplInfo', '⚠ 请选择 .docx 文件（老版 .doc 不支持，请先在 Word 里另存为 .docx）', 'err'); return; }
+  if(f.size > MAX_TPL){ setTip('tplInfo', '⚠ 模板 ' + fmtMB(f.size) + ' 超过 10MB 上限，未导入', 'err'); return; }
+  if(!await ensureLibs()) return;
+  setTip('tplInfo', '正在解压模板…');
+  try{
+    const buf = await f.arrayBuffer();
+    const zip = await JSZip.loadAsync(buf);
+    const docEntry = zip.file('word/document.xml');
+    if(!docEntry) throw new Error('缺少 word/document.xml，不是有效的 .docx 文件');
+    const docXml = await docEntry.async('string');
+    const zipFiles = {};
+    const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+    for(const n of names){ zipFiles[n] = await zip.files[n].async('uint8array'); }
+    TPL = { name: f.name, size: f.size, zipFiles, docXml, placeholders: scanPlaceholders(docXml) };
+    $('tplDrop').classList.add('done');
+    setTip('tplInfo', '✓ 已导入模板「' + f.name + '」，检出 ' + TPL.placeholders.length + ' 个占位符：' + (TPL.placeholders.join('、') || '（无占位符）'), 'ok');
+  }catch(err){
+    TPL = null;
+    $('tplDrop').classList.remove('done');
+    setTip('tplInfo', '⚠ 模板读取失败：' + (err && err.message ? err.message : err), 'err');
+  }
+  refresh();
+}
+
+/* ── 名单导入：xlsx 走 arrayBuffer，csv 走 UTF-8 文本，统一交 SheetJS 解析 ── */
+async function loadRows(f){
+  if(!f) return;
+  if(!/\.(xlsx|csv)$/i.test(f.name)){ setTip('rowInfo', '⚠ 请选择 .xlsx 或 .csv 名单文件', 'err'); return; }
+  if(!await ensureLibs()) return;
+  setTip('rowInfo', '正在解析名单…');
+  try{
+    let sheetRows;
+    if(/\.csv$/i.test(f.name)){
+      /* CSV 按 UTF-8 文本读（手动剥 BOM），避免类型推断走二进制路径 */
+      const text = (await f.text()).replace(/^\uFEFF/, '');
+      const wb = XLSX.read(text, { type: 'string' });
+      sheetRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
+    } else {
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+      sheetRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
+    }
+    const parsed = readRows(sheetRows);
+    if(!parsed.list.length) throw new Error('名单里没有有效数据行（首行为表头，其后至少 1 行数据）');
+    if(parsed.list.length > MAX_ROWS){ setTip('rowInfo', '⚠ 名单 ' + parsed.list.length + ' 行数据，超过 1000 行上限，未导入', 'err'); return; }
+    ROWS = { name: f.name, headers: parsed.headers, list: parsed.list };
+    $('rowDrop').classList.add('done');
+    setTip('rowInfo', '✓ 已导入名单「' + f.name + '」：' + ROWS.list.length + ' 行数据，' + ROWS.headers.length + ' 列（' + ROWS.headers.slice(0, 6).join('、') + (ROWS.headers.length > 6 ? ' …' : '') + '）', 'ok');
+  }catch(err){
+    ROWS = null;
+    $('rowDrop').classList.remove('done');
+    setTip('rowInfo', '⚠ 名单解析失败：' + (err && err.message ? err.message : err), 'err');
+  }
+  refresh();
+}
+
+/* ── 统计与匹配渲染 ── */
+function refresh(){
+  $('statPh').textContent = TPL ? TPL.placeholders.length + ' 个' : '—';
+  $('statRows').textContent = ROWS ? ROWS.list.length + ' 行' : '—';
+  const ready = !!(TPL && ROWS && ROWS.list.length);
+  if(TPL && ROWS){
+    const missing = TPL.placeholders.filter(p => ROWS.headers.indexOf(p) < 0);
+    $('statMatch').textContent = (TPL.placeholders.length - missing.length) + '/' + TPL.placeholders.length +
+      (missing.length ? '（缺 ' + missing.length + '）' : '');
+  } else {
+    $('statMatch').textContent = '—';
+  }
+  $('prevBtn').disabled = !ready || busy;
+  $('goBtn').disabled = !ready || busy;
+  renderMatch();
+}
+function renderMatch(){
+  const box = $('matchBox');
+  if(!TPL && !ROWS){ box.textContent = '上传模板与名单后，这里显示占位符 ↔ 表头的匹配情况。'; return; }
+  if(!ROWS){ box.textContent = '模板占位符：' + (TPL.placeholders.join('、') || '（模板里没有 {{占位符}}）') + '。再上传名单即可匹配。'; return; }
+  if(!TPL){ box.textContent = '名单表头：' + ROWS.headers.join('、') + '。再上传模板即可匹配。'; return; }
+  const missing = TPL.placeholders.filter(p => ROWS.headers.indexOf(p) < 0);
+  let html = TPL.placeholders.length
+    ? TPL.placeholders.map(p =>
+        ROWS.headers.indexOf(p) >= 0
+          ? '<span class="pill ok">✓ ' + gesc(p) + '</span>'
+          : '<span class="pill bad">✗ ' + gesc(p) + '（名单缺列）</span>'
+      ).join('')
+    : '<span class="pill bad">模板里没有 {{占位符}}，生成结果将与模板相同</span>';
+  const extra = ROWS.headers.filter(h => TPL.placeholders.indexOf(h) < 0).length;
+  html += '<div class="tip">共 ' + TPL.placeholders.length + ' 个占位符，匹配 ' + (TPL.placeholders.length - missing.length) + ' 个'
+    + (missing.length ? '；缺失 ' + missing.length + ' 个（' + missing.map(gesc).join('、') + '），生成时替换为空串' : '')
+    + (extra ? '；名单多出 ' + extra + ' 列不影响生成。' : '。') + '</div>';
+  box.innerHTML = html;
+}
+
+/* ── 生成预览：第 1 行数据填充后的纯文本抽检 ── */
+$('prevBtn').onclick = async () => {
+  if(!TPL || !ROWS || !ROWS.list.length){ setTip('prevTip', '请先上传模板与名单', 'err'); return; }
+  if(!await ensureLibs()) return;
+  try{
+    const filled = fillTemplate(TPL.docXml, ROWS.list[0]);
+    $('prevText').textContent = extractPlainText(filled) || '（文档正文为空）';
+    setTip('prevTip', '✓ 预览为第 1 行（共 ' + ROWS.list.length + ' 行）填充后的纯文本抽检；实际生成的 .docx 保留模板完整格式与样式。', 'ok');
+  }catch(err){
+    setTip('prevTip', '⚠ 预览失败：' + (err && err.message ? err.message : err), 'err');
+  }
+};
+
+/* ── 批量生成：逐行填充 → 逐份重打包 docx → 打包 zip 下载 ── */
+$('goBtn').onclick = async () => {
+  if(busy) return;
+  if(!TPL || !ROWS || !ROWS.list.length){ setTip('goTip', '请先上传模板与名单', 'err'); return; }
+  if(!await ensureLibs()) return;
+  busy = true; refresh();
+  const tplBase = tplNameBase(TPL.name);
+  const mode = $('nameMode').value;
+  const field = ($('nameField').value || '').trim();
+  const outZip = new JSZip();
+  const used = {};
+  try{
+    for(let i = 0; i < ROWS.list.length; i++){
+      const row = ROWS.list[i];
+      const filled = fillTemplate(TPL.docXml, row);
+      const bytes = await buildDocxBytes(TPL.zipFiles, filled, JSZip);
+      let fname = makeFileName(mode, i, row, tplBase, field);
+      let n = 1;
+      while(used[fname]){ fname = fname.replace(/\.docx$/, '_' + (++n) + '.docx'); }   /* 重名自动加序号 */
+      used[fname] = 1;
+      outZip.file(fname, bytes);
+      if(i % 20 === 0 || i === ROWS.list.length - 1) setTip('goTip', '正在生成 ' + (i + 1) + ' / ' + ROWS.list.length + ' 份…');
+    }
+    setTip('goTip', '正在打包 zip…');
+    const blob = await outZip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = tplBase + '_批量生成' + ROWS.list.length + '份.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    setTip('goTip', '✓ 已生成 ' + ROWS.list.length + ' 份 .docx 并打包下载（' + fmtMB(blob.size) + '）。全部填充在本机完成。', 'ok');
+  }catch(err){
+    setTip('goTip', '⚠ 生成失败：' + (err && err.message ? err.message : err), 'err');
+  }
+  busy = false; refresh();
+};
+function tplNameBase(name){
+  return name.replace(/\.docx$/i, '').replace(/[\\/:*?"<>|]/g, '_').trim() || '模板';
+}
+
+/* ── 命名模式联动 + 离开提醒 ── */
+$('nameMode').onchange = () => { $('nameFieldRow').hidden = $('nameMode').value !== 'field'; };
+window.addEventListener('beforeunload', e => {
+  if(TPL || ROWS){ e.preventDefault(); e.returnValue = ''; }
+});
+
+bindDrop('tplDrop', 'tplFile', loadTemplate);
+bindDrop('rowDrop', 'rowFile', loadRows);
+refresh();
+
+/* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
+const GUIDE = [
+  { sel:'#tplDrop', t:'先上传 Word 模板', d:'把带 {{字段名}} 占位符的 .docx 模板拖进来或点击选择（≤10MB）。上传后自动列出模板里的全部占位符，被 Word 拆开的也能识别。' },
+  { sel:'#rowDrop', t:'再上传名单', d:'.xlsx 或 .csv 名单，首行是表头（≤1000 行）。表头名与模板占位符一一对应，例如列「姓名」对应 {{姓名}}。' },
+  { sel:'#matchBox', t:'核对字段匹配', d:'绿色表示名单里有对应列，红色表示名单缺这一列；缺失的占位符会替换为空串，建议先补好名单再生成。' },
+  { sel:'#nameMode', t:'设置输出文件名', d:'默认「序号_模板名」（1_劳动合同.docx），也可选模板名_序号、纯序号，或用名单某一列（如姓名）作为文件名。' },
+  { sel:'#prevBtn', t:'生成预览抽检', d:'用第 1 行数据填充模板，抽检文档纯文本是否符合预期，确认后再批量生成。' },
+  { sel:'#goBtn', t:'批量生成 zip', d:'逐行填充、逐份生成 .docx，打包成一个 zip 下载。所有处理都在本机完成，模板与名单数据不上传。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if(done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if(done) return;
+    if(i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if(!el){ i++; draw(); return; }
+    el.scrollIntoView({ block:'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if(top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if(a === 'next'){ i++; draw(); }
+        else if(a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if(e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if(e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if(e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  ov.addEventListener('click', e => { if(e.target === ov) end(); });
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+</script>
+
+<!-- 可见 FAQ 正文（与 FAQPage JSON-LD 同步，供搜索引擎抓取） -->
+<section aria-label="常见问题" style="max-width:760px;margin:36px auto 8px;padding:0 16px">
+<h2 style="font-size:18px;font-weight:700;color:var(--ink,#1e293b);margin:0 0 14px">常见问题</h2>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">会不会上传我的模板和名单文件？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。模板解压、占位符填充与 zip 打包全部在本机浏览器内完成，文件与数据不出设备，关闭页面即销毁。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">{{字段名}} 被 Word 拆开了还能识别吗？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">能。Word 排版常把一个占位符拆进多个文本片段（run），工具会按段落重组文字、定位拆开的 {{字段名}} 并合并填充，识别与填充都不受影响。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">名单和模板有什么限制？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">名单最多 1000 行数据（.xlsx / .csv，首行为表头），模板最大 10MB 且须为 .docx。名单缺失的占位符会替换为空串，页面会提前给出红色提示。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">生成的文件怎么命名？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">默认「序号_模板名」（如 1_劳动合同.docx），也可选模板名_序号、纯序号，或用名单里的某一列（如姓名列）作为文件名；重名自动追加序号区分。</p>
+</section>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"Word模板批量生成","url":"https://aidagongren.com/word-merge/",
+ "applicationCategory":"UtilityApplication","operatingSystem":"Any",
+ "description":"免费在线 Word 模板批量生成工具：上传带 {{字段名}} 占位符的 .docx 模板和 Excel/CSV 名单，自动匹配表头并提示缺失字段，先预览抽检再一键逐行填充，批量打包 zip 下载，适合合同、通知、工资条等批量套打。支持被 Word 拆开的跨 run 占位符，全部在本机处理，文件不上传。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["docx 模板 {{占位符}} 自动识别（支持跨 run 拆分占位符）","xlsx/csv 名单解析，表头自动匹配并提示缺失字段","首行数据生成预览抽检","批量逐行填充打包 zip 下载，输出文件名可自定义","名单≤1000行、模板≤10MB，超限明确报错","全流程浏览器本机处理，模板与名单不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"会不会上传我的模板和名单文件？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。模板解压、占位符填充与 zip 打包全部在本机浏览器内完成，文件与数据不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"{{字段名}} 被 Word 拆开了还能识别吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"能。Word 排版常把一个占位符拆进多个文本片段（run），工具会按段落重组文字、定位拆开的 {{字段名}} 并合并填充，识别与填充都不受影响。"}},
+ {"@type":"Question","name":"名单和模板有什么限制？",
+  "acceptedAnswer":{"@type":"Answer","text":"名单最多 1000 行数据（.xlsx / .csv，首行为表头），模板最大 10MB 且须为 .docx。名单缺失的占位符会替换为空串，页面会提前给出红色提示。"}},
+ {"@type":"Question","name":"生成的文件怎么命名？",
+  "acceptedAnswer":{"@type":"Answer","text":"默认「序号_模板名」（如 1_劳动合同.docx），也可选模板名_序号、纯序号，或用名单里的某一列（如姓名列）作为文件名；重名自动追加序号区分。"}}]}
+</script>
+
+<section class="seo-note">
+  <h2>Word模板批量生成 · 合同/通知/工资条一键套打</h2>
+  <p>这是一款免费在线 Word 模板批量生成工具：上传带 {{字段名}} 占位符的 .docx 模板和 Excel/CSV 名单，工具自动扫描模板中的全部占位符并与名单表头匹配、红色提示缺失字段；先用第一行数据生成预览抽检填充效果，确认后一键逐行填充、逐份生成 .docx 并打包成一个 zip 下载。针对 Word 排版把占位符拆进多个 run 的情况，工具按段落重组文本定位并合并填充。全部解压、填充与打包在本机浏览器完成，模板与名单不上传服务器，隐私安全，打开即用无需注册。</p>
+</section>
+</body>
+</html>

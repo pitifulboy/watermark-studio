@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<!--
+  Excel 批量处理工具（工单 O-02 / G-064 脱敏扩展）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.1.0 (2026-12-19)
+  职责:    五个子工具——① 多表合并（列取并集对齐、缺失补空、每表加「来源」列）
+           ② 拆分（按键列取值分组：单文件多工作表，或每组一个 xlsx 打包 zip，≤100 组）
+           ③ 去重（多键列组合判重、保留首条、统计剔除行数）
+           ④ 两表比对（按键列匹配输出 仅A有/仅B有/两边都有，可分别或合并导出）
+           ⑤ 敏感信息脱敏（G-064：列类型自动识别——手机/身份证/银行卡/邮箱/姓名，
+             逐列选遮蔽规则，输出脱敏副本 xlsx，原文件不受影响）
+  架构:    单文件零构建；SheetJS(xlsx.full.min.js) 与 JSZip 自托管于 ../vendor/，
+           惰性动态注入（仿 voucher ensureVLibs：首屏零库，首次导入/打包时按需加载）；
+           SheetJS 用法：XLSX.read(arrayBuffer,{type:'array'}) →
+           sheet_to_json(ws,{header:1,defval:''}) 取二维数组（首行为表头）；
+           导出统一 XLSX.utils.aoa_to_sheet/book_new + XLSX.write({type:'array',bookType:'xlsx'}) → Blob 下载。
+           纯函数置于 CORE-BEGIN…CORE-END 区间，node 可单测。
+  隐私:    全部解析/合并/拆分/去重/比对/导出均在浏览器本机完成，表格数据不上传。
+  限制:    数据总量 ≤ 5 万行；拆分 ≤ 100 组；预览仅显示前 50 行。
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
+<title>Excel批量处理 - 多表合并/拆分/去重/两表比对/敏感信息脱敏 免费在线 | AI打工人工具箱</title>
+<meta name="description" content="免费在线 Excel 批量处理工具：多表合并（列取并集对齐、缺失补空、自动加来源列）、按键列拆分（单文件多工作表或打包 zip）、多键列去重（保留首条并统计剔除行数）、两表比对（仅A有/仅B有/两边都有）、敏感信息脱敏（自动识别手机号、身份证、银行卡、邮箱、姓名列，逐列遮蔽导出脱敏副本）。支持 xlsx/xls/csv 导入导出，全部在浏览器本地处理，表格数据不上传，无需注册。">
+<meta name="keywords" content="Excel批量处理,多表合并,Excel拆分,Excel去重,两表比对,数据比对,Excel脱敏,表格脱敏,手机号脱敏,身份证脱敏,敏感信息遮蔽,合并工作表,合并Excel,excel merge,excel split,excel dedupe">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/excel-tools/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Excel批量处理 - 多表合并/拆分/去重/两表比对/脱敏 免费在线 | AI打工人工具箱">
+<meta property="og:description" content="免费在线 Excel 批量处理工具：多表合并、按键列拆分、多键列去重、两表比对、敏感信息脱敏，支持 xlsx/xls/csv 导入导出，全部在浏览器本地处理，表格数据不上传，无需注册。">
+<meta property="og:url" content="https://aidagongren.com/excel-tools/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3EXls%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9;
+    --card:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --primary:#2563eb;
+    --primary-dark:#1d4ed8;
+    --primary-soft:#eff6ff;
+    --ok:#16a34a;
+    --danger:#dc2626;
+    --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+  button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+  :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  [hidden]{display:none!important}
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:var(--primary);color:#fff;
+    padding:8px 14px;border-radius:0 0 8px 8px;font-size:13px;text-decoration:none;transition:top .15s ease}
+  .skip-link:focus{top:0}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+  main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
+  .op-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .op-list .btn{width:100%;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:16px 0 6px}
+  .op-lb:first-child{margin-top:0}
+  .meta{font-weight:400;letter-spacing:0;color:var(--muted);font-size:11px}
+  .op-lb select{font-size:12px;font-weight:400;letter-spacing:0;border:1px solid var(--line);border-radius:6px;
+    padding:3px 6px;background:#fff;color:var(--ink);max-width:220px;vertical-align:middle}
+
+  /* 左栏子工具页签（仿 qrcode 页 .tabs 模式） */
+  .tabs button{width:100%;text-align:center;border:1px solid var(--line);background:#fff;border-radius:8px;
+    padding:9px 12px;font-size:13.5px;cursor:pointer;color:var(--ink);
+    transition:border-color .15s,background-color .15s,color .15s}
+  .tabs button:hover{border-color:var(--primary);color:var(--primary)}
+  .tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+
+  .conv-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+  .conv-row label{font-size:13px;flex-shrink:0}
+  .conv-row select{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:6px;padding:6px 8px;
+    font-size:13px;background:#fff;color:var(--ink)}
+  .conv-row select:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+
+  #drop{border:1.5px dashed #cbd5e1;border-radius:var(--radius);padding:18px 16px;text-align:center;
+    cursor:pointer;background:#f8fafc;margin-top:8px;transition:border-color .15s,background-color .15s}
+  #drop:hover,#drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  #drop .big{font-size:14px;font-weight:600;color:var(--primary)}
+  #drop .small{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.7}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;
+    color:var(--muted);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip:hover{border-color:var(--primary);color:var(--primary)}
+  .chip.on{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);font-weight:600}
+
+  .keychips{display:flex;flex-wrap:wrap;gap:6px;min-height:24px}
+  .keychips .kc{background:var(--primary-soft);color:var(--primary);border:1px solid var(--primary);
+    border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;cursor:pointer}
+  .keychips .none{font-size:12px;color:var(--muted)}
+
+  /* 脱敏列行（G-064） */
+  .mask-col{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap}
+  .mask-col input[type=checkbox]{width:15px;height:15px;flex-shrink:0;accent-color:var(--primary)}
+  .mask-col .mn{font-size:12.5px;font-weight:600;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mask-col .mtag{font-size:10.5px;color:var(--primary);background:var(--primary-soft);border-radius:4px;padding:1px 5px;flex-shrink:0}
+  .mask-col select{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 6px;
+    font-size:12px;background:#fff;color:var(--ink)}
+  .mask-none{font-size:12px;color:var(--muted)}
+
+  .table-wrap{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:420px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;
+    max-width:240px;overflow:hidden;text-overflow:ellipsis}
+  th{background:#f8fafc;font-size:11.5px;color:var(--muted);font-weight:600;position:sticky;top:0;z-index:1}
+  #prevHead th{cursor:pointer;user-select:none}
+  #prevHead th:hover{color:var(--primary);background:var(--primary-soft)}
+  th.keyon{background:var(--primary);color:#fff}
+  tbody tr:hover{background:#f8fbff}
+  .empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:13px}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+  .stat .k{font-size:11px;color:var(--muted)}
+  .stat .v{font-size:17px;font-weight:700;margin-top:3px;font-family:var(--mono);letter-spacing:-.02em}
+  .stat.money .v{color:var(--primary)}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--primary);border-radius:7px;
+    background:var(--primary);color:#fff;font-size:13.5px;font-weight:600;padding:8px 14px;cursor:pointer;min-height:36px;
+    transition:border-color .15s,background-color .15s,color .15s}
+  .btn:hover{background:var(--primary-dark);border-color:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--muted);border-color:var(--line);font-weight:400}
+  .btn.ghost:hover{color:var(--primary);border-color:var(--primary);background:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .tip{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
+  .tip.err{color:var(--danger);font-weight:600}
+  .tip.ok{color:var(--ok);font-weight:600}
+
+  .faq{max-width:760px;margin:36px auto 8px;padding:0 16px}
+  .faq h2{font-size:18px;font-weight:700;color:var(--ink);margin:0 0 14px}
+  .faq h3{font-size:15px;font-weight:600;color:var(--ink);margin:18px 0 6px}
+  .faq p{font-size:14px;line-height:1.7;color:var(--muted);margin:0}
+  .seo-note{max-width:960px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  .seo-note b{color:var(--ink)}
+  footer{max-width:960px;margin:0 auto;padding:22px 24px 28px;font-size:12px;color:var(--muted)}
+
+  @media (max-width:640px){
+    header{padding:12px 14px}
+    header .tagline{display:none}
+    main{padding:14px 16px 30px}
+  }
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+  /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+  #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+  @media print{
+    .side-l,.side-r,#guideBtn,.guide-ov,.skip-link{display:none!important}
+    main{display:block;padding:0 12px}
+    .table-wrap{max-height:none;overflow:visible}
+  }
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主内容</a>
+
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">⇄</div>
+  <h1>Excel批量处理</h1>
+  <span class="tagline">多表合并 · 拆分 · 去重 · 两表比对 · 敏感信息脱敏</span>
+  <div class="privacy"><span class="dot"></span>本机处理，表格数据不上传</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：子工具页签 + 参数 + 操作 -->
+  <section class="card side-l" aria-label="子工具与参数">
+    <div class="op-lb">子工具</div>
+    <div class="op-list tabs" role="tablist" aria-label="子工具切换">
+      <button type="button" id="tabMerge" class="on" role="tab" aria-selected="true">① 多表合并</button>
+      <button type="button" id="tabSplit" role="tab" aria-selected="false">② 拆分</button>
+      <button type="button" id="tabDedupe" role="tab" aria-selected="false">③ 去重</button>
+      <button type="button" id="tabDiff" role="tab" aria-selected="false">④ 两表比对</button>
+      <button type="button" id="tabMask" role="tab" aria-selected="false">⑤ 脱敏</button>
+    </div>
+    <div class="op-lb">键列（点预览表列名）</div>
+    <div class="keychips" id="keyInfo"></div>
+    <div id="splitParams" hidden>
+      <div class="op-lb">拆分参数</div>
+      <div class="conv-row">
+        <label for="splitMode">导出方式</label>
+        <select id="splitMode">
+          <option value="single">单文件 · 每组一个工作表</option>
+          <option value="zip">每组一个 xlsx · 打包 zip</option>
+        </select>
+      </div>
+    </div>
+    <div id="diffParams" hidden>
+      <div class="op-lb">比对表选择</div>
+      <div class="conv-row"><label for="fileA">表 A</label><select id="fileA"></select></div>
+      <div class="conv-row"><label for="fileB">表 B</label><select id="fileB"></select></div>
+    </div>
+    <div id="maskParams" hidden>
+      <div class="op-lb">脱敏列（针对当前预览表）</div>
+      <div class="op-list">
+        <button class="btn ghost" id="maskAuto" type="button">🔍 重新自动识别敏感列</button>
+      </div>
+      <div id="maskCols"></div>
+      <div class="tip">识别依据：列名关键词（身份证 / 手机 / 卡号 / 邮箱 / 姓名等）+ 单元格内容特征。每列可改遮蔽规则；导出的是<b>脱敏副本</b>，原文件不受影响。</div>
+    </div>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="runBtn" type="button">执行当前工具</button>
+      <button class="btn ghost" id="clearBtn" type="button">清空全部数据</button>
+    </div>
+    <div class="tip" id="ruleTip">范围说明：合并针对全部已导入文件；拆分、去重与脱敏针对「数据预览」当前选中的表；比对由左栏表 A / 表 B 决定。数据总量上限 5 万行，拆分上限 100 组。</div>
+  </section>
+
+  <!-- 中：导入 + 数据预览 + 结果预览 -->
+  <section class="card" aria-label="导入与预览">
+    <div class="op-lb">导入文件</div>
+    <div id="drop" role="button" tabindex="0" aria-label="选择或拖入 xlsx / xls / csv 文件，可多选">
+      <div class="big">点击选择 或 拖入 .xlsx / .xls / .csv 文件（可多选）</div>
+      <div class="small">xlsx 的每个工作表都会读入为一份数据 · 总量 ≤ 5 万行 · 纯本地解析</div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple hidden>
+    </div>
+    <div class="chips" id="fileList"></div>
+    <div class="op-lb">数据预览 <select id="prevSel" aria-label="切换预览的数据表" hidden></select> <span id="prevMeta" class="meta"></span></div>
+    <div class="table-wrap" id="prevWrap">
+      <table>
+        <thead id="prevHead"></thead>
+        <tbody id="prevBody"><tr><td class="empty">还没有数据。先在上方导入 .xlsx / .csv 文件。</td></tr></tbody>
+      </table>
+    </div>
+    <div class="tip">预览最多显示前 50 行；拆分 / 去重 / 比对前，点击表头列名把它选为键列（可多选，选中会高亮，再点一次取消）。</div>
+    <div id="resSection" hidden>
+      <div class="op-lb">结果预览 <select id="diffView" aria-label="切换比对结果视图" hidden>
+        <option value="both" selected>两边都有</option>
+        <option value="onlyA">仅 A 有</option>
+        <option value="onlyB">仅 B 有</option>
+      </select> <span id="resMeta" class="meta"></span></div>
+      <div class="table-wrap">
+        <table>
+          <thead id="resHead"></thead>
+          <tbody id="resBody"></tbody>
+        </table>
+      </div>
+      <div class="tip">结果最多显示前 50 行，导出不受影响。</div>
+    </div>
+  </section>
+
+  <!-- 右：统计卡 + 下载按钮组 -->
+  <aside class="card side-r" aria-label="统计与下载">
+    <div class="op-lb">统计</div>
+    <div class="stats" id="statsBox">
+      <div class="stat"><div class="k">文件数</div><div class="v" id="stFiles">0</div></div>
+      <div class="stat"><div class="k">数据总行数</div><div class="v" id="stRows">0</div></div>
+      <div class="stat money"><div class="k">结果行数</div><div class="v" id="stResult">0</div></div>
+      <div class="stat" id="stGroupsBox" hidden><div class="k">分组数</div><div class="v" id="stGroups">0</div></div>
+      <div class="stat" id="stRemovedBox" hidden><div class="k">剔除重复行</div><div class="v" id="stRemoved">0</div></div>
+      <div class="stat" id="stOnlyABox" hidden><div class="k">仅 A 有</div><div class="v" id="stOnlyA">0</div></div>
+      <div class="stat" id="stOnlyBBox" hidden><div class="k">仅 B 有</div><div class="v" id="stOnlyB">0</div></div>
+      <div class="stat" id="stBothBox" hidden><div class="k">两边都有</div><div class="v" id="stBoth">0</div></div>
+      <div class="stat" id="stMaskBox" hidden><div class="k">已遮蔽单元格</div><div class="v" id="stMask">0</div></div>
+    </div>
+    <div class="op-lb">下载</div>
+    <div class="op-list" id="dlBox">
+      <button class="btn" id="dlMerge" hidden type="button">⬇ 导出合并表 xlsx</button>
+      <button class="btn" id="dlSplitOne" hidden type="button">⬇ 拆分单文件（多工作表）</button>
+      <button class="btn" id="dlSplitZip" hidden type="button">⬇ 拆分打包 zip</button>
+      <button class="btn" id="dlDedupe" hidden type="button">⬇ 导出去重结果</button>
+      <button class="btn" id="dlDiffAll" hidden type="button">⬇ 三结果导出（3 个工作表）</button>
+      <button class="btn ghost" id="dlOnlyA" hidden type="button">⬇ 仅导出「仅 A 有」</button>
+      <button class="btn ghost" id="dlOnlyB" hidden type="button">⬇ 仅导出「仅 B 有」</button>
+      <button class="btn ghost" id="dlBoth" hidden type="button">⬇ 仅导出「两边都有」</button>
+      <button class="btn" id="dlMask" hidden type="button">⬇ 导出脱敏副本 xlsx</button>
+    </div>
+    <div class="tip" id="statusTip" aria-live="polite">所有处理都在本机完成，表格数据不上传。</div>
+  </aside>
+</main>
+
+<footer>© Excel 批量处理工具 · 多表合并 / 拆分 / 去重 / 两表比对 / 敏感信息脱敏，全部解析与导出均在浏览器本地完成，适合含敏感数据的业务表格。</footer>
+
+<script>
+'use strict';
+/*CORE-BEGIN*/
+/* 纯函数区，node 单测提取此区间。 */
+/* CSV 手工解码：XLSX.read 对 CSV 做 codepage 猜测，UTF-8 中文与 GBK（Excel ANSI 导出）都会乱码；
+   这里 UTF-8 → GBK 回退 + RFC4180 引号解析 */
+function csvToAoa(buf){
+  let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const fffd = (text.match(/\uFFFD/g) || []).length;
+  const mojibake = (text.match(/[\u00C0-\u00FF\u0100-\u024F]/g) || []).length;
+  const cjk = (text.match(/[\u4E00-\u9FA5]/g) || []).length;
+  if (fffd > 0 || (mojibake > 2 && cjk === 0)){
+    try { text = new TextDecoder('gbk').decode(buf); if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); } catch (e) { /* 环境无 GBK 则维持 UTF-8 */ }
+  }
+  const rows = []; let row = [], cur = '', inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i + 1] === '"'){ cur += '"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if (c === '"'){ inQ = true; }
+    else if (c === ','){ row.push(cur); cur = ''; }
+    else if (c === '\n'){ row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+/* 多表合并：列取所有表的并集并按首次出现顺序对齐，缺失单元格补空，
+   末列追加「来源」（文件名 · 工作表名）。若用户数据自带「来源」列则自动避让改名。
+   list: [{source, headers, rows}]，rows 为与各自 headers 对齐的二维数组。
+   返回 {headers, rows}（rows 与返回的 headers 对齐）。 */
+function mergeTables(list){
+  const headers = [];
+  const push = h => { if (headers.indexOf(h) < 0) headers.push(h); };
+  list.forEach(t => t.headers.forEach(push));
+  let src = '来源';
+  while (headers.indexOf(src) >= 0) src = '_' + src;
+  headers.push(src);
+  const rows = [];
+  list.forEach(t => t.rows.forEach(r => {
+    const out = headers.slice(0, -1).map(h => {
+      const i = t.headers.indexOf(h);
+      return i >= 0 && r[i] !== undefined ? r[i] : '';
+    });
+    out.push(t.source || '');
+    rows.push(out);
+  }));
+  return { headers, rows };
+}
+/* 去重：按 keyIdxs（列下标数组）取值，键用 JSON.stringify 规范化（值统一转字符串），
+   保留首条。返回 {kept, removedCount}。 */
+function dedupeRows(rows, keyIdxs){
+  const seen = Object.create(null);
+  const kept = [];
+  let removedCount = 0;
+  rows.forEach(r => {
+    const k = JSON.stringify(keyIdxs.map(i => String(r[i] === undefined ? '' : r[i])));
+    if (seen[k]){ removedCount++; return; }
+    seen[k] = 1;
+    kept.push(r);
+  });
+  return { kept, removedCount };
+}
+/* 两表比对：键用 JSON.stringify 规范化（值统一转字符串，'123' 与 123 视为相同）。
+   返回 {onlyA, onlyB, both}：均为各自原行；「两边都有」取表 A 的行。 */
+function diffTables(rowsA, rowsB, keyIdxs){
+  const sig = r => JSON.stringify(keyIdxs.map(i => String(r[i] === undefined ? '' : r[i])));
+  const setB = new Set(rowsB.map(sig));
+  const seenA = new Set();
+  const onlyA = [], both = [];
+  rowsA.forEach(r => {
+    const k = sig(r);
+    seenA.add(k);
+    if (setB.has(k)) both.push(r); else onlyA.push(r);
+  });
+  const onlyB = rowsB.filter(r => !seenA.has(sig(r)));
+  return { onlyA, onlyB, both };
+}
+/* 拆分：按单键列取值分组，保持首次出现顺序。返回 [{key, rows}]。 */
+function splitRows(rows, keyIdx){
+  const map = new Map();
+  const order = [];
+  rows.forEach(r => {
+    const key = r[keyIdx] === undefined ? '' : r[keyIdx];
+    if (!map.has(key)){ map.set(key, []); order.push(key); }
+    map.get(key).push(r);
+  });
+  return order.map(key => ({ key, rows: map.get(key) }));
+}
+/* ── 脱敏（G-064）：列类型识别 + 值遮蔽 + 整表应用 ── */
+/* 单值遮蔽。rule: {kind:'part',keepStart,keepEnd} 保留首尾中间打码 / {kind:'full'} 全遮 / {kind:'first'} 仅保留首字（姓名用）/ {kind:'email'} 保留首字与域名。
+   遮蔽段固定用 ****（不保留长度，避免泄露号码位数）；值长度 ≤ keepStart+keepEnd 时退化为仅保留首字。空值原样返回。 */
+function maskValue(v, rule){
+  const s = String(v === undefined || v === null ? '' : v);
+  if (!s || rule.kind === 'off') return s;
+  if (rule.kind === 'full') return '****';
+  if (rule.kind === 'email'){
+    const at = s.lastIndexOf('@');
+    if (at <= 0) return '****';
+    return s.slice(0, 1) + '****' + s.slice(at);
+  }
+  if (rule.kind === 'first') return s.slice(0, 1) + '****';
+  const ks = Math.max(0, rule.keepStart | 0), ke = Math.max(0, rule.keepEnd | 0);
+  if (s.length <= ks + ke) return s.slice(0, 1) + '****';
+  return s.slice(0, ks) + '****' + (ke ? s.slice(-ke) : '');
+}
+/* 列类型识别：先看表头关键词，再抽样看内容特征（最多 20 个非空值，≥60% 命中才认定）。
+   返回 'phone'|'id'|'bank'|'email'|'name'|null。 */
+function detectColType(header, values){
+  const h = String(header || '');
+  if (/身份证|证件号/.test(h)) return 'id';
+  if (/手机|电话|联系方式|mobile|tel/i.test(h)) return 'phone';
+  if (/卡号|账号|帐号/.test(h)) return 'bank';
+  if (/邮箱|邮件|e-?mail/i.test(h)) return 'email';
+  if (/姓名|联系人|员工|申请人/.test(h)) return 'name';
+  const vals = values.filter(x => String(x === undefined || x === null ? '' : x).trim() !== '').slice(0, 20);
+  if (!vals.length) return null;
+  const hit = re => vals.filter(x => re.test(String(x).trim())).length / vals.length >= 0.6;
+  if (hit(/^1[3-9]\d{9}$/)) return 'phone';
+  if (hit(/^\d{17}[\dXx]$/)) return 'id';
+  if (hit(/^\d{15,19}$/)) return 'bank';
+  if (hit(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) return 'email';
+  if (h && hit(/^[\u4E00-\u9FA5]{2,4}$/)) return 'name';
+  return null;
+}
+/* 整表扫描：headers + rows（二维数组与 headers 对齐）→ [{idx, type, header}]，按列序。 */
+function suggestSensitive(headers, rows){
+  const out = [];
+  headers.forEach((h, idx) => {
+    const type = detectColType(h, rows.map(r => r[idx]));
+    if (type) out.push({ idx, type, header: String(h) });
+  });
+  return out;
+}
+/* 类型默认规则：手机 前3后4 · 身份证 前4后4 · 银行卡 仅后4 · 邮箱 保留首字+域名 · 姓名 仅首字 · 其他 全遮 */
+function defaultRule(type){
+  if (type === 'phone') return { kind: 'part', keepStart: 3, keepEnd: 4 };
+  if (type === 'id') return { kind: 'part', keepStart: 4, keepEnd: 4 };
+  if (type === 'bank') return { kind: 'part', keepStart: 0, keepEnd: 4 };
+  if (type === 'email') return { kind: 'email' };
+  if (type === 'name') return { kind: 'first' };
+  return { kind: 'full' };
+}
+/* 应用脱敏：rules = [{idx, rule}]，返回新数组（原 rows 不动）与脱敏单元格计数。 */
+function applyMask(rows, rules){
+  const byIdx = Object.create(null);
+  rules.forEach(r => { byIdx[r.idx] = r.rule; });
+  let maskCount = 0;
+  const out = rows.map(r => r.map((v, i) => {
+    if (!(i in byIdx)) return v;
+    const before = String(v === undefined || v === null ? '' : v);
+    const after = maskValue(before, byIdx[i]);
+    if (after !== before) maskCount++;
+    return after;
+  }));
+  return { rows: out, maskCount };
+}
+/*CORE-END*/
+
+const $ = id => document.getElementById(id);
+const MAX_ROWS = 50000, PREVIEW = 50, MAX_GROUPS = 100;
+const state = { ds: [], cur: -1, keys: [], tool: 'merge', result: null,
+  mask: null }; /* 脱敏：{dsIdx, rules:[{idx,header,type,rule}]}，null=未构建 */
+const fmtN = n => n.toLocaleString('zh-CN');
+
+/* 脱敏规则预设（UI 下拉选项 → CORE 规则对象；auto 按列类型取 defaultRule） */
+const MASK_PRESETS = {
+  auto:  '默认（按列类型）',
+  p34:   '保留前3后4',
+  p44:   '保留前4后4',
+  p64:   '保留前6后4',
+  last4: '仅保留后4位',
+  first: '仅保留首字',
+  full:  '全部遮蔽 ****',
+  off:   '不脱敏（跳过此列）',
+};
+function buildRule(preset, type){
+  if (preset === 'off') return { kind: 'off' };
+  if (preset === 'p34') return { kind: 'part', keepStart: 3, keepEnd: 4 };
+  if (preset === 'p44') return { kind: 'part', keepStart: 4, keepEnd: 4 };
+  if (preset === 'p64') return { kind: 'part', keepStart: 6, keepEnd: 4 };
+  if (preset === 'last4') return { kind: 'part', keepStart: 0, keepEnd: 4 };
+  if (preset === 'first') return { kind: 'first' };
+  if (preset === 'full') return { kind: 'full' };
+  return defaultRule(type);
+}
+const TYPE_LABEL = { phone: '手机号', id: '身份证', bank: '银行卡', email: '邮箱', name: '姓名' };
+
+function setStatus(msg, cls){
+  const el = $('statusTip');
+  el.textContent = msg || '';
+  el.className = 'tip' + (cls ? ' ' + cls : '');
+}
+
+/* ── 惰性加载（仿 voucher ensureVLibs）：首屏零库，首次导入 / 打包时按需注入 ── */
+let _xlsP = null, _zipP = null;
+function ensureXLSX(){
+  if (window.XLSX) return Promise.resolve(true);
+  if (!_xlsP){
+    setStatus('正在加载表格解析组件…');
+    _xlsP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/xlsx.full.min.js';
+      s.onload = () => res(true);
+      s.onerror = () => { _xlsP = null; rej(new Error('表格解析组件加载失败')); };
+      document.head.appendChild(s);
+    });
+  }
+  return _xlsP.then(() => { setStatus(''); return true; })
+    .catch(e => { setStatus(e.message + '，请检查网络后重试', 'err'); return false; });
+}
+function ensureJSZip(){
+  if (window.JSZip) return Promise.resolve(true);
+  if (!_zipP){
+    setStatus('正在加载打包组件…');
+    _zipP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/jszip.min.js';
+      s.onload = () => res(true);
+      s.onerror = () => { _zipP = null; rej(new Error('打包组件加载失败')); };
+      document.head.appendChild(s);
+    });
+  }
+  return _zipP.then(() => { setStatus(''); return true; })
+    .catch(e => { setStatus(e.message + '，请检查网络后重试', 'err'); return false; });
+}
+
+/* ── 导入：xlsx 每个工作表读入为一份数据，csv 整文件一份 ── */
+async function addFiles(fileList){
+  const files = Array.from(fileList || []).filter(f => /\.(xlsx|xls|csv)$/i.test(f.name));
+  if (!files.length){ setStatus('请选择 .xlsx / .xls / .csv 文件', 'err'); return; }
+  if (!await ensureXLSX()) return;
+  setStatus('正在读取 ' + files.length + ' 个文件…');
+  const fresh = [];
+  for (const f of files){
+    if (f.size > 30 * 1024 * 1024){ setStatus(f.name + ' 超过 30MB，未导入', 'err'); return; }
+    if (/\.csv$/i.test(f.name)){
+      const aoa = csvToAoa(await f.arrayBuffer());
+      const rows = aoa.filter(r => r.some(c => String(c).trim() !== ''));
+      if (!rows.length) return;
+      fresh.push({
+        file: f.name,
+        sheet: 'CSV',
+        source: f.name,
+        headers: rows[0].map((h, i) => String(h) === '' ? ('列' + (i + 1)) : String(h)),
+        rows: rows.slice(1).map(r => r.map(v => v === undefined || v === null ? '' : v)),
+      });
+    } else {
+      let wb;
+      try { wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); }
+      catch (e){ setStatus('读取 ' + f.name + ' 失败：' + (e && e.message ? e.message : e), 'err'); return; }
+      wb.SheetNames.forEach(sn => {
+        const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
+        const rows = aoa.filter(r => r.some(c => String(c).trim() !== ''));
+        if (!rows.length) return;
+        fresh.push({
+          file: f.name,
+          sheet: sn,
+          source: f.name + ' · ' + sn,
+          headers: rows[0].map((h, i) => String(h) === '' ? ('列' + (i + 1)) : String(h)),
+          rows: rows.slice(1).map(r => r.map(v => v === undefined || v === null ? '' : v)),
+        });
+      });
+    }
+  }
+  const total = fresh.reduce((s, d) => s + d.rows.length, 0);
+  if (!fresh.length){ setStatus('没有读到有效数据行（首行会被当作表头）', 'err'); return; }
+  if (total > MAX_ROWS){ setStatus('本次导入共 ' + fmtN(total) + ' 行数据，超过 5 万行上限，未导入', 'err'); return; }
+  const have = state.ds.reduce((s, d) => s + d.rows.length, 0);
+  if (have + total > MAX_ROWS){ setStatus('已导入 ' + fmtN(have) + ' 行，再加 ' + fmtN(total) + ' 行会超过 5 万行上限，本次未导入（可先清空）', 'err'); return; }
+  state.ds = state.ds.concat(fresh);
+  state.cur = state.ds.length - 1;
+  state.keys = [];
+  state.result = null;
+  renderAll();
+  setStatus('已导入 ' + files.length + ' 个文件、' + fresh.length + ' 份数据，共 ' + fmtN(total) + ' 行（首行为表头，不计入）', 'ok');
+}
+
+/* ── 渲染 ── */
+function renderAll(){
+  renderSelects();
+  renderFiles();
+  renderKeyInfo();
+  renderPreview();
+  renderStats();
+  renderButtons();
+  renderResult();
+  if (state.tool === 'mask') buildMaskParams(false); /* 换表/重导入后重建脱敏列面板（保留已选规则） */
+}
+function renderSelects(){
+  const ps = $('prevSel');
+  ps.innerHTML = '';
+  state.ds.forEach((d, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = (i + 1) + '. ' + d.source;
+    ps.appendChild(o);
+  });
+  ps.hidden = state.ds.length < 2;
+  if (state.ds.length){
+    if (state.cur < 0) state.cur = 0;
+    ps.value = String(state.cur);
+  }
+  [['fileA', 0], ['fileB', 1]].forEach(pair => {
+    const sel = $(pair[0]);
+    const old = parseInt(sel.value, 10);
+    sel.innerHTML = '';
+    state.ds.forEach((d, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = (i + 1) + '. ' + d.source;
+      sel.appendChild(o);
+    });
+    let v = state.ds.length ? (isNaN(old) || old < 0 || old >= state.ds.length ? Math.min(pair[1], state.ds.length - 1) : old) : 0;
+    sel.value = String(v);
+  });
+}
+function renderFiles(){
+  const fl = $('fileList');
+  fl.innerHTML = '';
+  state.ds.forEach((d, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (i === state.cur ? ' on' : '');
+    b.textContent = (i + 1) + '. ' + d.source + '（' + fmtN(d.rows.length) + ' 行）';
+    b.title = '点击切换到这份数据的预览';
+    b.onclick = () => { state.cur = i; renderSelects(); renderFiles(); renderPreview(); };
+    fl.appendChild(b);
+  });
+}
+function renderKeyInfo(){
+  const box = $('keyInfo');
+  box.innerHTML = '';
+  if (!state.keys.length){
+    const s = document.createElement('span');
+    s.className = 'none';
+    s.textContent = state.tool === 'merge' ? '合并不需要键列' : '未选择，点击预览表头列名';
+    box.appendChild(s);
+    return;
+  }
+  state.keys.forEach(k => {
+    const s = document.createElement('span');
+    s.className = 'kc';
+    s.textContent = k;
+    s.title = '点击取消选择该键列';
+    s.onclick = () => toggleKey(k);
+    box.appendChild(s);
+  });
+}
+function toggleKey(name){
+  if (state.tool === 'merge'){ setStatus('合并不需要键列，请切到拆分 / 去重 / 比对后再选'); return; }
+  const i = state.keys.indexOf(name);
+  if (i >= 0) state.keys.splice(i, 1); else state.keys.push(name);
+  renderKeyInfo();
+  renderPreview();
+}
+function renderPreview(){
+  const thead = $('prevHead'), tb = $('prevBody');
+  thead.innerHTML = ''; tb.innerHTML = '';
+  const d = state.ds[state.cur];
+  if (!d){
+    tb.innerHTML = '<tr><td class="empty">还没有数据。先在上方导入 .xlsx / .csv 文件。</td></tr>';
+    $('prevMeta').textContent = '';
+    return;
+  }
+  const htr = document.createElement('tr');
+  d.headers.forEach(h => {
+    const c = document.createElement('th');
+    c.textContent = h;
+    c.title = '点击选为键列：' + h;
+    if (state.keys.indexOf(h) >= 0) c.classList.add('keyon');
+    c.onclick = () => toggleKey(h);
+    htr.appendChild(c);
+  });
+  thead.appendChild(htr);
+  const frag = document.createDocumentFragment();
+  d.rows.slice(0, PREVIEW).forEach(r => {
+    const tr = document.createElement('tr');
+    d.headers.forEach((h, i) => {
+      const td = document.createElement('td');
+      const v = r[i] === undefined ? '' : r[i];
+      td.textContent = String(v);
+      td.title = String(v);
+      tr.appendChild(td);
+    });
+    frag.appendChild(tr);
+  });
+  tb.appendChild(frag);
+  $('prevMeta').textContent = d.source + ' · 共 ' + fmtN(d.rows.length) + ' 行' + (d.rows.length > PREVIEW ? '（仅显示前 ' + PREVIEW + ' 行）' : '');
+}
+function renderStats(){
+  const r = state.result;
+  $('stFiles').textContent = fmtN(new Set(state.ds.map(d => d.file)).size);
+  $('stRows').textContent = fmtN(state.ds.reduce((s, d) => s + d.rows.length, 0));
+  let rn = 0;
+  if (r && r.tool === state.tool){
+    if (r.tool === 'merge') rn = r.rows.length;
+    else if (r.tool === 'split') rn = r.groups.reduce((s, g) => s + g.rows.length, 0);
+    else if (r.tool === 'dedupe') rn = r.kept.length;
+    else if (r.tool === 'mask') rn = r.rows.length;
+    else rn = r.onlyA.length + r.onlyB.length + r.both.length;
+  }
+  $('stResult').textContent = fmtN(rn);
+  $('stGroupsBox').hidden = state.tool !== 'split';
+  $('stGroups').textContent = r && r.tool === 'split' ? fmtN(r.groups.length) : '0';
+  $('stRemovedBox').hidden = state.tool !== 'dedupe';
+  $('stRemoved').textContent = r && r.tool === 'dedupe' ? fmtN(r.removedCount) : '0';
+  const isDiff = state.tool === 'diff';
+  $('stOnlyABox').hidden = !isDiff;
+  $('stOnlyBBox').hidden = !isDiff;
+  $('stBothBox').hidden = !isDiff;
+  $('stOnlyA').textContent = r && r.tool === 'diff' ? fmtN(r.onlyA.length) : '0';
+  $('stOnlyB').textContent = r && r.tool === 'diff' ? fmtN(r.onlyB.length) : '0';
+  $('stBoth').textContent = r && r.tool === 'diff' ? fmtN(r.both.length) : '0';
+  $('stMaskBox').hidden = state.tool !== 'mask';
+  $('stMask').textContent = r && r.tool === 'mask' ? fmtN(r.maskCount) : '0';
+}
+function renderButtons(){
+  const r = state.result;
+  const has = !!(r && r.tool === state.tool);
+  $('dlMerge').hidden = !(state.tool === 'merge' && has);
+  const isSplit = state.tool === 'split' && has;
+  $('dlSplitOne').hidden = !(isSplit && $('splitMode').value === 'single');
+  $('dlSplitZip').hidden = !(isSplit && $('splitMode').value === 'zip');
+  $('dlDedupe').hidden = !(state.tool === 'dedupe' && has);
+  const isDiff = state.tool === 'diff' && has;
+  $('dlDiffAll').hidden = !isDiff;
+  $('dlOnlyA').hidden = !isDiff;
+  $('dlOnlyB').hidden = !isDiff;
+  $('dlBoth').hidden = !isDiff;
+  $('dlMask').hidden = !(state.tool === 'mask' && has);
+}
+function buildTable(theadEl, tbEl, head, body){
+  theadEl.innerHTML = ''; tbEl.innerHTML = '';
+  const htr = document.createElement('tr');
+  head.forEach(h => { const c = document.createElement('th'); c.textContent = h; htr.appendChild(c); });
+  theadEl.appendChild(htr);
+  const frag = document.createDocumentFragment();
+  body.slice(0, PREVIEW).forEach(row => {
+    const tr = document.createElement('tr');
+    head.forEach((h, i) => {
+      const td = document.createElement('td');
+      const v = row[i] === undefined ? '' : row[i];
+      td.textContent = String(v);
+      td.title = String(v);
+      tr.appendChild(td);
+    });
+    frag.appendChild(tr);
+  });
+  if (!body.length){
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = Math.max(1, head.length);
+    td.className = 'empty';
+    td.textContent = '该结果为空';
+    tr.appendChild(td);
+    frag.appendChild(tr);
+  }
+  tbEl.appendChild(frag);
+}
+function renderResult(){
+  const sec = $('resSection');
+  const r = state.result;
+  if (!r || r.tool !== state.tool){ sec.hidden = true; return; }
+  sec.hidden = false;
+  const dv = $('diffView');
+  dv.hidden = state.tool !== 'diff';
+  let head = [], body = [], meta = '';
+  if (state.tool === 'merge'){
+    head = r.headers; body = r.rows;
+    meta = '共 ' + fmtN(r.rows.length) + ' 行 · ' + r.headers.length + ' 列（含来源列）';
+  } else if (state.tool === 'split'){
+    head = ['组值（' + r.keys[0] + '）', '行数'];
+    body = r.groups.map(g => [String(g.key), String(g.rows.length)]);
+    meta = '共 ' + r.groups.length + ' 组 · 合计 ' + fmtN(r.groups.reduce((s, g) => s + g.rows.length, 0)) + ' 行';
+  } else if (state.tool === 'dedupe'){
+    head = r.headers; body = r.kept;
+    meta = '保留 ' + fmtN(r.kept.length) + ' 行 · 剔除 ' + fmtN(r.removedCount) + ' 行（保留首条）';
+  } else if (state.tool === 'mask'){
+    head = r.headers; body = r.rows;
+    meta = '已遮蔽 ' + fmtN(r.maskCount) + ' 个单元格 · 共 ' + fmtN(r.rows.length) + ' 行（导出为脱敏副本）';
+  } else {
+    const v = dv.value;
+    if (v === 'onlyA'){ head = r.headersA; body = r.onlyA; meta = '仅 A 有 · ' + fmtN(r.onlyA.length) + ' 行'; }
+    else if (v === 'onlyB'){ head = r.headersB; body = r.onlyB; meta = '仅 B 有 · ' + fmtN(r.onlyB.length) + ' 行'; }
+    else { head = r.headersA; body = r.both; meta = '两边都有 · ' + fmtN(r.both.length) + ' 行（输出表 A 的行）'; }
+  }
+  buildTable($('resHead'), $('resBody'), head, body);
+  $('resMeta').textContent = meta + (body.length > PREVIEW ? ' · 仅显示前 ' + PREVIEW + ' 行' : '');
+}
+
+/* ── 页签切换 ── */
+const TOOLS = ['merge', 'split', 'dedupe', 'diff', 'mask'];
+const TABS = { merge: 'tabMerge', split: 'tabSplit', dedupe: 'tabDedupe', diff: 'tabDiff', mask: 'tabMask' };
+function switchTool(t){
+  state.tool = t;
+  state.result = null;
+  TOOLS.forEach(x => {
+    const b = $(TABS[x]);
+    b.classList.toggle('on', x === t);
+    b.setAttribute('aria-selected', x === t ? 'true' : 'false');
+  });
+  $('splitParams').hidden = t !== 'split';
+  $('diffParams').hidden = t !== 'diff';
+  $('maskParams').hidden = t !== 'mask';
+  if (t === 'mask') buildMaskParams(true); /* 首次进入自动识别；换表后 renderAll 会带 reuse 重建 */
+  renderAll();
+}
+TOOLS.forEach(x => { $(TABS[x]).onclick = () => switchTool(x); });
+$('splitMode').onchange = renderButtons;
+$('prevSel').onchange = () => { const v = parseInt($('prevSel').value, 10); if (!isNaN(v)){ state.cur = v; renderFiles(); renderPreview(); } };
+$('diffView').onchange = renderResult;
+
+/* ── 脱敏（G-064）：列面板构建 / 自动识别 / 执行 / 导出 ── */
+function buildMaskParams(redetect){
+  const box = $('maskCols');
+  const d = state.ds[state.cur];
+  box.innerHTML = '';
+  if (!d){
+    state.mask = null;
+    const s = document.createElement('span');
+    s.className = 'mask-none';
+    s.textContent = '还没有数据。先在上方导入 .xlsx / .csv 文件，再回到这里识别敏感列。';
+    box.appendChild(s);
+    return;
+  }
+  /* 换了表 / 首次进入 / 点「重新识别」→ 重扫；同一张表内重建面板则沿用已选规则 */
+  if (!state.mask || state.mask.dsIdx !== state.cur || redetect){
+    const found = suggestSensitive(d.headers, d.rows);
+    state.mask = {
+      dsIdx: state.cur,
+      rules: found.map(f => ({ idx: f.idx, header: f.header, type: f.type, rule: defaultRule(f.type) })),
+    };
+    if (redetect && found.length){
+      setStatus('自动识别到 ' + found.length + ' 个疑似敏感列：' + found.map(f => '「' + f.header + '」(' + TYPE_LABEL[f.type] + ')').join('、') + '，可逐列调整规则后执行', 'ok');
+    }
+  }
+  state.mask.rules.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'mask-col';
+    const nm = document.createElement('span');
+    nm.className = 'mn'; nm.textContent = r.header; nm.title = r.header;
+    const tag = document.createElement('span');
+    tag.className = 'mtag'; tag.textContent = TYPE_LABEL[r.type] || '自定义';
+    const sel = document.createElement('select');
+    Object.keys(MASK_PRESETS).forEach(k => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = MASK_PRESETS[k];
+      sel.appendChild(o);
+    });
+    sel.value = presetOfRule(r.rule);
+    sel.setAttribute('aria-label', '「' + r.header + '」的脱敏规则');
+    const upd = () => { r.rule = buildRule(sel.value, r.type); };
+    sel.onchange = () => { upd(); state.result = null; renderAll(); };
+    row.appendChild(nm); row.appendChild(tag); row.appendChild(sel);
+    box.appendChild(row);
+  });
+  if (!state.mask.rules.length){
+    const s = document.createElement('span');
+    s.className = 'mask-none';
+    s.textContent = '未识别到明显敏感列。也可以手动添加：暂不支持，请确认列名或内容特征后点「重新自动识别」。';
+    box.appendChild(s);
+  }
+}
+/* 由规则对象反推预设值，用于回显下拉 */
+function presetOfRule(rule){
+  if (!rule) return 'auto';
+  if (rule.kind === 'off') return 'off';
+  if (rule.kind === 'full') return 'full';
+  if (rule.kind === 'first') return 'first';
+  if (rule.kind === 'part'){
+    if (rule.keepStart === 3 && rule.keepEnd === 4) return 'p34';
+    if (rule.keepStart === 4 && rule.keepEnd === 4) return 'p44';
+    if (rule.keepStart === 6 && rule.keepEnd === 4) return 'p64';
+    if (rule.keepStart === 0 && rule.keepEnd === 4) return 'last4';
+  }
+  return 'auto';
+}
+$('maskAuto').onclick = () => {
+  if (!state.ds.length){ setStatus('请先导入 .xlsx / .csv 文件', 'err'); return; }
+  buildMaskParams(true);
+  if (!state.mask.rules.length) setStatus('没有识别到疑似敏感列（依据列名与内容特征）。若确有需要，可换一个列名规范的表再试', 'err');
+};
+function runMask(){
+  const d = state.ds[state.cur];
+  if (!d){ setStatus('请先在数据预览中选中一张表', 'err'); return; }
+  const rules = (state.mask && state.mask.dsIdx === state.cur ? state.mask.rules : [])
+    .filter(r => r.rule && r.rule.kind !== 'off');
+  if (!rules.length){
+    setStatus('没有可脱敏的列：点「自动识别敏感列」或确认当前表确有手机号 / 身份证 / 姓名等内容', 'err');
+    return;
+  }
+  const res = applyMask(d.rows, rules.map(r => ({ idx: r.idx, rule: r.rule })));
+  state.result = { tool: 'mask', headers: d.headers, rows: res.rows, maskCount: res.maskCount };
+  renderAll();
+  setStatus('脱敏完成：' + rules.length + ' 列 · 遮蔽 ' + fmtN(res.maskCount) + ' 个单元格。导出的是脱敏副本，原文件不受影响', 'ok');
+}
+
+/* ── 执行四个子工具 ── */
+$('runBtn').onclick = () => {
+  if (!state.ds.length){ setStatus('请先导入 .xlsx / .csv 文件', 'err'); return; }
+  if (state.tool === 'merge') runMerge();
+  else if (state.tool === 'split') runSplit();
+  else if (state.tool === 'dedupe') runDedupe();
+  else if (state.tool === 'mask') runMask();
+  else runDiff();
+};
+function runMerge(){
+  const res = mergeTables(state.ds.map(d => ({ source: d.source, headers: d.headers, rows: d.rows })));
+  state.result = { tool: 'merge', headers: res.headers, rows: res.rows };
+  renderAll();
+  setStatus('合并完成：' + state.ds.length + ' 份数据 → ' + fmtN(res.rows.length) + ' 行、' + res.headers.length + ' 列（含来源列，缺失补空）', 'ok');
+}
+function runSplit(){
+  const d = state.ds[state.cur];
+  if (!d){ setStatus('请先在数据预览中选中一张表', 'err'); return; }
+  if (!state.keys.length){ setStatus('请先点击预览表头列名选择键列', 'err'); return; }
+  const ki = d.headers.indexOf(state.keys[0]);
+  if (ki < 0){ setStatus('键列「' + state.keys[0] + '」不在当前表中，请重新点击表头选择', 'err'); return; }
+  const groups = splitRows(d.rows, ki);
+  if (groups.length > MAX_GROUPS){
+    state.result = null;
+    renderAll();
+    setStatus('按「' + state.keys[0] + '」分组得到 ' + groups.length + ' 组，超过 ' + MAX_GROUPS + ' 组上限；请改用取值更少的键列（如月份、地区）', 'err');
+    return;
+  }
+  state.result = { tool: 'split', headers: d.headers, keys: state.keys, groups };
+  renderAll();
+  const max = groups.reduce((m, g) => Math.max(m, g.rows.length), 0);
+  setStatus('拆分完成：按「' + state.keys[0] + '」分成 ' + groups.length + ' 组（多选键列时仅用第一个），最大组 ' + fmtN(max) + ' 行；导出方式见左栏「导出方式」', 'ok');
+}
+function runDedupe(){
+  const d = state.ds[state.cur];
+  if (!d){ setStatus('请先在数据预览中选中一张表', 'err'); return; }
+  if (!state.keys.length){ setStatus('请先点击预览表头列名选择键列（可多选组合判重）', 'err'); return; }
+  const idxs = state.keys.map(k => d.headers.indexOf(k));
+  if (idxs.some(i => i < 0)){ setStatus('所选键列不在当前表中，请重新点击表头选择', 'err'); return; }
+  const r = dedupeRows(d.rows, idxs);
+  state.result = { tool: 'dedupe', headers: d.headers, kept: r.kept, removedCount: r.removedCount };
+  renderAll();
+  setStatus('去重完成：按「' + state.keys.join(' + ') + '」判重，保留 ' + fmtN(r.kept.length) + ' 行，剔除 ' + fmtN(r.removedCount) + ' 行（保留首条）', 'ok');
+}
+function runDiff(){
+  if (state.ds.length < 2){ setStatus('两表比对需要至少两份数据，请再导入一个文件或工作表', 'err'); return; }
+  const a = state.ds[parseInt($('fileA').value, 10)];
+  const b = state.ds[parseInt($('fileB').value, 10)];
+  if (!a || !b){ setStatus('请先在左栏选择表 A 与表 B', 'err'); return; }
+  if (a === b){ setStatus('表 A 与表 B 不能是同一份数据', 'err'); return; }
+  if (!state.keys.length){ setStatus('请先点击预览表头列名选择键列（可多选）', 'err'); return; }
+  const idxA = [], idxB = [], missing = [];
+  state.keys.forEach(k => {
+    const ia = a.headers.indexOf(k), ib = b.headers.indexOf(k);
+    if (ia < 0 || ib < 0) missing.push(k + (ia < 0 ? '（表 A 缺）' : '') + (ib < 0 ? '（表 B 缺）' : ''));
+    else { idxA.push(ia); idxB.push(ib); }
+  });
+  if (missing.length){ setStatus('以下键列在表 A / 表 B 中缺失：' + missing.join('、'), 'err'); return; }
+  /* 同名列在 A / B 中的下标可能不同，用双下标版本 diffTables2；
+     两边下标一致时它等价于 CORE 的 diffTables（键均按 JSON.stringify 规范化） */
+  const res = diffTables2(a.rows, b.rows, idxA, idxB);
+  state.result = { tool: 'diff', headersA: a.headers, headersB: b.headers, onlyA: res.onlyA, onlyB: res.onlyB, both: res.both, view: $('diffView').value };
+  renderAll();
+  setStatus('比对完成：仅 A 有 ' + fmtN(res.onlyA.length) + ' 行 · 仅 B 有 ' + fmtN(res.onlyB.length) + ' 行 · 两边都有 ' + fmtN(res.both.length) + ' 行', 'ok');
+}
+/* 两表键列下标不同（同名列在 A/B 中的位置可能不一样），用双下标版本比对 */
+function diffTables2(rowsA, rowsB, idxA, idxB){
+  const sigA = r => JSON.stringify(idxA.map(i => String(r[i] === undefined ? '' : r[i])));
+  const sigB = r => JSON.stringify(idxB.map(i => String(r[i] === undefined ? '' : r[i])));
+  const setB = new Set(rowsB.map(sigB));
+  const seenA = new Set();
+  const onlyA = [], both = [];
+  rowsA.forEach(r => {
+    const k = sigA(r);
+    seenA.add(k);
+    if (setB.has(k)) both.push(r); else onlyA.push(r);
+  });
+  const onlyB = rowsB.filter(r => !seenA.has(sigB(r)));
+  return { onlyA, onlyB, both };
+}
+
+/* ── 导出：XLSX.write → Blob 下载 ── */
+function safeSheet(n){
+  const s = String(n == null ? '' : n).replace(/[\\/*?:[\]]/g, '_').trim().slice(0, 31);
+  return s || 'Sheet';
+}
+function safeFile(n){
+  const s = String(n == null ? '' : n).replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 60);
+  return s || '空值';
+}
+function wbBlob(sheets){
+  const wb = XLSX.utils.book_new();
+  const used = Object.create(null);
+  sheets.forEach(sh => {
+    let name = safeSheet(sh.name);
+    if (used[name]){
+      let i = 2;
+      while (used[name + '(' + i + ')']) i++;
+      name = name + '(' + i + ')';
+    }
+    used[name] = 1;
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh.aoa), name);
+  });
+  return new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })],
+    { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function dlBlob(blob, name){
+  const a = document.createElement('a');
+  const u = URL.createObjectURL(blob);
+  a.href = u;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 1500);
+}
+function stamp(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+}
+$('dlMerge').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'merge') return;
+  if (!await ensureXLSX()) return;
+  dlBlob(wbBlob([{ name: '合并结果', aoa: [r.headers].concat(r.rows) }]), '合并结果_' + stamp() + '.xlsx');
+};
+$('dlSplitOne').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'split') return;
+  if (!await ensureXLSX()) return;
+  const sheets = r.groups.map(g => ({ name: safeSheet(String(g.key)), aoa: [r.headers].concat(g.rows) }));
+  dlBlob(wbBlob(sheets), '拆分结果_' + stamp() + '.xlsx');
+  setStatus('已导出单文件：' + r.groups.length + ' 个工作表', 'ok');
+};
+$('dlSplitZip').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'split') return;
+  if (!await ensureXLSX()) return;
+  if (!await ensureJSZip()) return;
+  const btn = $('dlSplitZip');
+  btn.disabled = true;
+  btn.textContent = '打包中…';
+  try {
+    const zip = new JSZip();
+    r.groups.forEach((g, i) => {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([r.headers].concat(g.rows)), '数据');
+      zip.file((i + 1) + '_' + safeFile(g.key) + '.xlsx', XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
+    });
+    const blob = await zip.generateAsync({ type: 'blob' });
+    dlBlob(blob, '拆分打包_' + stamp() + '.zip');
+    setStatus('已导出 zip：' + r.groups.length + ' 个 xlsx 文件', 'ok');
+  } catch (e){
+    setStatus('打包失败：' + (e && e.message ? e.message : e), 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ 拆分打包 zip';
+  }
+};
+$('dlDedupe').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'dedupe') return;
+  if (!await ensureXLSX()) return;
+  dlBlob(wbBlob([{ name: '去重结果', aoa: [r.headers].concat(r.kept) }]), '去重结果_' + stamp() + '.xlsx');
+};
+function diffSheets(r){
+  return [
+    { name: '仅A有', aoa: [r.headersA].concat(r.onlyA) },
+    { name: '仅B有', aoa: [r.headersB].concat(r.onlyB) },
+    { name: '两边都有', aoa: [r.headersA].concat(r.both) },
+  ];
+}
+$('dlDiffAll').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'diff') return;
+  if (!await ensureXLSX()) return;
+  dlBlob(wbBlob(diffSheets(r)), '两表比对_' + stamp() + '.xlsx');
+};
+$('dlOnlyA').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'diff') return;
+  if (!await ensureXLSX()) return;
+  dlBlob(wbBlob([{ name: '仅A有', aoa: [r.headersA].concat(r.onlyA) }]), '两表比对_仅A有_' + stamp() + '.xlsx');
+};
+$('dlOnlyB').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'diff') return;
+  if (!await ensureXLSX()) return;
+  dlBlob(wbBlob([{ name: '仅B有', aoa: [r.headersB].concat(r.onlyB) }]), '两表比对_仅B有_' + stamp() + '.xlsx');
+};
+$('dlBoth').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'diff') return;
+  if (!await ensureXLSX()) return;
+  dlBlob(wbBlob([{ name: '两边都有', aoa: [r.headersA].concat(r.both) }]), '两表比对_两边都有_' + stamp() + '.xlsx');
+};
+$('dlMask').onclick = async () => {
+  const r = state.result;
+  if (!r || r.tool !== 'mask') return;
+  if (!await ensureXLSX()) return;
+  dlBlob(wbBlob([{ name: '脱敏副本', aoa: [r.headers].concat(r.rows) }]), '脱敏副本_' + stamp() + '.xlsx');
+  setStatus('已导出脱敏副本 xlsx（原文件未被修改，遮蔽内容无法还原）', 'ok');
+};
+
+/* ── 清空（破坏性操作：行内二次确认，不用原生 confirm） ── */
+let clrArm = 0, clrTimer = 0;
+$('clearBtn').onclick = () => {
+  if (!state.ds.length){ setStatus('没有可清空的数据'); return; }
+  if (!clrArm){
+    clrArm = 1;
+    $('clearBtn').textContent = '再点一次确认清空（无法恢复）';
+    clrTimer = setTimeout(() => { clrArm = 0; $('clearBtn').textContent = '清空全部数据'; }, 3000);
+    return;
+  }
+  clearTimeout(clrTimer);
+  clrArm = 0;
+  $('clearBtn').textContent = '清空全部数据';
+  state.ds = [];
+  state.cur = -1;
+  state.keys = [];
+  state.result = null;
+  renderAll();
+  setStatus('已清空全部数据（清空后无法恢复），可重新导入');
+};
+
+/* ── 导入区事件（点击 / 拖拽 / 键盘） ── */
+const drop = $('drop'), input = $('fileInput');
+drop.onclick = () => input.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); input.click(); } };
+input.onchange = () => { addFiles(input.files); input.value = ''; };
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+/* ── 初始化 + 未处理数据离开提醒 ── */
+switchTool('merge');
+window.addEventListener('beforeunload', e => {
+  if (state.ds.length){ e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
+const GUIDE = [
+  { sel: '#drop', t: '导入表格文件', d: '点击虚线框或把 .xlsx / .xls / .csv 拖进来，支持一次多选；xlsx 的每个工作表都会读入为一份数据。首屏不加载解析库，第一次导入时自动加载，稍等片刻即可。' },
+  { sel: '#tabMerge', t: '左侧五个子工具', d: '多表合并 / 拆分 / 去重 / 两表比对 / 脱敏，点击切换；页签下方是当前工具的参数（拆分导出方式、比对表 A / 表 B、脱敏列清单）。' },
+  { sel: '#prevWrap', t: '点列名选键列', d: '数据预览最多显示前 50 行；拆分 / 去重 / 比对前，点击表头的列名把它选为键列，可多选，选中会高亮。' },
+  { sel: '#runBtn', t: '点「执行当前工具」', d: '结果表显示在中栏下方，可切换预览视图；有多份数据时，拆分、去重和脱敏针对「数据预览」当前选中的那张表。' },
+  { sel: '#statsBox', t: '统计一目了然', d: '文件数、总行数、结果行数在这里实时更新；去重看剔除行数，拆分看分组数，比对看仅 A / 仅 B / 共有的分布，脱敏看遮蔽单元格数。' },
+  { sel: '#dlBox', t: '按需导出', d: '合并 / 去重 / 脱敏导出 xlsx；拆分可选单文件多工作表或每组一个 xlsx 打包 zip；比对可三结果合成一个文件（3 个工作表）或分别导出。所有处理都在本机完成，表格数据不上传。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if (done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if (done) return;
+    if (i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if (!el){ i++; draw(); return; }
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if (top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'next'){ i++; draw(); }
+        else if (a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if (e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if (e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if (e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  ov.addEventListener('click', e => { if (e.target === ov) end(); });
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+</script>
+
+<!-- 可见 FAQ 正文（与 FAQPage JSON-LD 一致，供搜索引擎抓取） -->
+<section aria-label="常见问题" class="faq">
+<h2>常见问题</h2>
+<h3>表格数据会上传到服务器吗？</h3>
+<p>不会。解析、合并、拆分、去重、比对与导出全部在浏览器本机完成，文件不出设备，关闭页面即销毁。</p>
+<h3>多个表格列名不一致能合并吗？</h3>
+<p>能。合并时列取所有表的并集并对齐，缺失单元格自动补空，每张表末列自动加「来源」（文件名 · 工作表名）方便溯源。</p>
+<h3>拆分最多能分多少组？支持哪些导出方式？</h3>
+<p>按键列取值分组，最多 100 组；可导出为一个 xlsx（每组一个工作表），也可每组一个 xlsx 打包成 zip 下载。</p>
+<h3>两表比对的「两边都有」输出的是哪张表？</h3>
+<p>按所选键列匹配后，输出表 A 的行；「仅 A 有」「仅 B 有」分别是只在 A / 只在 B 出现的行，三个结果可合成一个 xlsx（三个工作表）导出，也可分别导出。</p>
+<h3>脱敏会修改我的原文件吗？能识别哪些敏感信息？</h3>
+<p>不会。脱敏导出的是一份新的「脱敏副本」xlsx，原文件不受影响，且遮蔽内容无法还原。目前自动识别五类列：手机号（保留前3后4）、身份证（保留前4后4）、银行卡（仅保留后4位）、邮箱（保留首字和域名）、姓名（保留姓氏），每列都可以在下拉里换成其他规则或选择跳过。</p>
+</section>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"Excel批量处理工具","url":"https://aidagongren.com/excel-tools/",
+ "applicationCategory":"BusinessApplication","operatingSystem":"Any (浏览器)",
+ "description":"免费在线 Excel 批量处理工具：多表合并（列取并集对齐、自动加来源列）、按键列拆分（多工作表或打包 zip）、多键列去重（保留首条）、两表比对（仅A有/仅B有/两边都有）、敏感信息脱敏（自动识别手机号/身份证/银行卡/邮箱/姓名列，逐列遮蔽导出脱敏副本）。支持 xlsx/xls/csv 导入导出，全部在浏览器本地处理，数据不上传。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["多表合并：列取并集对齐、缺失补空、自动追加来源列","按键列拆分：单文件多工作表，或每组一个 xlsx 打包 zip（≤100 组）","多键列去重：保留首条并统计被剔除行数","两表比对：仅A有 / 仅B有 / 两边都有，可合并（3 个工作表）或分别导出","敏感信息脱敏：自动识别手机号/身份证/银行卡/邮箱/姓名列，规则可逐列调整，导出脱敏副本","数据预览前 50 行，点击列名选择键列","5 万行保护 · 浏览器本地处理，数据不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"表格数据会上传到服务器吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。解析、合并、拆分、去重、比对与导出全部在浏览器本机完成，文件不出设备，关闭页面即销毁。"}},
+ {"@type":"Question","name":"多个表格列名不一致能合并吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"能。合并时列取所有表的并集并对齐，缺失单元格自动补空，每张表末列自动加「来源」（文件名 · 工作表名）方便溯源。"}},
+ {"@type":"Question","name":"拆分最多能分多少组？支持哪些导出方式？",
+  "acceptedAnswer":{"@type":"Answer","text":"按键列取值分组，最多 100 组；可导出为一个 xlsx（每组一个工作表），也可每组一个 xlsx 打包成 zip 下载。"}},
+ {"@type":"Question","name":"两表比对的「两边都有」输出的是哪张表？",
+  "acceptedAnswer":{"@type":"Answer","text":"按所选键列匹配后，输出表 A 的行；「仅 A 有」「仅 B 有」分别是只在 A / 只在 B 出现的行，三个结果可合成一个 xlsx（三个工作表）导出，也可分别导出。"}},
+ {"@type":"Question","name":"脱敏会修改我的原文件吗？能识别哪些敏感信息？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会。脱敏导出的是一份新的脱敏副本 xlsx，原文件不受影响，且遮蔽内容无法还原。自动识别手机号、身份证、银行卡、邮箱、姓名五类列，每列可更换遮蔽规则或选择跳过。"}}
+]}
+</script>
+
+<section class="seo-note">
+  <h2>Excel 批量处理：合并、拆分、去重、比对、脱敏，一站完成</h2>
+  <p>这是一款免费在线 Excel 批量处理工具，五个子工具覆盖最常用的表格批量操作：<b>多表合并</b>把多个 .xlsx / .csv 一起导入，列取并集自动对齐、缺失补空，每张表追加「来源」列（文件名 · 工作表名）方便溯源；<b>拆分</b>按选中键列的取值把一张表分成多组，可导出为一个 xlsx（每组一个工作表），也可每组一个 xlsx 打包 zip（上限 100 组）；<b>去重</b>支持多键列组合判重，保留首条并统计被剔除行数；<b>两表比对</b>按键列匹配输出「仅 A 有 / 仅 B 有 / 两边都有」三个结果，可合成一个 xlsx（三个工作表）或分别导出；<b>敏感信息脱敏</b>自动识别手机号、身份证、银行卡、邮箱、姓名五类列（依据列名关键词与单元格内容特征），遮蔽规则可逐列调整，导出脱敏副本，原文件不受影响——发出去的名单、对外提供的台账先过一遍脱敏，工资、证件号不再裸奔。</p>
+  <h3>本机处理，数据不上传</h3>
+  <p>所有解析与处理都在你的浏览器里完成：文件不离开电脑，没有注册、没有服务器副本，关闭页面数据即销毁。数据总量上限 5 万行，预览最多显示前 50 行，保证页面流畅。</p>
+  <h3>和站内其他工具怎么配合</h3>
+  <p>需要把查询结果、日志先转成表格，用「格式互转」处理 CSV / JSON / YAML；发票汇总记账用「发票台账」；报价单、收据等单据生成用「单据处理」。</p>
+</section>
+
+<script>
+/* 百度自动推送（与全站一致） */
+(function(){
+  var bp = document.createElement('script');
+  bp.src = 'https://zz.bdstatic.com/linksubmit/push.js';
+  var s = document.getElementsByTagName('script')[0];
+  s.parentNode.insertBefore(bp, s);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<!--
+  AI 打工人工具箱 · 工资条批量生成（/pay-slip/）
+  ─────────────────────────────────────────────────────────
+  工单:    O-04 · 版本 v1.0.0 (2026-12-19)
+  职责:    导入 .xlsx / .csv 工资名册（首行表头，列数不限）→ 列映射
+           （姓名列 / 实发合计列自动识别可改）+ 勾选显示列 + 可选金额打码
+           → 逐人生成工资条卡片（公司抬头 + 姓名 + 两列式字段明细 + 实发合计大字）
+           → A4 排版：每页固定 2/3/4/6 条，卡片间虚线裁切线，页与页连续排
+           → 打印 / 存 PDF（@media print 仅输出 #slips）或导出 Word
+           （JSZip 手写 docx XML：每页一个 w:tbl 分块，虚线边框模拟裁切线）
+  架构:    单文件零构建零依赖；xlsx.full.min.js / jszip.min.js 自托管 + 惰性动态注入
+           （仿 voucher ensureVLibs）；解析与排版核心 /*CORE-BEGIN*/ 纯函数
+           （node 可单测），docx 构建器 /*CORE2-BEGIN*/ 同样可单测
+  隐私:    全部本机处理，工资数据不上传、不持久化；≤ 2000 行保护，重名行标黄提醒
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
+<meta name="description" content="免费在线工资条批量生成工具：导入 Excel/CSV 工资名册，自动识别姓名与实发列，逐人生成带公司抬头的工资条，A4 每页 2/3/4/6 条带虚线裁切线，支持金额打码与重名提醒，可打印存 PDF 或导出 Word 再编辑。全部浏览器本地处理，工资数据不上传服务器，无需注册。">
+<title>工资条批量生成 - Excel名册一键生成可裁切工资条 打印/导Word | AI打工人工具箱</title>
+<meta name="keywords" content="工资条生成,工资条模板,批量工资条,工资条打印,工资条制作,Excel工资条,工资条裁切线,工资条导出Word,工资条打码,薪资条生成器">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/pay-slip/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="工资条批量生成 - Excel名册一键生成可裁切工资条 打印/导Word | AI打工人工具箱">
+<meta property="og:description" content="导入 Excel/CSV 工资名册一键生成可裁切工资条，A4 每页 2/3/4/6 条带虚线裁切线，支持金额打码、重名提醒，打印存 PDF 或导出 Word。全部本机处理，工资数据不上传。">
+<meta property="og:url" content="https://aidagongren.com/pay-slip/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='15' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3E薪%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"工资条批量生成","url":"https://aidagongren.com/pay-slip/",
+ "applicationCategory":"BusinessApplication","operatingSystem":"Any (浏览器)",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "description":"导入 Excel/CSV 工资名册，一键生成带公司抬头与虚线裁切线的 A4 工资条，支持金额打码、重名提醒、每页 2/3/4/6 条，打印存 PDF 或导出 Word，全部浏览器本地处理，工资数据不上传。"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"工资数据会上传到服务器吗？","acceptedAnswer":{"@type":"Answer","text":"不会。名册解析、工资条排版、打印与 Word 导出全部在浏览器本机完成，文件不会离开你的电脑；页面不保存任何工资数据，关闭标签页即全部消失。"}},
+ {"@type":"Question","name":"工资表需要什么格式？列有要求吗？","acceptedAnswer":{"@type":"Answer","text":"支持 .xlsx 与 .csv（建议 UTF-8 编码），首行为表头、每行一名员工，列数不限；工具自动识别「姓名」与「实发」列，识别不对时可在左栏下拉里改列映射，并勾选要印上工资条的列。"}},
+ {"@type":"Question","name":"每页印几条？裁切线在哪里？","acceptedAnswer":{"@type":"Answer","text":"可选每页 2、3、4、6 条（默认 4 条），卡片之间是虚线裁切线，页与页连续排版；打印后沿虚线剪开即可逐人分发，同名员工的卡片会标黄提醒先核对再发。"}},
+ {"@type":"Question","name":"金额打码是什么效果？","acceptedAnswer":{"@type":"Answer","text":"勾选「金额列打码」后，金额中间位用 * 代替（如 6,543.21 显示为 6******1），首尾字符保留；适合把工资条贴到公告栏等公开场合前先遮一遮，只改显示与导出效果，不动原始名册。"}}
+]}
+</script>
+<style>
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--primary-soft:#eff4ff;--ok:#16a34a;
+    --danger:#dc2626;--warn:#d97706;--cut:#9db2cc;
+    --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+  button,a,input,label,select,[role=button]{touch-action:manipulation}
+  :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:99;background:var(--primary);color:#fff;
+    padding:9px 16px;border-radius:8px;text-decoration:none}
+  .skip-link:focus{top:8px}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 24px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:30;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.4px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+
+  /* 三栏布局（docs/26 §11 强制）：左=导入与选项，中=A4 预览，右=统计与导出 */
+  main{max-width:1360px;margin:0 auto;padding:18px 24px 40px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr);padding:14px}}
+  .mid{min-width:0}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .op-list .btn{width:100%;display:flex;align-items:center;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 8px}
+  .op-lb:first-child{margin-top:0}
+
+  .btn{border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:7px;
+    padding:8px 14px;font-size:13px;cursor:pointer;min-height:36px}
+  .btn:hover:not(:disabled){background:var(--primary-dark);border-color:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--muted);border-color:var(--line)}
+  .btn.ghost:hover:not(:disabled){color:var(--primary);border-color:var(--primary);background:#fff}
+  .btn.danger{background:var(--danger);border-color:var(--danger)}
+  .btn.danger:hover:not(:disabled){background:#b91c1c;border-color:#b91c1c}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .drop{border:2px dashed var(--line);border-radius:12px;background:rgba(255,255,255,.7);
+    padding:18px 12px;text-align:center;cursor:pointer;transition:border-color .15s,background-color .15s}
+  .drop:hover,.drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  .drop .big{font-size:13px;font-weight:600;color:var(--primary);margin-bottom:5px;line-height:1.5}
+  .drop .small{font-size:11px;color:var(--muted);line-height:1.7}
+
+  .hint{font-size:12px;color:var(--muted);line-height:1.7}
+  .frow{margin-bottom:8px}
+  .frow:last-child{margin-bottom:0}
+  .frow label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+  .frow select,.frow input[type=text]{width:100%;border:1px solid var(--line);border-radius:7px;
+    padding:6px 8px;font-size:12.5px;background:#fff;color:var(--ink);min-height:32px}
+  #colList{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:7px;
+    padding:4px 6px;background:#fff}
+  .colchk{display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 2px;color:var(--ink);
+    cursor:pointer;border-radius:5px;min-height:22px}
+  .colchk:hover{background:var(--primary-soft)}
+  .colchk input{accent-color:var(--primary);width:14px;height:14px;flex-shrink:0}
+  .mini-ops{display:flex;gap:6px;margin-top:6px}
+  .mbtn{flex:1;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    font-size:11.5px;padding:4px 0;cursor:pointer;min-height:26px}
+  .mbtn:hover{color:var(--primary);border-color:var(--primary)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff}
+  .seg .sb{flex:1;border:none;background:#fff;color:var(--muted);font-size:12.5px;padding:6px 0;
+    cursor:pointer;min-height:32px;border-right:1px solid var(--line)}
+  .seg .sb:last-child{border-right:none}
+  .seg .sb.on{background:var(--primary);color:#fff;font-weight:600}
+  .seg .sb:hover:not(.on){color:var(--primary);background:var(--primary-soft)}
+  .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);cursor:pointer;margin-top:8px}
+  .chk input{width:15px;height:15px;accent-color:var(--primary)}
+
+  .notice{font-size:13px;border-radius:8px;padding:9px 12px;margin-bottom:12px;display:none;
+    border:1px solid var(--line);background:#fff}
+  .notice.show{display:block}
+  .notice.ok{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
+  .notice.warn{border-color:#fde68a;background:#fffbeb;color:#92400e}
+  .notice.err{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .stat.wide{grid-column:1/-1}
+  .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.4px}
+  .stat .v{font-size:18px;font-weight:700;margin-top:4px;font-family:var(--mono);letter-spacing:-.02em}
+  .stat .v.sm{font-size:15px}
+  .stat.money .v{color:var(--primary)}
+  .stat .v.warn{color:var(--warn)}
+  .tips{font-size:12px;color:var(--muted);line-height:1.8;margin-top:8px}
+  .tips ul{padding-left:16px}
+  .tips li{margin:3px 0}
+  .confirm{border:1px solid #fecaca;background:#fef2f2;border-radius:9px;padding:10px 12px;margin-top:8px}
+  .confirm .c-t{font-size:12.5px;color:#991b1b;line-height:1.6}
+  .confirm .c-ops{display:flex;gap:8px;margin-top:8px}
+  .confirm .c-ops .btn{flex:1;min-height:32px;padding:5px 10px}
+
+  /* A4 预览：每页固定 N 条工资条卡片，虚线 = 裁切线 */
+  .pv-wrap{min-width:0}
+  #slips{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
+  .page{width:595.28pt;height:841.89pt;background:#fff;border:1px solid var(--line);
+    box-shadow:0 2px 12px rgba(15,23,42,.08);margin:0 auto;padding:0;display:grid;
+    content-visibility:auto;contain-intrinsic-size:794px 1123px}
+  .pp2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  .pp3{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1fr}
+  .pp4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+  .pp6{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+  .slip{padding:8pt 12pt;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#fff}
+  .slip.cut-r{border-right:1px dashed var(--cut)}
+  .slip.cut-b{border-bottom:1px dashed var(--cut)}
+  .slip.dup{background:#fffbeb}
+  .s-co{text-align:center;font-weight:700;font-size:11pt;letter-spacing:.06em;color:var(--ink)}
+  .s-name{text-align:center;font-size:10.5pt;font-weight:700;margin-top:3pt}
+  .dup-tag{display:inline-block;margin-left:4pt;font-size:6.5pt;font-weight:600;color:#92400e;
+    background:#fde68a;border-radius:3px;padding:0 3pt;vertical-align:1pt}
+  .s-flds{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.5pt 10pt;align-content:center;margin-top:4pt}
+  .f{display:flex;justify-content:space-between;gap:6pt;border-bottom:1px dotted #eef2f7;min-width:0}
+  .f .k{color:var(--muted);font-size:8pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .f .v{font-size:8.5pt;font-weight:600;font-family:var(--mono);word-break:break-all;text-align:right}
+  .f .v.m{letter-spacing:.05em}
+  .s-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);
+    margin-top:4pt;padding-top:3pt}
+  .s-total .tk{color:var(--muted);font-size:9pt}
+  .s-total .tv{font-family:var(--mono);font-weight:700;font-size:14pt;color:var(--primary)}
+  .s-total .tv.m{letter-spacing:.05em}
+  .pp2 .s-co{font-size:13pt}.pp2 .s-name{font-size:12pt}
+  .pp2 .f .k{font-size:9.5pt}.pp2 .f .v{font-size:10pt}.pp2 .s-total .tv{font-size:18pt}
+  .pp3 .s-co{font-size:12pt}.pp3 .s-name{font-size:11pt}
+  .pp3 .f .k{font-size:9pt}.pp3 .f .v{font-size:9.5pt}.pp3 .s-total .tv{font-size:16pt}
+  .pp6 .s-co{font-size:9pt}.pp6 .s-name{font-size:8.5pt}.pp6 .dup-tag{font-size:6pt}
+  .pp6 .f .k{font-size:6.5pt}.pp6 .f .v{font-size:7pt}.pp6 .s-flds{gap:1pt 6pt}
+  .pp6 .s-total .tk{font-size:7pt}.pp6 .s-total .tv{font-size:10.5pt}
+  .empty{width:595.28pt;max-width:100%;margin:0 auto;padding:40px 16px;text-align:center;
+    color:var(--muted);font-size:13px;line-height:2;border:1px dashed var(--line);
+    border-radius:12px;background:rgba(255,255,255,.7)}
+
+  .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;
+    opacity:0;pointer-events:none;transition:all .25s;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .seo-note{max-width:1360px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  footer{max-width:1360px;margin:20px auto 0;border-top:1px solid var(--line);padding:22px 24px 10px;
+    font-size:12.5px;color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
+  @media (max-width:640px){
+    header{padding:12px 16px}
+    main{padding:14px 16px 30px}
+    header .tagline{display:none}
+  }
+  /* 打印：只输出 #slips 区域（A4 原大，页间自动分页） */
+  @media print{
+    body{background:#fff}
+    header,.side-l,.side-r,.seo-note,footer,.toast,.guide-ov,#noticeBox,#clearConfirm{display:none!important}
+    main{display:block;padding:0;max-width:none;margin:0}
+    .pv-wrap{margin:0}
+    #slips{zoom:1!important;gap:0}
+    .page{border:none;box-shadow:none;margin:0;content-visibility:visible;page-break-after:always;break-after:page}
+    .page:last-child{page-break-after:auto}
+    .empty{display:none}
+    @page{size:A4;margin:0}
+  }
+  /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+  #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要功能</a>
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo" aria-hidden="true">AI</div>
+  <h1>工资条批量生成</h1>
+  <div class="tagline">Excel 名册一键生成可裁切工资条 · 打印 / 导 Word</div>
+  <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理 · 工资数据不上传</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：导入名册 + 列映射 + 排版选项 -->
+  <section class="panel side-l" aria-label="导入名册与排版选项">
+    <div class="op-lb">导入名册</div>
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入工资名册 .xlsx / .csv 文件">
+      <div class="big">点此选择工资名册，或把文件拖进来</div>
+      <div class="small">支持 <b>.xlsx</b> / <b>.csv</b>（UTF-8）<br>首行表头 · 需含「姓名」列 · ≤ 2000 行</div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.csv" hidden>
+
+    <div class="op-lb">列映射与显示列</div>
+    <div id="mapPanel">
+      <div class="hint" id="mapEmpty">导入名册后自动识别列，可在这里调整。</div>
+      <div id="mapBody" hidden>
+        <div class="frow"><label for="nameSel">姓名列</label><select id="nameSel"></select></div>
+        <div class="frow"><label for="totalSel">实发合计列</label><select id="totalSel"></select></div>
+        <div class="frow"><label for="colList">工资条上显示的列</label>
+          <div id="colList" role="group" aria-label="选择工资条上显示的列"></div>
+          <div class="mini-ops">
+            <button type="button" class="mbtn" id="colAllBtn">全选</button>
+            <button type="button" class="mbtn" id="colNoneBtn">全不选</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="op-lb">排版</div>
+    <div id="optPanel">
+      <div class="frow"><label id="ppLb">每页条数</label>
+        <div class="seg" id="perPageSeg" role="group" aria-labelledby="ppLb">
+          <button type="button" class="sb" data-pp="2" aria-pressed="false">2 条</button>
+          <button type="button" class="sb" data-pp="3" aria-pressed="false">3 条</button>
+          <button type="button" class="sb on" data-pp="4" aria-pressed="true">4 条</button>
+          <button type="button" class="sb" data-pp="6" aria-pressed="false">6 条</button>
+        </div>
+      </div>
+      <label class="chk" for="maskChk"><input type="checkbox" id="maskChk"> 金额列打码（中间显示 *）</label>
+      <div class="frow" style="margin-top:10px"><label for="hdrInput">公司抬头（工资条标题）</label>
+        <input type="text" id="hdrInput" value="工资条" placeholder="如：某某科技有限公司工资条…"></div>
+    </div>
+  </section>
+
+  <!-- 中：A4 工资条预览 -->
+  <section class="mid" aria-label="工资条 A4 预览">
+    <div class="notice" id="noticeBox" aria-live="polite"></div>
+    <div class="pv-wrap" id="pvWrap">
+      <div id="slips">
+        <div class="empty">还没有工资数据。<br>在左侧导入 .xlsx / .csv 工资名册（首行表头、需含「姓名」列），<br>这里会出现按人头排好的 A4 工资条，卡片间虚线即裁切线。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：统计 + 导出操作 -->
+  <aside class="panel side-r" aria-label="统计与导出">
+    <div class="op-lb">实时统计</div>
+    <div class="stats">
+      <div class="stat"><div class="k">员工人数</div><div class="v" id="stCount">0</div></div>
+      <div class="stat"><div class="k">A4 页数</div><div class="v" id="stPages">0</div></div>
+      <div class="stat money wide"><div class="k">实发合计</div><div class="v" id="stTotal">¥0.00</div></div>
+      <div class="stat wide"><div class="k">重名提醒</div><div class="v sm" id="stDup">—</div></div>
+    </div>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn" id="printBtn" disabled>打印 / 存 PDF</button>
+      <button class="btn" id="docxBtn" disabled>⬇ 导出 Word</button>
+      <button class="btn ghost" id="clearBtn" disabled>清空工资数据</button>
+    </div>
+    <div class="confirm" id="clearConfirm" hidden>
+      <div class="c-t">清空全部工资数据？清空后无法恢复。</div>
+      <div class="c-ops">
+        <button type="button" class="btn danger" id="clearYes">确认清空</button>
+        <button type="button" class="btn ghost" id="clearNo">取消</button>
+      </div>
+    </div>
+    <div class="tips">
+      <ul>
+        <li>打印对话框里边距选「无」、缩放 100%，裁切线位置最准</li>
+        <li>金额打码只改显示与导出效果，不动原始名册</li>
+        <li>CSV 建议 UTF-8 编码（Excel 另存为「CSV UTF-8」）</li>
+        <li>重名员工的卡片标黄，发出前先核对一遍</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<section class="seo-note">
+  <h2>工资条批量生成能做什么</h2>
+  <p>把财务手里的 Excel / CSV 工资名册拖进来，工具会按行读出每一位员工，自动生成带公司抬头的工资条卡片：姓名醒目、各项收支两列排开、实发合计放大标出。A4 纸上每页固定 2 / 3 / 4 / 6 条（默认 4 条），卡片之间是虚线裁切线，打印后沿虚线剪开就能逐人分发签收，不用再逐个套模板复制粘贴。</p>
+  <h3>三步出活</h3>
+  <p>① 导入名册（首行表头、需含「姓名」列，工号、部门、各项工资、社保公积金个税等列不限）；② 在左栏核对列映射、勾选要显示的列，需要的话开「金额列打码」；③ 点「打印 / 存 PDF」或「导出 Word」。页数、人数、实发合计在右栏实时统计。</p>
+  <h3>隐私：工资数据不出本机</h3>
+  <p>解析、排版、打印、导出全部在浏览器里完成，名册文件不会离开你的电脑；页面不保存、不上传任何工资数据，关闭标签页即全部消失。薪酬信息敏感，建议也不要把含真实工资的名册转给第三方在线服务。</p>
+  <h3>金额打码与重名提醒</h3>
+  <p>勾选「金额列打码」后，金额中间位用 * 代替（如 6,543.21 显示为 6******1），适合贴在公告栏等公开场合前先遮一遮；同名员工的卡片会自动标黄并提示确认，避免把两条同名记录发错人。</p>
+  <h3>和站内其他工具怎么配合</h3>
+  <p>需要自定义工资单版式（月份、签收栏、备注）并用 Excel/CSV 批量导出名单时，用「单据处理」的工资条页签；给员工发电子工资条截图前想抹掉敏感信息，用「图片水印 / 打码」工具处理。打印报销材料可用「报销凭证整理」按 A5 分块排版。</p>
+</section>
+
+<footer>
+  <span>本地处理 · 不上传服务器 · 无需注册</span>
+  <span>工资条批量生成 v1.0.0</span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* 百度自动推送（与全站一致） */
+(function(){
+  var bp = document.createElement('script');
+  bp.src = 'https://zz.bdstatic.com/linksubmit/push.js';
+  var s = document.getElementsByTagName('script')[0];
+  s.parentNode.insertBefore(bp, s);
+})();
+</script>
+<script>
+/*CORE-BEGIN（工资名册解析 + 工资条排版模型 · 纯函数，node 可单测）*/
+'use strict';
+/* CSV 手工解码：XLSX.read 对 CSV 做 codepage 猜测，UTF-8 中文与 GBK（Excel ANSI 导出）都会乱码；
+   这里 UTF-8 → GBK 回退 + RFC4180 引号解析 */
+function csvToAoa(buf){
+  let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const fffd = (text.match(/\uFFFD/g) || []).length;
+  const mojibake = (text.match(/[\u00C0-\u00FF\u0100-\u024F]/g) || []).length;
+  const cjk = (text.match(/[\u4E00-\u9FA5]/g) || []).length;
+  if (fffd > 0 || (mojibake > 2 && cjk === 0)){
+    try { text = new TextDecoder('gbk').decode(buf); if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); } catch (e) { /* 环境无 GBK 则维持 UTF-8 */ }
+  }
+  const rows = []; let row = [], cur = '', inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i + 1] === '"'){ cur += '"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if (c === '"'){ inQ = true; }
+    else if (c === ','){ row.push(cur); cur = ''; }
+    else if (c === '\n'){ row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+function payCore(){
+  const MONEY_RE = /工资|薪酬|奖金|奖励|津贴|补贴|社保|公积金|税|应发|实发|扣款|代扣|合计|金额|总额|绩效|加班|保险|费/;
+  const p2 = n => (n < 10 ? '0' + n : '' + n);
+  const cellStr = c => {
+    if (c instanceof Date && !isNaN(c)) return c.getFullYear() + '-' + p2(c.getMonth() + 1) + '-' + p2(c.getDate());
+    return String(c == null ? '' : c).trim();
+  };
+  const numClean = s => String(s == null ? '' : s).replace(/[¥￥\s,，]/g, '');
+  const isNum = s => /^[-+]?\d+(\.\d+)?$/.test(numClean(s));
+
+  /* 列名是否金额类（工号 / 数量 / 日期等不命中） */
+  function isMoneyName(h){ return MONEY_RE.test(String(h == null ? '' : h)); }
+
+  /* 列是否按金额展示：列名命中金额词，或列名无线索但样本值多为带小数点的数字 */
+  function isMoneyCol(name, vals){
+    if (isMoneyName(name)) return true;
+    const vs = (vals || []).map(cellStr).filter(v => v !== '');
+    if (!vs.length) return false;
+    if (!vs.every(isNum)) return false;
+    let dec = 0;
+    vs.forEach(v => { if (numClean(v).indexOf('.') >= 0) dec++; });
+    return dec * 2 >= vs.length;
+  }
+
+  /* 金额展示：千分位 + 两位小数；非数字原样返回 */
+  function fmtMoney(s){
+    const raw = cellStr(s);
+    if (!isNum(raw)) return raw;
+    const m = numClean(raw);
+    const neg = m.charAt(0) === '-';
+    const n = Math.abs(parseFloat(m));
+    const fixed = n.toFixed(2).split('.');
+    const ip = fixed[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg && n !== 0 ? '-' : '') + ip + '.' + fixed[1];
+  }
+
+  /* 打码：长度 ≥4 时中间位换 *（保留首尾），不足 4 位保持原样 */
+  function maskAmount(str){
+    const s = String(str == null ? '' : str);
+    if (s.length < 4) return s;
+    return s.charAt(0) + '*'.repeat(s.length - 2) + s.charAt(s.length - 1);
+  }
+
+  function rowEmpty(r){ return !r || !r.some(c => cellStr(c) !== ''); }
+
+  /* 名册解析：AOA（二维表）→ { headers, rows }；跳过空行，表头去空、重名表头自动加序号 */
+  function parseRoster(aoa){
+    const src = Array.isArray(aoa) ? aoa : [];
+    let i0 = 0;
+    while (i0 < src.length && rowEmpty(src[i0])) i0++;
+    if (i0 >= src.length) return { headers: [], rows: [] };
+    const used = {};
+    const headers = (src[i0] || []).map((c, idx) => {
+      let name = cellStr(c) || ('列' + (idx + 1));
+      if (used[name] != null){ used[name]++; name = name + '(' + (used[name] + 1) + ')'; }
+      else used[name] = 0;
+      return name;
+    });
+    const rows = [];
+    for (let i = i0 + 1; i < src.length; i++){
+      const r = src[i];
+      if (rowEmpty(r)) continue;
+      rows.push(headers.map((_, c) => cellStr(r[c])));
+    }
+    return { headers, rows };
+  }
+
+  /* 自动识别：姓名列（姓名/员工/职工/name，兜底首个文本列）、
+     实发合计列（实发>到手>净>应发>net，兜底最后一个金额列）、金额列集合（样本取前 30 行） */
+  function detectCols(headers, rows){
+    const sample = (rows || []).slice(0, 30);
+    const moneyCols = headers.map((h, c) => isMoneyCol(h, sample.map(r => r[c])));
+    let nameCol = -1;
+    for (let c = 0; c < headers.length; c++){
+      if (/姓名|员工|职工|name/i.test(headers[c])){ nameCol = c; break; }
+    }
+    if (nameCol < 0){
+      nameCol = 0;
+      for (let c = 0; c < headers.length; c++){
+        const vs = sample.map(r => r[c]).filter(v => cellStr(v) !== '');
+        const num = vs.filter(isNum).length;
+        if (!vs.length || num * 2 < vs.length){ nameCol = c; break; }
+      }
+    }
+    let totalCol = -1;
+    const pri = [/实发/, /到手/, /净/, /应发/, /net/i];
+    for (let i = 0; i < pri.length; i++){
+      for (let c = 0; c < headers.length; c++){
+        if (pri[i].test(headers[c])){ totalCol = c; break; }
+      }
+      if (totalCol >= 0) break;
+    }
+    if (totalCol < 0){
+      for (let c = headers.length - 1; c >= 0; c--){ if (moneyCols[c]){ totalCol = c; break; } }
+    }
+    return { nameCol, totalCol, moneyCols };
+  }
+
+  /* 工资条构建 + 分页：
+     rows        名册行（与 headers 对齐的字符串二维数组）
+     visibleCols 要显示的列下标数组（姓名列 / 实发列自动排除出明细）
+     opts        { headers, nameCol, totalCol, perPage(2/3/4/6), mask, moneyCols }
+     → { pages:[{ slips:[{ name, fields:[{k,v,masked}], total, masked, dup }] }] } */
+  function buildSlips(rows, visibleCols, opts){
+    opts = opts || {};
+    const headers = opts.headers || [];
+    const nameCol = opts.nameCol != null && opts.nameCol >= 0 ? opts.nameCol : 0;
+    const totalCol = opts.totalCol != null && opts.totalCol >= 0 ? opts.totalCol : -1;
+    const perPage = [2, 3, 4, 6].indexOf(opts.perPage) >= 0 ? opts.perPage : 4;
+    const mask = !!opts.mask;
+    const moneyCols = opts.moneyCols || [];
+    const vis = (visibleCols || []).filter(c => typeof c === 'number' && c >= 0 && c < headers.length);
+    const nameOf = r => (r && r[nameCol] != null ? cellStr(r[nameCol]) : '');
+    const counts = {};
+    (rows || []).forEach(r => { const n = nameOf(r); counts[n] = (counts[n] || 0) + 1; });
+    const show = vis.filter(c => c !== nameCol && c !== totalCol);
+    const slips = (rows || []).map(r => {
+      const name = nameOf(r) || '（未命名）';
+      const fields = show.map(c => {
+        const raw = r[c] != null ? cellStr(r[c]) : '';
+        const money = !!moneyCols[c] && raw !== '';
+        const disp = money ? fmtMoney(raw) : raw;
+        const masked = mask && money;
+        return { k: headers[c] || ('列' + (c + 1)), v: masked ? maskAmount(disp) : disp, masked };
+      });
+      let total = '', totalMasked = false;
+      if (totalCol >= 0 && totalCol < headers.length){
+        const raw = r[totalCol] != null ? cellStr(r[totalCol]) : '';
+        if (raw !== ''){
+          if (isNum(raw)){
+            totalMasked = mask;
+            total = '¥' + (mask ? maskAmount(fmtMoney(raw)) : fmtMoney(raw));
+          } else {
+            total = raw;
+          }
+        }
+      }
+      return { name, fields, total, masked: totalMasked, dup: counts[name] > 1 };
+    });
+    const pages = [];
+    for (let i = 0; i < slips.length; i += perPage) pages.push({ slips: slips.slice(i, i + perPage) });
+    return { pages };
+  }
+
+  /* docx 数据模型：把每页 slips 切成表格行（2/3 条单列、4/6 条双列），供 buildDocx 消费 */
+  function buildDocxModel(pages, header, opts){
+    opts = opts || {};
+    const perPage = [2, 3, 4, 6].indexOf(opts.perPage) >= 0 ? opts.perPage : 4;
+    const cols = perPage >= 4 ? 2 : 1;
+    const out = [];
+    (pages || []).forEach(pg => {
+      const slips = (pg && pg.slips) || [];
+      const rows = [];
+      for (let i = 0; i < slips.length; i += cols) rows.push({ cells: slips.slice(i, i + cols) });
+      out.push({ rows });
+    });
+    return { header: String(header == null ? '' : header), perPage, cols, pages: out };
+  }
+
+  return { parseRoster, buildSlips, maskAmount, buildDocxModel, detectCols, fmtMoney, isMoneyCol, isMoneyName };
+}
+if (typeof module !== 'undefined' && module.exports){ module.exports = payCore(); }
+/*CORE-END*/
+const PC = payCore();
+</script>
+<script>
+/*CORE2-BEGIN（docx 构建器：JSZip 手写 OOXML，node 可单测；依赖 JSZip）*/
+'use strict';
+/* 工资条分页模型 → .docx（A4，每页一个 w:tbl 分块，行/列间虚线边框 = 裁切线）
+   model: { header, perPage, cols, pages:[{ rows:[{ cells:[{ name, fields:[{k,v}], total }] }] }] }
+   → Promise<Uint8Array>；模型由 payCore().buildDocxModel 生成 */
+function buildDocx(model, JSZipCtor){
+  const Z = JSZipCtor || (typeof JSZip !== 'undefined' ? JSZip : null);
+  if (!Z) return Promise.reject(new Error('JSZip 未加载'));
+  const MARGIN = 567;                              /* 1cm → twips */
+  const PAGE_W = 11906, PAGE_H = 16838;            /* A4 → twips */
+  const perPage = Math.max(1, model.perPage || 4);
+  const cols = Math.max(1, model.cols || 1);
+  const gridRows = Math.max(1, Math.ceil(perPage / cols));
+  const ROW_H = Math.floor((PAGE_H - MARGIN * 2) / gridRows);
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const p = (text, o) => '<w:p><w:pPr><w:jc w:val="' + ((o && o.align) || 'center') + '"/>'
+    + '<w:spacing w:before="' + ((o && o.before) || 0) + '" w:after="0"/></w:pPr>'
+    + '<w:r><w:rPr>' + (o && o.bold ? '<w:b/>' : '') + '<w:sz w:val="' + ((o && o.sz) || 16) + '"/>'
+    + (o && o.color ? '<w:color w:val="' + o.color + '"/>' : '')
+    + '</w:rPr><w:t xml:space="preserve">' + esc(text) + '</w:t></w:r></w:p>';
+  /* 字段明细：嵌套表格，一行两组「标签 | 数值」 */
+  function fieldsTbl(fields){
+    if (!fields || !fields.length) return '';
+    const sz = fields.length > 16 ? 13 : (fields.length > 10 ? 14 : 15);
+    const tc = (t, w, color, bold) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="pct"/></w:tcPr>'
+      + p(t, { align: 'left', sz: sz, color: color, bold: bold }) + '</w:tc>';
+    let h = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'
+      + '<w:top w:val="none" w:sz="0"/><w:left w:val="none" w:sz="0"/><w:bottom w:val="none" w:sz="0"/><w:right w:val="none" w:sz="0"/>'
+      + '<w:insideH w:val="none" w:sz="0"/><w:insideV w:val="none" w:sz="0"/></w:tblBorders>'
+      + '<w:tblCellMar><w:left w:w="28" w:type="dxa"/><w:right w:w="28" w:type="dxa"/>'
+      + '<w:top w:w="14" w:type="dxa"/><w:bottom w:w="14" w:type="dxa"/></w:tblCellMar></w:tblPr>';
+    for (let i = 0; i < fields.length; i += 2){
+      const a = fields[i], b = fields[i + 1];
+      h += '<w:tr>'
+        + tc(a ? a.k : '', 1150, '64748b') + tc(a ? a.v : '', 1350, '16222e')
+        + tc(b ? b.k : '', 1150, '64748b') + tc(b ? b.v : '', 1350, '16222e')
+        + '</w:tr>';
+    }
+    h += '</w:tbl>';
+    return h;
+  }
+  function slipXml(slip){
+    let h = p(model.header || '工资条', { sz: 18, bold: true });
+    h += p((slip.dup ? '⚠ 重名 ' : '') + '姓名：' + (slip.name || ''), { sz: 17, bold: true, before: 40 });
+    h += fieldsTbl(slip.fields);
+    if (slip.total) h += p('实发合计　' + slip.total, { sz: 20, bold: true, before: 60, color: '1d4ed8' });
+    return h;
+  }
+  let body = '';
+  (model.pages || []).forEach(pg => {
+    /* 每页一个表格分块：insideH / insideV 虚线 = 裁切线 */
+    body += '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'
+      + '<w:top w:val="none" w:sz="0" w:space="0"/><w:left w:val="none" w:sz="0" w:space="0"/>'
+      + '<w:bottom w:val="none" w:sz="0" w:space="0"/><w:right w:val="none" w:sz="0" w:space="0"/>'
+      + '<w:insideH w:val="dashed" w:sz="6" w:space="0" w:color="9db2cc"/>'
+      + (cols > 1 ? '<w:insideV w:val="dashed" w:sz="6" w:space="0" w:color="9db2cc"/>' : '<w:insideV w:val="none" w:sz="0" w:space="0"/>')
+      + '</w:tblBorders>'
+      + '<w:tblCellMar><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/>'
+      + '<w:top w:w="57" w:type="dxa"/><w:bottom w:w="57" w:type="dxa"/></w:tblCellMar></w:tblPr>';
+    const rows = (pg.rows && pg.rows.length) ? pg.rows : [{ cells: [] }];
+    rows.forEach(r => {
+      body += '<w:tr><w:trPr><w:trHeight w:val="' + ROW_H + '" w:hRule="exact"/></w:trPr>';
+      for (let c = 0; c < cols; c++){
+        const slip = r.cells && r.cells[c];
+        body += '<w:tc><w:tcPr><w:tcW w:w="' + Math.round(5000 / cols) + '" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>'
+          + (slip ? slipXml(slip) : '') + '</w:tc>';
+      }
+      body += '</w:tr>';
+    });
+    body += '</w:tbl><w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
+  });
+  /* 末页的分页段落会多出一页空白：移除 body 末尾最后一个分页段落 */
+  const tail = '<w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
+  if (body.endsWith(tail)) body = body.slice(0, body.length - tail.length);
+  const sectPr = '<w:sectPr><w:pgSz w:w="' + PAGE_W + '" w:h="' + PAGE_H + '"/>'
+    + '<w:pgMar w:top="' + MARGIN + '" w:right="' + MARGIN + '" w:bottom="' + MARGIN + '" w:left="' + MARGIN + '" w:header="0" w:footer="0" w:gutter="0"/>'
+    + '</w:sectPr>';
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    + '<w:body>' + body + sectPr + '</w:body></w:document>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+    + '</Types>';
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+    + '</Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  const zip = new Z();
+  zip.file('[Content_Types].xml', contentTypes);
+  zip.file('_rels/.rels', rootRels);
+  zip.file('word/document.xml', documentXml);
+  zip.file('word/_rels/document.xml.rels', docRels);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+if (typeof module !== 'undefined' && module.exports){ module.exports = { buildDocx }; }
+/*CORE2-END*/
+</script>
+<script>
+/*UI-BEGIN（界面 + 交互 + 渲染）*/
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ── SheetJS / JSZip 惰性动态注入：首屏零库，导入或导出时按需拉取（仿 voucher ensureVLibs） ── */
+let _xlsxP = null;
+function ensureXLSX(){
+  if (window.XLSX) return Promise.resolve(true);
+  if (!_xlsxP){
+    toast('加载 Excel 组件…');
+    _xlsxP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/xlsx.full.min.js';
+      s.onload = () => window.XLSX ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _xlsxP = null; rej(new Error('xlsx.full.min.js')); };
+      document.head.appendChild(s);
+    }).catch(() => { toast('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _xlsxP;
+}
+let _zipP = null;
+function ensureJSZip(){
+  if (window.JSZip) return Promise.resolve(true);
+  if (!_zipP){
+    toast('加载打包组件…');
+    _zipP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/jszip.min.js';
+      s.onload = () => window.JSZip ? res(true) : rej(new Error('组件加载异常'));
+      s.onerror = () => { _zipP = null; rej(new Error('jszip.min.js')); };
+      document.head.appendChild(s);
+    }).catch(() => { toast('组件加载失败，请检查网络后重试'); return false; });
+  }
+  return _zipP;
+}
+
+const MAX_ROWS = 2000;
+function blankState(){
+  return { headers: [], rows: [], nameCol: 0, totalCol: -1, moneyCols: [], visible: [], perPage: 4, mask: false, headerText: '工资条' };
+}
+let S = blankState();
+let lastModel = null;  /* 最近一次渲染的分页模型，导出 Word 直接复用 */
+
+let toastTimer = 0;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+let noticeTimer = 0;
+function notice(msg, type){
+  const box = $('noticeBox');
+  clearTimeout(noticeTimer);
+  if (!msg){ box.className = 'notice'; box.textContent = ''; return; }
+  box.className = 'notice show ' + (type || 'ok');
+  box.textContent = msg;
+  noticeTimer = setTimeout(() => { box.className = 'notice'; box.textContent = ''; }, 9000);
+}
+function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function fmtYuan(n){ return '¥' + PC.fmtMoney(String(n)); }
+function stamp(){
+  const d = new Date();
+  return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+}
+
+/* ── 列映射 UI ── */
+function renderMapping(){
+  const has = S.rows.length > 0;
+  $('mapEmpty').hidden = has;
+  $('mapBody').hidden = !has;
+  if (!has) return;
+  let oh = '';
+  S.headers.forEach((h, i) => {
+    oh += '<option value="' + i + '"' + (i === S.nameCol ? ' selected' : '') + '>' + esc(h) + '</option>';
+  });
+  $('nameSel').innerHTML = oh;
+  let th = '<option value="-1"' + (S.totalCol < 0 ? ' selected' : '') + '>（不显示合计）</option>';
+  S.headers.forEach((h, i) => {
+    th += '<option value="' + i + '"' + (i === S.totalCol ? ' selected' : '') + '>' + esc(h) + '</option>';
+  });
+  $('totalSel').innerHTML = th;
+  let ch = '';
+  S.headers.forEach((h, i) => {
+    ch += '<label class="colchk"><input type="checkbox" data-col="' + i + '"' + (S.visible[i] ? ' checked' : '') + '><span>' + esc(h) + '</span></label>';
+  });
+  $('colList').innerHTML = ch;
+}
+
+/* ── 主渲染：分页模型 → A4 页面 HTML ── */
+function render(){
+  const has = S.rows.length > 0;
+  $('printBtn').disabled = !has;
+  $('docxBtn').disabled = !has;
+  $('clearBtn').disabled = !has;
+  const slipsEl = $('slips');
+  if (!has){
+    lastModel = null;
+    slipsEl.style.zoom = '';
+    slipsEl.innerHTML = '<div class="empty">还没有工资数据。<br>在左侧导入 .xlsx / .csv 工资名册（首行表头、需含「姓名」列），<br>这里会出现按人头排好的 A4 工资条，卡片间虚线即裁切线。</div>';
+    $('stCount').textContent = '0';
+    $('stPages').textContent = '0';
+    $('stTotal').textContent = '¥0.00';
+    $('stDup').textContent = '—';
+    $('stDup').classList.remove('warn');
+    return;
+  }
+  const visCols = [];
+  S.visible.forEach((v, i) => { if (v) visCols.push(i); });
+  const model = PC.buildSlips(S.rows, visCols, {
+    headers: S.headers, nameCol: S.nameCol, totalCol: S.totalCol,
+    perPage: S.perPage, mask: S.mask, moneyCols: S.moneyCols,
+  });
+  lastModel = model;
+  /* 统计：实发合计从原始名册求和（不受打码影响） */
+  let sum = 0, hasNum = false;
+  if (S.totalCol >= 0){
+    S.rows.forEach(r => {
+      const n = parseFloat(String(r[S.totalCol] == null ? '' : r[S.totalCol]).replace(/[¥￥\s,，]/g, ''));
+      if (isFinite(n)){ sum += n; hasNum = true; }
+    });
+  }
+  let dupRows = 0;
+  model.pages.forEach(pg => pg.slips.forEach(sp => { if (sp.dup) dupRows++; }));
+  $('stCount').textContent = S.rows.length;
+  $('stPages').textContent = model.pages.length;
+  $('stTotal').textContent = hasNum ? fmtYuan(Math.round(sum * 100) / 100) : '—';
+  $('stDup').textContent = dupRows ? dupRows + ' 行标黄' : '无';
+  $('stDup').classList.toggle('warn', dupRows > 0);
+  /* A4 页面：每页固定 N 条；虚线裁切线只画在相邻卡片之间 */
+  const cols = S.perPage >= 4 ? 2 : 1;
+  const gridRows = Math.ceil(S.perPage / cols);
+  let html = '';
+  model.pages.forEach((pg, pi) => {
+    html += '<section class="page pp' + S.perPage + '" aria-label="第 ' + (pi + 1) + ' 页，共 ' + model.pages.length + ' 页">';
+    pg.slips.forEach((sp, i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      let cls = 'slip';
+      if (col < cols - 1) cls += ' cut-r';
+      if (row < gridRows - 1) cls += ' cut-b';
+      if (sp.dup) cls += ' dup';
+      html += '<div class="' + cls + '">'
+        + '<div class="s-co">' + esc(S.headerText || '工资条') + '</div>'
+        + '<div class="s-name">' + esc(sp.name) + (sp.dup ? '<span class="dup-tag">⚠ 重名</span>' : '') + '</div>'
+        + '<div class="s-flds">' + sp.fields.map(f =>
+            '<div class="f"><span class="k">' + esc(f.k) + '</span><span class="v' + (f.masked ? ' m' : '') + '">' + esc(f.v) + '</span></div>'
+          ).join('') + '</div>'
+        + (sp.total ? '<div class="s-total"><span class="tk">实发合计</span><b class="tv' + (sp.masked ? ' m' : '') + '">' + esc(sp.total) + '</b></div>' : '')
+        + '</div>';
+    });
+    html += '</section>';
+  });
+  slipsEl.innerHTML = html;
+  fitZoom();
+}
+
+/* ── A4（595.28pt ≈ 794px）缩放适配中栏宽度，保证不横向滚动 ── */
+function fitZoom(){
+  const el = $('slips');
+  if (!S.rows.length){ el.style.zoom = ''; return; }
+  const w = $('pvWrap').clientWidth - 4;
+  el.style.zoom = w > 0 ? Math.min(1, w / 794) : 1;
+}
+window.addEventListener('resize', fitZoom);
+
+/* ── 导入 ── */
+async function addFiles(fs){
+  const files = Array.from(fs || []);
+  if (!files.length) return;
+  const f = files[0];
+  if (files.length > 1) toast('一次只处理一个名册，已取第一个文件');
+  if (!/\.(xlsx|csv)$/i.test(f.name)){ notice('请导入 .xlsx 或 .csv 工资名册（当前文件：' + f.name + '）', 'err'); return; }
+  if (!(await ensureXLSX())) return;
+  toast('解析工资名册…');
+  let aoa = null;
+  try{
+    const buf = await f.arrayBuffer();
+    if (/\.csv$/i.test(f.name)){
+      aoa = csvToAoa(buf);
+    } else {
+      const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+    }
+  } catch (e){
+    notice('解析失败：' + (e.message || '不是有效的表格文件'), 'err');
+    return;
+  }
+  const r = PC.parseRoster(aoa);
+  if (!r.headers.length || !r.rows.length){ notice('没有读到数据：请确认首行是表头、表头下是员工行', 'err'); return; }
+  if (r.rows.length > MAX_ROWS){ notice('最多支持 ' + MAX_ROWS + ' 行，当前 ' + r.rows.length + ' 行，请拆分名册后分批导入', 'err'); return; }
+  const det = PC.detectCols(r.headers, r.rows);
+  S.headers = r.headers;
+  S.rows = r.rows;
+  S.nameCol = det.nameCol;
+  S.totalCol = det.totalCol;
+  S.moneyCols = det.moneyCols;
+  S.visible = r.headers.map(() => true);
+  renderMapping();
+  render();
+  /* 重名提示 + 姓名列空值提示 */
+  const dupNames = {};
+  let nameFilled = 0;
+  r.rows.forEach(row => {
+    const n = row[S.nameCol] || '';
+    if (n) nameFilled++;
+    dupNames[n] = (dupNames[n] || 0) + 1;
+  });
+  let dupRows = 0;
+  Object.keys(dupNames).forEach(n => { if (n && dupNames[n] > 1) dupRows += dupNames[n]; });
+  const parts = [];
+  if (!nameFilled) parts.push('「姓名」列全为空，请在左栏改选姓名列');
+  if (dupRows) parts.push('发现 ' + dupRows + ' 行重名，已标黄提醒核对');
+  const pgCount = lastModel ? lastModel.pages.length : 0;
+  notice('已导入 ' + r.rows.length + ' 名员工，共 ' + pgCount + ' 页' + (parts.length ? '；' + parts.join('；') : ''),
+    (!nameFilled || dupRows) ? 'warn' : 'ok');
+}
+
+const drop = $('drop'), input = $('fileInput');
+drop.onclick = () => input.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); input.click(); } };
+input.onchange = () => { addFiles(input.files); input.value = ''; };
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+/* ── 列映射 / 排版选项 ── */
+$('nameSel').addEventListener('change', () => { S.nameCol = +$('nameSel').value; render(); });
+$('totalSel').addEventListener('change', () => { S.totalCol = +$('totalSel').value; render(); });
+$('colList').addEventListener('change', e => {
+  const t = e.target;
+  if (t && t.dataset && t.dataset.col != null){
+    S.visible[+t.dataset.col] = t.checked;
+    render();
+  }
+});
+$('colAllBtn').onclick = () => { S.visible = S.headers.map(() => true); renderMapping(); render(); };
+$('colNoneBtn').onclick = () => { S.visible = S.headers.map(() => false); renderMapping(); render(); };
+$('perPageSeg').addEventListener('click', e => {
+  const b = e.target.closest('.sb');
+  if (!b) return;
+  S.perPage = +b.dataset.pp;
+  $('perPageSeg').querySelectorAll('.sb').forEach(x => {
+    const on = x === b;
+    x.classList.toggle('on', on);
+    x.setAttribute('aria-pressed', on);
+  });
+  render();
+});
+$('maskChk').addEventListener('change', () => { S.mask = $('maskChk').checked; render(); });
+let hdrTimer = 0;
+$('hdrInput').addEventListener('input', () => {
+  clearTimeout(hdrTimer);
+  hdrTimer = setTimeout(() => {
+    S.headerText = $('hdrInput').value.trim() || '工资条';
+    render();
+  }, 150);
+});
+
+/* ── 打印 / 导出 Word ── */
+$('printBtn').onclick = () => { if (lastModel && lastModel.pages.length) window.print(); };
+$('docxBtn').onclick = async () => {
+  if (!lastModel || !lastModel.pages.length) return;
+  if (!(await ensureJSZip())) return;
+  toast('正在生成 Word…');
+  try{
+    const model = PC.buildDocxModel(lastModel.pages, S.headerText || '工资条', { perPage: S.perPage });
+    const bytes = await buildDocx(model, JSZip);
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '工资条_' + stamp() + '.docx';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    toast('Word 已导出：' + model.pages.length + ' 页 A4');
+  } catch (e){
+    notice('Word 导出失败：' + (e.message || '未知错误'), 'err');
+  }
+};
+
+/* ── 清空（行内二次确认，不用原生 confirm） ── */
+let cfTimer = 0;
+$('clearBtn').onclick = () => {
+  if (!S.rows.length) return;
+  $('clearConfirm').hidden = false;
+  clearTimeout(cfTimer);
+  cfTimer = setTimeout(() => { $('clearConfirm').hidden = true; }, 6000);
+};
+$('clearNo').onclick = () => { $('clearConfirm').hidden = true; clearTimeout(cfTimer); };
+$('clearYes').onclick = () => {
+  $('clearConfirm').hidden = true;
+  clearTimeout(cfTimer);
+  S = blankState();
+  lastModel = null;
+  renderMapping();
+  render();
+  toast('已清空工资数据');
+};
+
+/* ── 已加载数据时离开页面提醒（docs/26 §1） ── */
+window.addEventListener('beforeunload', e => {
+  if (S.rows.length){ e.preventDefault(); e.returnValue = ''; }
+});
+
+renderMapping();
+render();
+
+/* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
+const GUIDE = [
+  { sel:'#drop', t:'导入工资名册 Excel / CSV', d:'点选或拖入 .xlsx / .csv 工资表：首行为表头、每行一名员工，列数不限，单册最多 2000 行；CSV 建议 UTF-8 编码。' },
+  { sel:'#mapPanel', t:'核对列映射与显示列', d:'确认「姓名列」「实发合计列」识别是否正确，认错了在下拉里改；下方勾选要印上工资条的列，默认全选。' },
+  { sel:'#optPanel', t:'每页条数 · 金额打码 · 公司抬头', d:'选每页 2 / 3 / 4 / 6 条（默认 4 条）；勾「金额列打码」金额中间位变 *；抬头输入框改成你的公司名，工资条标题实时更新。' },
+  { sel:'#slips', t:'A4 预览即打印效果', d:'每位员工一张卡片，卡片间虚线是裁切线，打印后沿线剪开即可分发；重名员工的卡片标黄，发出前先核对一遍。' },
+  { sel:'#printBtn', t:'打印 / 存 PDF · 导出 Word', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」（边距选无）；「导出 Word」得到可再编辑的 .docx，每页一个表格分块、虚线边框即裁切线。所有处理都在本机完成，工资数据不上传。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if(done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if(done) return;
+    if(i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if(!el){ i++; draw(); return; }
+    el.scrollIntoView({ block:'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if(top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if(a === 'next'){ i++; draw(); }
+        else if(a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if(e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if(e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if(e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  ov.addEventListener('click', e => { if(e.target === ov) end(); });
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+</script>
+</body>
+</html>

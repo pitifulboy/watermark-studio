@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<!--
+  跟单工作台（工单 O-03）· 订单台账 + 交期预警 + 对账单 / 送货单生成
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-19)
+  职责:    导入 .xlsx / .xls / .csv 订单表 → 8 字段列映射（金额缺列时自动
+           按 数量×单价 推算）→ 订单台账（每行「完成」勾选，按 订单号+客户
+           键持久化）→ 按交货日期三色交期预警（超期红 / 3 日内橙 / 正常）
+           → 按客户分组勾选订单，生成 A4 对账单 / 送货单预览（中文大写
+           金额合计），支持「打印 / 存 PDF」与「导出 Word (.docx)」
+  架构:    单文件零构建；XLSX 与 JSZip 两库均惰性动态注入（仿 voucher
+           ensureVLibs）；解析 / 交期 / 分组 / 大写金额 / 单据模型放在
+           /*CORE-BEGIN*/、docx 构建器放在 /*CORE2-BEGIN*/，node 可单测；
+           Word 导出用 JSZip 手写 docx XML（不依赖 md-to-docx）
+  隐私:    全部本机处理，订单数据不上传；台账（含列映射与完成状态）仅存
+           本机 localStorage，可一键清空
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
+<meta name="description" content="免费在线跟单工作台：导入 xlsx / csv 订单表，自定义列映射生成订单台账，按交货日期自动标出超期与 3 日内到期预警，按客户勾选订单一键生成 A4 对账单 / 送货单，支持打印存 PDF 与导出 Word。全部浏览器本地处理，订单数据不上传，无需注册。">
+<title>跟单工作台 - 订单台账/交期预警/对账单送货单生成 免费在线 | AI打工人工具箱</title>
+<meta name="keywords" content="跟单工作台,订单台账,订单管理,交期预警,对账单,送货单,订单表导入,xlsx订单,客户对账,金额大写,导出Word,订单跟踪">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/order-bill/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="跟单工作台 - 订单台账 / 交期预警 / 对账单送货单生成 | AI打工人工具箱">
+<meta property="og:description" content="导入 xlsx/csv 订单表，列映射生成台账与交期预警，按客户一键生成对账单/送货单，支持打印存 PDF 与导出 Word。全部浏览器本地处理，不上传。">
+<meta property="og:url" content="https://aidagongren.com/order-bill/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3EAI%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"支持什么格式的订单表？","acceptedAnswer":{"@type":"Answer","text":"支持 .xlsx / .xls / .csv。导入后第一行读为表头，订单号、客户、品名、数量、单价、金额、下单日期、交货日期 8 个字段用下拉自由映射；金额列缺失时自动按数量×单价推算。"}},
+ {"@type":"Question","name":"交期预警是怎么算的？","acceptedAnswer":{"@type":"Answer","text":"按交货日期与今天比较：已过日期的未完成订单整行标红记「已超期」，0~3 日内到期标橙，其余正常；勾选「完成」的订单不再参与预警，统计卡实时更新。"}},
+ {"@type":"Question","name":"对账单和送货单有什么区别？","acceptedAnswer":{"@type":"Answer","text":"对账单面向结算：明细含数量、单价、金额，底部有金额合计与人民币大写；送货单面向签收：只列日期、订单号、品名、数量，不含金额。同一界面一键切换。"}},
+ {"@type":"Question","name":"我的订单数据会上传吗？","acceptedAnswer":{"@type":"Answer","text":"不会。解析、统计、单据生成全部在浏览器本机完成；刷新后台账数据保存在本机 localStorage（含列映射与完成状态），可随时一键清空。"}}
+]}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication",
+ "name":"跟单工作台","url":"https://aidagongren.com/order-bill/",
+ "applicationCategory":"BusinessApplication","operatingSystem":"Any (浏览器)",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "description":"导入 xlsx/csv 订单表，列映射生成订单台账与交期预警，按客户勾选订单一键生成对账单/送货单，支持打印存 PDF 与导出 Word，全部在浏览器本地处理。"}
+</script>
+<style>
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--primary-soft:#eff4ff;--ok:#16a34a;
+    --danger:#dc2626;--warn:#d97706;--mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+  button,a,input,label,select,[role=button]{touch-action:manipulation}
+  :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  [hidden]{display:none!important}
+  .skip-link{position:absolute;left:8px;top:-56px;z-index:99;background:var(--primary);color:#fff;
+    padding:9px 16px;border-radius:8px;text-decoration:none}
+  .skip-link:focus{top:8px}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 24px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:30;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.4px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+
+  /* 三栏统一布局（docs/26 §11）：左功能 / 中画布 / 右参数 */
+  main{max-width:1360px;margin:0 auto;padding:18px 24px 40px;display:grid;
+    grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .panel-t{font-size:13.5px;font-weight:700;margin-bottom:10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .panel-sub{font-size:11.5px;color:var(--muted);font-weight:400}
+  .op-list{display:flex;flex-direction:column;gap:8px}
+  .op-list .btn{width:100%;display:flex;align-items:center;justify-content:center}
+  .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 8px}
+  .op-lb:first-child{margin-top:0}
+
+  .notice{font-size:13px;border-radius:8px;padding:9px 12px;margin-bottom:12px;display:none;border:1px solid var(--line);background:#fff}
+  .notice.show{display:block}
+  .notice.ok{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
+  .notice.warn{border-color:#fde68a;background:#fffbeb;color:#92400e}
+  .notice.err{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+
+  .drop{border:2px dashed var(--line);border-radius:12px;background:rgba(255,255,255,.7);padding:18px 12px;
+    text-align:center;cursor:pointer;transition:border-color .15s,background-color .15s}
+  .drop:hover,.drop.drag{border-color:var(--primary);background:var(--primary-soft)}
+  .drop .big{font-size:13px;font-weight:600;color:var(--primary);margin-bottom:6px;line-height:1.6}
+  .drop .small{font-size:11.5px;color:var(--muted);line-height:1.7}
+
+  .map-box{display:flex;flex-direction:column;gap:7px}
+  .map-row label{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+  .map-row select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 7px;
+    font-size:12px;color:var(--ink);background:#fff}
+  .map-row select:focus{outline:2px solid var(--primary);outline-offset:-1px;border-color:var(--primary)}
+  .map-hint{font-size:11px;color:#94a3b8;line-height:1.6;margin-top:7px}
+
+  .stats{display:grid;grid-template-columns:1fr;gap:8px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.4px}
+  .stat .v{font-size:18px;font-weight:700;margin-top:4px;font-family:var(--mono);letter-spacing:-.02em}
+  .stat .v.sm{font-size:16px}
+  .stat.danger .v{color:var(--danger)}
+  .stat.warn .v{color:var(--warn)}
+
+  .btn{border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:7px;
+    padding:8px 14px;font-size:13px;cursor:pointer;min-height:36px}
+  .btn:hover:not(:disabled){background:var(--primary-dark);border-color:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--muted);border-color:var(--line)}
+  .btn.ghost:hover:not(:disabled){color:var(--danger);border-color:var(--danger);background:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .mini-btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 10px;
+    font-size:11.5px;color:var(--muted);cursor:pointer}
+  .mini-btn:hover:not(:disabled){color:var(--primary);border-color:var(--primary)}
+  .mini-btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .sel{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;
+    color:var(--ink);background:#fff}
+  .sel:focus{outline:2px solid var(--primary);outline-offset:-1px;border-color:var(--primary)}
+  .sel:disabled{opacity:.55;cursor:not-allowed}
+  .fi{margin-bottom:8px}
+  .fi label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+  .fi input{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 10px;
+    font-size:12.5px;color:var(--ink);background:#fff}
+  .fi input:focus{outline:2px solid var(--primary);outline-offset:-1px;border-color:var(--primary)}
+
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{flex:1;border:none;background:#fff;padding:8px 0;font-size:12.5px;cursor:pointer;
+    color:var(--muted);min-height:34px}
+  .seg button.on{background:var(--primary);color:#fff;font-weight:600}
+
+  .sel-bar{display:flex;gap:6px;margin-bottom:8px}
+  .od-list{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .od-item{display:flex;gap:8px;padding:7px 10px;border-bottom:1px dashed var(--line);
+    font-size:12px;align-items:flex-start;cursor:pointer}
+  .od-item:last-child{border-bottom:none}
+  .od-item:hover{background:#f8fbff}
+  .od-item input{margin-top:2px;accent-color:var(--primary)}
+  .od-item .t{flex:1;min-width:0}
+  .od-item .no{font-family:var(--mono);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .od-item .meta{color:var(--muted);font-size:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .od-item.od-over{background:#fff5f5}
+  .od-empty{padding:18px 12px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.8}
+  .od-amount{font-family:var(--mono)}
+  .sdot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:5px}
+  .sdot.over{background:var(--danger)}
+  .sdot.soon{background:var(--warn)}
+  .sdot.norm{background:#cbd5e1}
+  .sdot.done{background:var(--ok)}
+
+  .table-wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:920px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{background:#f8fafc;font-size:11.5px;color:var(--muted);font-weight:600;position:sticky;top:0;z-index:1}
+  tbody tr:hover{background:#f8fbff}
+  td.num{text-align:right;font-family:var(--mono)}
+  td.mid{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  .empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
+  tbody tr.tr-overdue{background:#fef2f2}
+  tbody tr.tr-overdue:hover{background:#fee2e2}
+  tbody tr.tr-done{opacity:.55}
+  .badge{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px}
+  .b-over{background:#fee2e2;color:#b91c1c}
+  .b-soon{background:#ffedd5;color:#c2410c}
+  .b-done{background:#dcfce7;color:#15803d}
+  .b-norm{background:#f1f5f9;color:#64748b}
+  .chk-cell{text-align:center}
+  .chk-cell input{width:15px;height:15px;accent-color:var(--ok);cursor:pointer}
+
+  /* 中栏：A4 单据预览（794px ≈ 210mm @96dpi），窄容器按 zoom 等比缩放 */
+  #billPanel{margin-top:16px}
+  #billHolder{background:#eef2f7;border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto}
+  .bill-empty{padding:56px 16px;text-align:center;color:#94a3b8;font-size:13px;line-height:2}
+  .bill-empty b{color:var(--primary)}
+  .sheet{width:794px;min-height:1123px;background:#fff;margin:0 auto;
+    box-shadow:0 6px 24px rgba(15,23,42,.14);padding:48px 56px;color:#1e293b;font-size:13px;
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sh-company{font-size:21px;font-weight:700}
+  .sh-contact{font-size:12px;color:var(--muted);margin-top:5px}
+  .sh-title{font-size:27px;font-weight:700;text-align:center;letter-spacing:.5em;text-indent:.5em;margin:22px 0 6px}
+  .sh-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;
+    color:var(--ink);margin-bottom:14px}
+  .sh-tbl{width:100%;border-collapse:collapse;font-size:12.5px;min-width:0}
+  .sh-tbl th,.sh-tbl td{border:1px solid #cbd5e1;padding:7px 9px;white-space:normal}
+  .sh-tbl th{background:#f1f5f9;color:#334155;font-weight:700}
+  .sh-tbl td.r{text-align:right;font-family:var(--mono)}
+  .sh-tbl tr.sh-sum td{background:#f8fafc;font-weight:700}
+  .sh-words{font-size:13px;font-weight:700;margin-top:12px;line-height:1.7}
+  .sh-words span{font-weight:400;color:var(--muted);font-family:var(--mono)}
+  .sh-sign{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    margin-top:52px;font-size:12.5px;color:var(--ink)}
+  .bill-head{margin-bottom:12px}
+
+  .tips{font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:10px}
+
+  .seo-note{max-width:1360px;margin:26px auto 0;padding:0 24px;font-size:13.5px;color:var(--muted);line-height:1.85}
+  .seo-note h2{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .seo-note h3{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 0 4px}
+  footer{max-width:1360px;margin:20px auto 0;border-top:1px solid var(--line);padding:22px 24px 10px;font-size:12.5px;
+    color:var(--muted);display:flex;gap:20px;flex-wrap:wrap}
+  @media (max-width:640px){
+    header{padding:12px 16px}
+    main{padding:14px 16px 30px}
+    header .tagline{display:none}
+  }
+  /* 打印：只输出单据区（#billSheet） */
+  @media print{
+    body{background:#fff}
+    header,.seo-note,footer,.skip-link,.guide-ov,#guideBtn,.notice,
+    .side-l,.side-r,#ledgerPanel,.bill-head,#billEmpty{display:none!important}
+    main{display:block;padding:0;margin:0;max-width:none}
+    #billPanel{display:block;border:none;border-radius:0;box-shadow:none;padding:0;margin:0;background:#fff}
+    #billHolder{border:none;background:#fff;padding:0;overflow:visible;border-radius:0}
+    .sheet{zoom:1!important;width:auto;min-height:auto;box-shadow:none;margin:0;padding:0}
+    .sh-sign{margin-top:40px}
+    @page{size:A4;margin:12mm}
+  }
+  /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
+  #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
+    padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
+  #guideBtn:hover{color:var(--primary);border-color:var(--primary)}
+  .guide-ov{position:fixed;inset:0;z-index:1000;display:none}
+  .guide-ov.open{display:block}
+  .guide-spot{position:absolute;border-radius:10px;pointer-events:none;transition:all .18s ease;
+    box-shadow:0 0 0 9999px rgba(9,17,31,.62),0 0 0 3px #2563eb}
+  .guide-tip{position:absolute;width:320px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e2e8f0;
+    border-radius:10px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,23,42,.3);z-index:1001}
+  .guide-tip .t{font-weight:700;font-size:13.5px;color:#16222e}
+  .guide-tip .d{font-size:12.5px;color:#64748b;margin-top:4px;line-height:1.7}
+  .guide-tip .ops{margin-top:10px;display:flex;gap:8px;align-items:center}
+  .guide-tip .step{font-size:11px;color:#94a3b8;font-family:ui-monospace,Consolas,monospace}
+  .gb{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:4px 12px;
+    font-size:12.5px;cursor:pointer;min-height:28px}
+  .gb:hover{background:#1d4ed8}
+  .gb.ghost{background:#fff;color:#475569;border-color:#e2e8f0}
+  .gb.ghost:hover{color:#2563eb;border-color:#2563eb;background:#fff}
+  .gb.skip{background:none;border:none;color:#94a3b8}
+  .gb.skip:hover{color:#16222e}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主内容</a>
+<header>
+  <a class="back" href="../">&#8592; 返回首页</a>
+  <div class="logo">AI</div>
+  <h1>跟单工作台</h1>
+  <div class="tagline">订单台账 · 交期预警 · 对账单 / 送货单一键生成</div>
+  <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理，订单数据不上传</div>
+  <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
+</header>
+
+<main id="main">
+  <!-- 左：导入 / 列映射 / 台账统计 / 清空 -->
+  <section class="panel side-l" aria-label="导入订单与列映射">
+    <div class="op-lb">导入订单表</div>
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入订单表 xlsx / csv 文件">
+      <div class="big">点此选择订单表，或把文件拖进来</div>
+      <div class="small">支持 <b>.xlsx</b> / <b>.xls</b> / <b>.csv</b>，第一行读为表头 · ≤ 5000 行</div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+    <div class="op-lb">列映射</div>
+    <div class="map-box" id="mapBox"></div>
+    <div class="map-hint">带「*」为建议必映射；金额缺列时自动按 数量 × 单价 推算，改映射表格立即刷新。</div>
+    <div class="op-lb">台账统计</div>
+    <div class="stats">
+      <div class="stat"><div class="k">总订单数</div><div class="v" id="stTotal">0</div></div>
+      <div class="stat"><div class="k">未完成</div><div class="v" id="stOpen">0</div></div>
+      <div class="stat"><div class="k">已完成</div><div class="v" id="stDone">0</div></div>
+    </div>
+    <div class="op-lb">操作</div>
+    <div class="op-list">
+      <button class="btn ghost" id="clearBtn" type="button" disabled>清空台账数据</button>
+    </div>
+    <div class="tips">台账（含列映射与完成状态）保存在本机浏览器，刷新不丢；清空后无法恢复。</div>
+  </section>
+
+  <!-- 中：台账表格 + A4 单据预览 -->
+  <section class="mid" aria-label="台账与单据预览">
+    <div class="notice" id="noticeBox" role="status" aria-live="polite"></div>
+    <div class="panel" id="ledgerPanel">
+      <div class="panel-t">订单台账<span class="panel-sub">按交货日期标出预警：超期整行标红，勾「完成」后不再预警</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>完成</th><th>订单号</th><th>客户</th><th>品名</th>
+              <th>数量</th><th>单价</th><th>金额</th><th>下单日期</th><th>交货日期</th><th>交期状态</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr><td colspan="11" class="empty">还没有订单。导入 .xlsx / .csv 订单表后，这里列出台账并按交货日期标出交期预警。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel" id="billPanel">
+      <div class="bill-head panel-t">单据预览<span class="panel-sub">右侧选客户、勾订单、切单据类型，此处生成 A4 版式</span></div>
+      <div id="billHolder">
+        <div id="billEmpty" class="bill-empty">还没有单据。<br>先在上方导入订单，再到右栏<b>选择客户</b>、勾选订单，即可生成对账单 / 送货单。</div>
+        <div id="billSheet" class="sheet" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：客户分组 / 单据类型 / 抬头 / 导出 / 交期统计 -->
+  <aside class="panel side-r" aria-label="单据设置与交期统计">
+    <div class="op-lb">客户分组</div>
+    <select id="custSel" class="sel" aria-label="按客户分组选择">
+      <option value="">（先导入订单）</option>
+    </select>
+    <div class="op-lb">勾选列入单据的订单</div>
+    <div class="sel-bar" id="selBar" hidden>
+      <button class="mini-btn" id="selAllBtn" type="button">全选</button>
+      <button class="mini-btn" id="selOpenBtn" type="button">仅未完成</button>
+      <button class="mini-btn" id="selNoneBtn" type="button">全不选</button>
+    </div>
+    <div class="od-list" id="orderChecks"><div class="od-empty">选择客户后，这里列出可列入单据的订单，默认全选。</div></div>
+    <div class="op-lb">单据类型</div>
+    <div class="seg" id="docSeg" role="group" aria-label="单据类型切换">
+      <button type="button" id="segBill" class="on" aria-pressed="true">对账单</button>
+      <button type="button" id="segNote" aria-pressed="false">送货单</button>
+    </div>
+    <div class="op-lb">抬头设置</div>
+    <div class="fi"><label for="hdrCompany">公司名</label><input id="hdrCompany" placeholder="如：宏达贸易有限公司…"></div>
+    <div class="fi"><label for="hdrContact">联系人</label><input id="hdrContact" placeholder="如：王经理…"></div>
+    <div class="fi"><label for="hdrPhone">电话</label><input id="hdrPhone" placeholder="如：138-0000-0000…"></div>
+    <div class="fi"><label for="hdrPeriod">对账周期 / 送货期间</label><input id="hdrPeriod" placeholder="如：2026-12-01 ~ 2026-12-31…"></div>
+    <div class="op-lb">导出</div>
+    <div class="op-list">
+      <button class="btn" id="printBtn" type="button" disabled>打印 / 存 PDF</button>
+      <button class="btn" id="docxBtn" type="button" disabled>导出 Word (.docx)</button>
+    </div>
+    <div class="op-lb">交期预警</div>
+    <div class="stats">
+      <div class="stat danger"><div class="k">已超期（未完成）</div><div class="v" id="stOverdue">0 笔</div></div>
+      <div class="stat warn"><div class="k">3 日内到期（未完成）</div><div class="v" id="stSoon">0 笔</div></div>
+    </div>
+    <div class="tips">打印时只输出单据区；「导出 Word」用 Word / WPS 打开可再编辑。</div>
+  </aside>
+</main>
+
+<section class="seo-note">
+  <h2>跟单工作台能做什么</h2>
+  <p>把 Excel 或 CSV 订单表拖进来，选好列映射就得到一张订单台账：每单的订单号、客户、品名、数量、单价、金额、下单与交货日期一目了然；金额列缺失时自动按「数量 × 单价」推算。每行可勾「完成」，勾选状态按「订单号 + 客户」记住，下次打开还在。</p>
+  <h3>交期预警：超期红、3 日内橙</h3>
+  <p>按交货日期与今天比对：已过期的未完成订单整行标红记「已超期」，0~3 日内到期标橙，其余正常。左栏与右栏统计卡实时更新「总订单数 / 未完成 / 已完成 / 超期 / 3 日内」，先催哪一单不用翻表。</p>
+  <h3>对账单 / 送货单：按客户一键生成</h3>
+  <p>按客户分组下拉选择，勾选要列入的订单（默认全选，可「仅未完成」），中间立即生成 A4 版式：抬头（公司名 / 联系人 / 电话 / 对账周期均可编辑）、明细表、金额合计与人民币大写、落款。对账单用于结算对账（含单价金额与大写合计），送货单用于签收（只列日期、订单号、品名、数量），同一界面一键切换。</p>
+  <h3>打印存 PDF / 导出 Word</h3>
+  <p>「打印 / 存 PDF」调起浏览器打印，只输出单据区，在打印对话框选「另存为 PDF」即可；「导出 Word」下载 .docx，用 Word / WPS 打开还能再编辑。</p>
+  <h2>常见问题</h2>
+  <h3>支持什么格式的订单表？</h3>
+  <p>支持 .xlsx / .xls / .csv。导入后第一行读为表头，订单号、客户、品名、数量、单价、金额、下单日期、交货日期 8 个字段用下拉自由映射；金额列缺失时自动按数量×单价推算。</p>
+  <h3>交期预警是怎么算的？</h3>
+  <p>按交货日期与今天比较：已过日期的未完成订单整行标红记「已超期」，0~3 日内到期标橙，其余正常；勾选「完成」的订单不再参与预警，统计卡实时更新。</p>
+  <h3>对账单和送货单有什么区别？</h3>
+  <p>对账单面向结算：明细含数量、单价、金额，底部有金额合计与人民币大写；送货单面向签收：只列日期、订单号、品名、数量，不含金额。同一界面一键切换。</p>
+  <h3>我的订单数据会上传吗？</h3>
+  <p>不会。解析、统计、单据生成全部在浏览器本机完成；刷新后台账数据保存在本机 localStorage（含列映射与完成状态），可随时一键清空。</p>
+</section>
+
+<footer>
+  <span>本地处理 · 不上传服务器 · 无需注册</span>
+  <span>跟单工作台 v1.0.0</span>
+</footer>
+<script>
+/*CORE-BEGIN（订单解析 / 交期状态 / 客户分组 / 大写金额 / 单据模型 · 纯逻辑，node 可单测）*/
+'use strict';
+const MAX_ROWS = 5000;
+/* CSV 手工解码：XLSX.read(arrayBuffer) 对 CSV 做 codepage 猜测，UTF-8 中文与 GBK（Excel ANSI 导出）都会乱码；
+   这里统一 UTF-8 → GBK 回退 + RFC4180 引号解析，保证表头猜列与中文字段正确 */
+function csvToAoa(buf){
+  let text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const fffd = (text.match(/\uFFFD/g) || []).length;
+  const mojibake = (text.match(/[\u00C0-\u00FF\u0100-\u024F]/g) || []).length;
+  const cjk = (text.match(/[\u4E00-\u9FA5]/g) || []).length;
+  if (fffd > 0 || (mojibake > 2 && cjk === 0)){
+    try { text = new TextDecoder('gbk').decode(buf); if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); } catch (e) { /* 环境无 GBK 则维持 UTF-8 */ }
+  }
+  const rows = []; let row = [], cur = '', inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i + 1] === '"'){ cur += '"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if (c === '"'){ inQ = true; }
+    else if (c === ','){ row.push(cur); cur = ''; }
+    else if (c === '\n'){ row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+function obCore(){
+  const CNUM = '零壹贰叁肆伍陆柒捌玖';
+  const CUNIT = ['', '拾', '佰', '仟'];
+  const CGRP = ['', '万', '亿', '万亿'];
+  const pad2 = n => (n < 10 ? '0' + n : '' + n);
+
+  /* ── 数值：兼容「1,234.5」「￥12」「10件」等写法；解析不出返回 NaN ── */
+  function num(v){
+    if (v === '' || v == null) return NaN;
+    if (typeof v === 'number') return isFinite(v) ? v : NaN;
+    const s = String(v).replace(/[¥￥$,\s元]/g, '');
+    if (!s) return NaN;
+    const n = parseFloat(s);
+    return isFinite(n) ? n : NaN;
+  }
+  function money(v){
+    const n = num(v);
+    return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+  }
+
+  /* ── 日期归一化为 YYYY-MM-DD：支持 Date 对象（xlsx cellDates）、
+        Excel 串行天数、2026-12-19 / 2026/12/19 / 2026.12.19 / 20261219 ── */
+  function cellDate(v){
+    if (v == null || v === '') return '';
+    if (v instanceof Date) return isNaN(v) ? '' : v.getFullYear() + '-' + pad2(v.getMonth() + 1) + '-' + pad2(v.getDate());
+    if (typeof v === 'number' && isFinite(v) && v > 20 && v < 80000){
+      const d = new Date(Math.round((v - 25569) * 86400000));
+      return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+    }
+    const s = String(v).trim();
+    let m = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    if (m) return m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]);
+    m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    return '';
+  }
+  function dayNum(s){
+    s = String(s || '');
+    let m = s.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    if (!m) m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (!m) return NaN;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000;
+  }
+
+  /* ── 交期状态：done 已完成 / overdue 已超期 / soon 3 日内（含当天）/ normal
+        done 为可选第三参：true 时直接返回 done（勾选「完成」不再参与预警）；
+        任一日期解析不出 → normal（不误报） ── */
+  function dueState(dueDateStr, todayStr, done){
+    if (done) return 'done';
+    const a = dayNum(dueDateStr), b = dayNum(todayStr);
+    if (!isFinite(a) || !isFinite(b)) return 'normal';
+    const diff = a - b;
+    if (diff < 0) return 'overdue';
+    if (diff <= 3) return 'soon';
+    return 'normal';
+  }
+
+  /* ── 整数部分 → 中文（万 / 亿分组；节内零合并；「10~19」读 壹拾） ── */
+  function sec4(g){
+    let s = '', z = false;
+    for (let d = 3; d >= 0; d--){
+      const dig = Math.floor(g / Math.pow(10, d)) % 10;
+      if (dig === 0){ if (s) z = true; continue; }
+      if (z){ s += '零'; z = false; }
+      s += CNUM[dig] + CUNIT[d];
+    }
+    return s;
+  }
+  function intToCn(x){
+    x = Math.floor(Math.abs(x));
+    if (x === 0) return '零';
+    if (x >= 1e16) return String(x); /* 防御：超出「亿万亿」分级，退回数字 */
+    const secs = [];
+    while (x > 0){ secs.push(x % 10000); x = Math.floor(x / 10000); }
+    let out = '';
+    for (let i = secs.length - 1; i >= 0; i--){
+      const v = secs[i];
+      if (v === 0) continue;
+      const seg = sec4(v) + (CGRP[i] || '');
+      out += out === '' ? seg : (v < 1000 ? '零' : '') + seg;
+    }
+    return out;
+  }
+
+  /* ── 金额 → 人民币大写：￥12,340.50 → 壹万贰仟叁佰肆拾元伍角
+        规则：四舍五入到分；角分都为 0 补「整」；角为 0 分 > 0 时元后补「零」；
+        角为 0 且分 > 0 且无元 → 只写分（如 0.05 → 伍分）；0 → 零元整；
+        负数按常规不该出现，防御性输出「负」前缀；非数值返回 '' ── */
+  function amountInWords(n){
+    if (!isFinite(n)) return '';
+    if (n === 0) return '零元整';
+    const neg = n < 0;
+    const cents = Math.round(Math.abs(n) * 100);
+    const yuan = Math.floor(cents / 100);
+    const jiao = Math.floor((cents % 100) / 10);
+    const fen = cents % 10;
+    let out = '';
+    if (yuan > 0) out += intToCn(yuan) + '元';
+    if (jiao > 0) out += CNUM[jiao] + '角';
+    else if (fen > 0 && yuan > 0) out += '零';
+    if (fen > 0) out += CNUM[fen] + '分';
+    if (jiao === 0 && fen === 0) out += '整';
+    return (neg ? '负' : '') + out;
+  }
+
+  /* ── 订单解析：aoa（首行为表头）+ 列映射 {no,customer,item,qty,price,
+        amount,orderDate,dueDate}（列下标，-1 = 未映射）
+        金额缺列或缺值时按 数量×单价 推算（保留两位）；≤5000 行保护；
+        全空行跳过；qty/price/amount 解析不出存 null ── */
+  function parseOrders(aoa, mapping, opts){
+    opts = opts || {};
+    const skipHeader = opts.skipHeader !== false;
+    const maxRows = opts.maxRows || MAX_ROWS;
+    const rows = Array.isArray(aoa) ? aoa : [];
+    const warnings = [];
+    const out = [];
+    for (let i = skipHeader ? 1 : 0; i < rows.length; i++){
+      if (out.length >= maxRows){ warnings.push('数据超过 ' + maxRows + ' 行，仅保留前 ' + maxRows + ' 行'); break; }
+      const r = rows[i];
+      if (!Array.isArray(r) || r.every(c => c === '' || c == null)) continue;
+      const g = k => (mapping && typeof mapping[k] === 'number' && mapping[k] >= 0) ? r[mapping[k]] : '';
+      const no = String(g('no')).trim();
+      const customer = String(g('customer')).trim();
+      const item = String(g('item')).trim();
+      const qty = num(g('qty'));
+      const price = money(g('price'));
+      let amount = money(g('amount'));
+      if (!isFinite(amount) && isFinite(qty) && isFinite(price)) amount = Math.round(qty * price * 100) / 100;
+      out.push({
+        no, customer, item,
+        qty: isFinite(qty) ? qty : null,
+        price: isFinite(price) ? price : null,
+        amount: isFinite(amount) ? amount : null,
+        orderDate: cellDate(g('orderDate')),
+        dueDate: cellDate(g('dueDate')),
+        done: false,
+      });
+    }
+    if (!out.length) warnings.push('没有解析到有效数据行');
+    return { orders: out, warnings };
+  }
+
+  /* ── 按客户分组：空客户归入「（未填写客户）」，名称 zh 排序 ── */
+  function groupByCustomer(orders){
+    const map = new Map();
+    (Array.isArray(orders) ? orders : []).forEach(o => {
+      const k = (o && o.customer) ? o.customer : '（未填写客户）';
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(o);
+    });
+    return Array.from(map.keys()).sort((a, b) => a.localeCompare(b, 'zh'))
+      .map(k => ({ name: k, orders: map.get(k) }));
+  }
+
+  /* ── 单据数据模型：type 'bill' 对账单（含单价/金额/大写） | 'note' 送货单
+        （只列 日期/订单号/品名/数量，无金额）；明细按日期升序（缺日期排末尾），
+        同日按订单号；header = {company,contact,phone,period} ── */
+  function buildBillModel(orders, customer, type, header, todayStr){
+    const isNote = type === 'note';
+    const rows = [];
+    (Array.isArray(orders) ? orders : []).forEach(o => {
+      rows.push({
+        date: (o && (o.orderDate || o.dueDate)) || '',
+        no: (o && o.no) || '',
+        item: (o && o.item) || '',
+        qty: o && o.qty != null ? o.qty : null,
+        price: (!isNote && o && o.price != null) ? o.price : null,
+        amount: (!isNote && o && o.amount != null) ? o.amount : null,
+        done: !!(o && o.done),
+      });
+    });
+    rows.sort((a, b) => (a.date || '9999-12-31').localeCompare(b.date || '9999-12-31') || String(a.no).localeCompare(String(b.no)));
+    let totalAmount = 0, totalQty = 0;
+    rows.forEach(r => {
+      if (r.amount != null) totalAmount = Math.round((totalAmount + r.amount) * 100) / 100;
+      if (r.qty != null) totalQty += r.qty;
+    });
+    const dates = rows.map(r => r.date).filter(Boolean).sort();
+    const h = header && typeof header === 'object' ? header : {};
+    return {
+      type: isNote ? 'note' : 'bill',
+      title: isNote ? '送货单' : '对账单',
+      periodLabel: isNote ? '送货期间' : '对账周期',
+      customer: customer || '',
+      header: { company: h.company || '', contact: h.contact || '', phone: h.phone || '', period: h.period || '' },
+      rows,
+      totalAmount: isNote ? null : totalAmount,
+      totalQty: Math.round(totalQty * 100) / 100,
+      words: (!isNote && totalAmount > 0) ? amountInWords(totalAmount) : '',
+      dateFrom: dates[0] || '',
+      dateTo: dates[dates.length - 1] || '',
+      today: todayStr || '',
+    };
+  }
+
+  return { num, money, cellDate, dayNum, dueState, sec4, intToCn, amountInWords, parseOrders, groupByCustomer, buildBillModel, MAX_ROWS };
+}
+/*CORE-END*/
+</script>
+<script>
+/*CORE2-BEGIN（docx 构建器，node 可单测；依赖 JSZip，手写 docx XML）*/
+'use strict';
+/* 单据 → .docx（A4）：[Content_Types].xml + _rels/.rels + word/document.xml
+   model 来自 obCore().buildBillModel：{type,title,periodLabel,customer,header,rows,
+   totalAmount,totalQty,words,today} → Promise<Uint8Array>；表格用 w:tbl，列宽 pct */
+function buildDocx(m, JSZipCtor){
+  const Z = JSZipCtor || (typeof JSZip !== 'undefined' ? JSZip : null);
+  if (!Z) return Promise.reject(new Error('JSZip 未加载'));
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const isNote = m.type === 'note';
+  const cols = isNote
+    ? [['date', '日期', 1100], ['no', '订单号', 1300], ['item', '品名', 1900], ['qty', '数量', 700]]
+    : [['date', '日期', 950], ['no', '订单号', 1050], ['item', '品名', 1300], ['qty', '数量', 500], ['price', '单价（元）', 600], ['amount', '金额（元）', 600]];
+  function p(t, o){
+    o = o || {};
+    return '<w:p><w:pPr><w:jc w:val="' + (o.align || 'left') + '"/>'
+      + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after || 0) + '"/></w:pPr>'
+      + '<w:r><w:rPr>' + (o.bold ? '<w:b/>' : '') + '<w:sz w:val="' + (o.size || 21) + '"/></w:rPr>'
+      + '<w:t xml:space="preserve">' + esc(t) + '</w:t></w:r></w:p>';
+  }
+  function tc(t, w, o){
+    o = o || {};
+    return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="pct"/>'
+      + (o.shd ? '<w:shd w:val="clear" w:fill="' + o.shd + '"/>' : '')
+      + (o.span ? '<w:gridSpan w:val="' + o.span + '"/>' : '')
+      + '</w:tcPr>'
+      + p(t, { align: o.align || 'left', size: 18, bold: !!o.bold })
+      + '</w:tc>';
+  }
+  const cellVal = (r, k) => {
+    if (k === 'qty') return r.qty == null ? '' : String(r.qty);
+    if (k === 'price') return r.price == null ? '' : r.price.toFixed(2);
+    if (k === 'amount') return r.amount == null ? '' : r.amount.toFixed(2);
+    return String(r[k] || '');
+  };
+  const borders = '<w:tblBorders>'
+    + '<w:top w:val="single" w:sz="4" w:color="94a3b8"/><w:left w:val="single" w:sz="4" w:color="94a3b8"/>'
+    + '<w:bottom w:val="single" w:sz="4" w:color="94a3b8"/><w:right w:val="single" w:sz="4" w:color="94a3b8"/>'
+    + '<w:insideH w:val="single" w:sz="4" w:color="cbd5e1"/><w:insideV w:val="single" w:sz="4" w:color="cbd5e1"/></w:tblBorders>';
+  let body = '';
+  body += p(m.header.company || '（公司名称）', { align: 'center', size: 30, bold: true });
+  body += p(m.title, { align: 'center', size: 44, bold: true, before: 120, after: 160 });
+  body += p('客户：' + (m.customer || '＿＿＿＿') + '　　' + m.periodLabel + '：' + (m.header.period || '＿＿＿＿'), { after: 40 });
+  body += p('联系人：' + (m.header.contact || '＿＿＿＿') + '　　电话：' + (m.header.phone || '＿＿＿＿')
+    + (m.today ? '　　单据日期：' + m.today : ''), { after: 160 });
+  let tbl = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' + borders
+    + '<w:tblCellMar><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/>'
+    + '<w:top w:w="29" w:type="dxa"/><w:bottom w:w="29" w:type="dxa"/></w:tblCellMar></w:tblPr>';
+  tbl += '<w:tr>' + cols.map(c => tc(c[1], c[2], { bold: true, shd: 'f1f5f9' })).join('') + '</w:tr>';
+  (m.rows || []).forEach(r => {
+    tbl += '<w:tr>' + cols.map(c => tc(cellVal(r, c[0]), c[2],
+      { align: (c[0] === 'qty' || c[0] === 'price' || c[0] === 'amount') ? 'right' : 'left' })).join('') + '</w:tr>';
+  });
+  if (!(m.rows || []).length) tbl += '<w:tr>' + tc('（无明细）', 5000, { align: 'center' }) + '</w:tr>';
+  const span = cols.length - 1;
+  const wSum = cols.slice(0, span).reduce((s, c) => s + c[2], 0);
+  const sumLabel = isNote ? '数量合计' : '合计';
+  const sumVal = isNote ? String(m.totalQty || '') : (m.totalAmount || 0).toFixed(2);
+  tbl += '<w:tr><w:tc><w:tcPr><w:tcW w:w="' + wSum + '" w:type="pct"/><w:gridSpan w:val="' + span + '"/></w:tcPr>'
+    + p(sumLabel, { align: 'right', bold: true, size: 18 }) + '</w:tc>'
+    + tc(sumVal, cols[span][2], { bold: true, align: 'right' }) + '</w:tr>';
+  tbl += '</w:tbl>';
+  body += tbl;
+  if (!isNote && m.words) body += p('金额大写：' + m.words + '（￥' + (m.totalAmount || 0).toFixed(2) + '）', { bold: true, before: 200 });
+  body += p('客户确认（签字／盖章）：＿＿＿＿＿＿＿＿', { before: 420, after: 80 });
+  body += p('制单：' + (m.header.company || '＿＿＿＿') + (m.today ? '　　日期：' + m.today : ''), { size: 18 });
+  const sectPr = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+    + '<w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    + '<w:body>' + body + sectPr + '</w:body></w:document>';
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+    + '</Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+    + '</Types>';
+  const zip = new Z();
+  zip.file('[Content_Types].xml', contentTypes);
+  zip.file('_rels/.rels', rootRels);
+  zip.file('word/_rels/document.xml.rels', docRels);
+  zip.file('word/document.xml', documentXml);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+if (typeof module !== 'undefined' && module.exports){
+  module.exports = { buildDocx };
+}
+/*CORE2-END*/
+</script>
+<script>
+/*UI-BEGIN（界面 + 交互 + 渲染）*/
+'use strict';
+const $ = id => document.getElementById(id);
+const OB = obCore();
+const LS_KEY = 'orderbill_v1';
+
+/* ── 页面状态（台账/列映射/完成状态/抬头/单据类型 → localStorage） ── */
+function defaultState(){
+  return {
+    orders: [],
+    mapping: { no: -1, customer: -1, item: -1, qty: -1, price: -1, amount: -1, orderDate: -1, dueDate: -1 },
+    doneMap: {},
+    header: { company: '', contact: '', phone: '', period: '' },
+    type: 'bill',
+    cust: '',
+    raw: null,   /* {head, aoa} 供改列映射后重解析 */
+  };
+}
+let S = loadState();
+let rawAoa = (S.raw && Array.isArray(S.raw.aoa)) ? S.raw.aoa : null;
+let colHead = (S.raw && Array.isArray(S.raw.head)) ? S.raw.head : [];
+let selKeys = new Set();     /* 当前客户下勾选列入单据的订单 key */
+let curModel = null;
+
+function loadState(){
+  try{
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+    const d = defaultState();
+    if (s && typeof s === 'object'){
+      if (Array.isArray(s.orders)) d.orders = s.orders;
+      if (s.mapping && typeof s.mapping === 'object') Object.assign(d.mapping, s.mapping);
+      if (s.doneMap && typeof s.doneMap === 'object') d.doneMap = s.doneMap;
+      if (s.header && typeof s.header === 'object') Object.assign(d.header, s.header);
+      if (s.type === 'note') d.type = 'note';
+      if (typeof s.cust === 'string') d.cust = s.cust;
+      if (s.raw && typeof s.raw === 'object') d.raw = s.raw;
+    }
+    return d;
+  } catch (e){ return defaultState(); }
+}
+function saveState(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+  catch (e){ /* 超出配额时丢弃原始表格，仅保台账 */
+    try { const rest = Object.assign({}, S); delete rest.raw; localStorage.setItem(LS_KEY, JSON.stringify(rest)); } catch (e2){}
+  }
+}
+
+function orderKey(o){ return (o.no || '') + '|' + (o.customer || ''); }
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+const moneyTxt = n => (n == null ? '' : n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+const numTxt = n => (n == null ? '' : String(n));
+
+let noticeTimer = 0;
+function notice(msg, type){
+  const box = $('noticeBox');
+  clearTimeout(noticeTimer);
+  if (!msg){ box.className = 'notice'; box.textContent = ''; return; }
+  box.className = 'notice show ' + (type || 'ok');
+  box.textContent = msg;
+  noticeTimer = setTimeout(() => { box.className = 'notice'; box.textContent = ''; }, 9000);
+}
+
+/* ── XLSX / JSZip 惰性动态注入（仿 voucher ensureVLibs）：首屏零库 ── */
+let _xlsxP = null, _zipP = null;
+function ensureXlsx(){
+  if (window.XLSX) return Promise.resolve(true);
+  if (!_xlsxP){
+    notice('加载表格解析组件…');
+    _xlsxP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/xlsx.full.min.js';
+      s.onload = () => res(true);
+      s.onerror = () => { _xlsxP = null; rej(new Error('xlsx 解析库加载失败')); };
+      document.head.appendChild(s);
+    }).catch(e => { notice(e.message + '，请检查网络后重试', 'err'); return false; });
+  }
+  return _xlsxP;
+}
+function ensureJszip(){
+  if (window.JSZip) return Promise.resolve(true);
+  if (!_zipP){
+    notice('加载 Word 生成组件…');
+    _zipP = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = '../vendor/jszip.min.js';
+      s.onload = () => res(true);
+      s.onerror = () => { _zipP = null; rej(new Error('JSZip 库加载失败')); };
+      document.head.appendChild(s);
+    }).catch(e => { notice(e.message + '，请检查网络后重试', 'err'); return false; });
+  }
+  return _zipP;
+}
+
+/* ── 表头自动猜列映射（先精确后包含；交货日期先于下单日期，避免「日期」抢中） ── */
+const GUESS = {
+  no: ['订单号', '订单编号', '单号', '订单编号no', '订单no'],
+  customer: ['客户', '客户名称', '客户名', '买家', '客户公司', '客户单位'],
+  item: ['品名', '产品名称', '商品名称', '货品名称', '产品', '商品', '货品', '名称'],
+  qty: ['数量', '订购数量', '下单数量', '订单数量'],
+  price: ['单价', '销售单价', '价格'],
+  amount: ['金额', '金额合计', '总金额', '总价', '合计金额', '合计'],
+  dueDate: ['交货日期', '交期', '交付日期', '到货日期', '交货时间', '预计交货', '截止日期', '到期日'],
+  orderDate: ['下单日期', '订单日期', '订购日期', '日期'],
+};
+function autoMap(head){
+  const m = { no: -1, customer: -1, item: -1, qty: -1, price: -1, amount: -1, orderDate: -1, dueDate: -1 };
+  const norm = s => String(s == null ? '' : s).replace(/\s/g, '').toLowerCase();
+  const used = {};
+  Object.keys(GUESS).forEach(k => {
+    const names = GUESS[k].map(norm);
+    for (let pass = 0; pass < 2; pass++){
+      for (let i = 0; i < head.length; i++){
+        const h = norm(head[i]);
+        if (!h || used[i]) continue;
+        const hit = pass === 0 ? names.indexOf(h) >= 0 : names.some(n => h.includes(n));
+        if (hit){ m[k] = i; used[i] = 1; return; }
+      }
+    }
+  });
+  return m;
+}
+
+const MAP_FIELDS = [
+  ['no', '订单号 *'], ['customer', '客户 *'], ['item', '品名'],
+  ['qty', '数量'], ['price', '单价'], ['amount', '金额'],
+  ['orderDate', '下单日期'], ['dueDate', '交货日期'],
+];
+function buildMapSelects(){
+  const box = $('mapBox');
+  box.innerHTML = '';
+  MAP_FIELDS.forEach(([k, label]) => {
+    const div = document.createElement('div');
+    div.className = 'map-row';
+    const lb = document.createElement('label');
+    lb.htmlFor = 'map_' + k;
+    lb.textContent = label;
+    const sel = document.createElement('select');
+    sel.id = 'map_' + k;
+    const o0 = document.createElement('option');
+    o0.value = '-1';
+    o0.textContent = '不使用';
+    sel.appendChild(o0);
+    colHead.forEach((h, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = '第' + (i + 1) + '列' + (h ? '：' + String(h).slice(0, 12) : '');
+      sel.appendChild(o);
+    });
+    sel.value = String(typeof S.mapping[k] === 'number' ? S.mapping[k] : -1);
+    sel.onchange = () => { S.mapping[k] = parseInt(sel.value, 10); reparse(); };
+    div.appendChild(lb);
+    div.appendChild(sel);
+    box.appendChild(div);
+  });
+}
+
+/* ── 按当前映射重新解析（改映射 / 导入后调用） ── */
+function reparse(){
+  if (!rawAoa) return;
+  const r = OB.parseOrders(rawAoa, S.mapping, { skipHeader: true });
+  S.orders = r.orders;
+  S.orders.forEach(o => { if (S.doneMap[orderKey(o)]) o.done = true; });
+  saveState();
+  selKeys = new Set();
+  renderAll();
+  const hints = [];
+  if (S.mapping.no < 0 || S.mapping.customer < 0) hints.push('建议映射「订单号」与「客户」列：完成状态记忆与按客户开单依赖它们');
+  if (S.mapping.dueDate < 0) hints.push('未映射「交货日期」列，交期预警不可用');
+  if (S.mapping.amount < 0 && S.mapping.qty >= 0 && S.mapping.price >= 0) hints.push('未映射「金额」列，将按 数量 × 单价 自动计算');
+  if (r.warnings.length) notice(r.warnings.join('；'), 'warn');
+  else if (hints.length) notice(hints.join('；'), 'warn');
+}
+
+/* ── 导入 .xlsx / .xls / .csv（可多选，表头取第一个文件） ── */
+async function addFiles(fileList){
+  if (!await ensureXlsx()) return;
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const sheets = [], bad = [];
+  for (const f of files){
+    let aoa;
+    if (/\.csv$/i.test(f.name)){
+      aoa = csvToAoa(await f.arrayBuffer());
+      if (!aoa.length){ bad.push(f.name + '：空表'); continue; }
+    } else {
+      let wb;
+      try { wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true }); }
+      catch (e){ bad.push(f.name + '：读取失败'); continue; }
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      if (!ws){ bad.push(f.name + '：没有工作表'); continue; }
+      aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+      if (!aoa.length){ bad.push(f.name + '：空表'); continue; }
+    }
+    sheets.push(aoa);
+  }
+  if (!sheets.length){ notice(bad.join('；') || '没有可用数据', 'err'); return; }
+  const head = (sheets[0][0] || []).map(h => typeof h === 'string' ? h.replace(/^\ufeff/, '') : h);  /* 剥 UTF-8 BOM（Excel 导出 csv 常见），否则表头猜列失配 */
+  const combined = [head];
+  sheets.forEach(a => { for (let i = 1; i < a.length; i++) combined.push(a[i]); });
+  colHead = head;
+  rawAoa = combined;
+  S.raw = { head, aoa: combined };
+  S.mapping = autoMap(head);
+  S.cust = '';
+  buildMapSelects();
+  reparse();
+  const parts = ['已导入 ' + S.orders.length + ' 行订单'];
+  if (S.orders.length >= OB.MAX_ROWS) parts[0] = '订单已到 ' + OB.MAX_ROWS + ' 行上限，超出部分未计入';
+  if (bad.length) parts.push(bad.length + ' 个文件未读入：' + bad.slice(0, 3).join('；') + (bad.length > 3 ? '…' : ''));
+  notice(parts.join('，'), bad.length ? 'warn' : 'ok');
+}
+
+/* ── 渲染：统计 + 台账 + 客户 + 单据 ── */
+function renderStats(){
+  const today = todayStr();
+  let open = 0, done = 0, over = 0, soon = 0;
+  S.orders.forEach(o => {
+    const st = OB.dueState(o.dueDate, today, o.done);
+    if (st === 'done') done++;
+    else { open++; if (st === 'overdue') over++; else if (st === 'soon') soon++; }
+  });
+  $('stTotal').textContent = S.orders.length;
+  $('stOpen').textContent = open;
+  $('stDone').textContent = done;
+  $('stOverdue').textContent = over + ' 笔';
+  $('stSoon').textContent = soon + ' 笔';
+}
+
+function renderTable(){
+  const tb = $('tbody');
+  const list = S.orders;
+  $('clearBtn').disabled = !list.length;
+  if (!list.length){
+    tb.innerHTML = '<tr><td colspan="11" class="empty">还没有订单。导入 .xlsx / .csv 订单表后，这里列出台账并按交货日期标出交期预警。</td></tr>';
+    return;
+  }
+  const today = todayStr();
+  const ST_LABEL = { overdue: '已超期', soon: '3 日内', done: '已完成', normal: '正常' };
+  const ST_CLASS = { overdue: 'b-over', soon: 'b-soon', done: 'b-done', normal: 'b-norm' };
+  tb.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  list.forEach((o, i) => {
+    const st = OB.dueState(o.dueDate, today, o.done);
+    const tr = document.createElement('tr');
+    if (st === 'overdue') tr.className = 'tr-overdue';
+    else if (o.done) tr.className = 'tr-done';
+    const tdText = (v, cls) => {
+      const td = document.createElement('td');
+      if (cls) td.className = cls;
+      td.textContent = String(v);
+      if (cls === 'mid' && v !== '—') td.title = String(v);
+      tr.appendChild(td);
+      return td;
+    };
+    tdText(i + 1, 'num');
+    const tdChk = document.createElement('td');
+    tdChk.className = 'chk-cell';
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = !!o.done;
+    chk.setAttribute('aria-label', '标记订单完成：' + (o.no || '第' + (i + 1) + '行'));
+    chk.onchange = () => {
+      o.done = chk.checked;
+      const k = orderKey(o);
+      if (o.done) S.doneMap[k] = 1; else delete S.doneMap[k];
+      saveState();
+      renderStats(); renderTable(); renderOrderChecks(); renderBill();
+    };
+    tdChk.appendChild(chk);
+    tr.appendChild(tdChk);
+    tdText(o.no || '—');
+    tdText(o.customer || '—', 'mid');
+    tdText(o.item || '—', 'mid');
+    tdText(o.qty == null ? '—' : numTxt(o.qty), 'num');
+    tdText(o.price == null ? '—' : moneyTxt(o.price), 'num');
+    tdText(o.amount == null ? '—' : moneyTxt(o.amount), 'num');
+    tdText(o.orderDate || '—');
+    tdText(o.dueDate || '—');
+    const tdSt = document.createElement('td');
+    const b = document.createElement('span');
+    b.className = 'badge ' + ST_CLASS[st];
+    b.textContent = ST_LABEL[st];
+    tdSt.appendChild(b);
+    tr.appendChild(tdSt);
+    frag.appendChild(tr);
+  });
+  tb.appendChild(frag);
+}
+</script>
+<script>
+/*UI2-BEGIN（客户分组 / 单据预览 / 打印 / Word 导出 / 使用引导）*/
+/* ── 客户分组 + 订单勾选 ── */
+function renderCustSel(){
+  const sel = $('custSel');
+  const groups = OB.groupByCustomer(S.orders);
+  sel.innerHTML = '';
+  const o0 = document.createElement('option');
+  o0.value = '';
+  o0.textContent = groups.length ? '选择客户…' : '（先导入订单）';
+  sel.appendChild(o0);
+  groups.forEach(g => {
+    const o = document.createElement('option');
+    o.value = g.name;
+    o.textContent = g.name + '（' + g.orders.length + ' 单）';
+    sel.appendChild(o);
+  });
+  if (S.cust && groups.some(g => g.name === S.cust)) sel.value = S.cust;
+  else S.cust = '';
+  sel.disabled = !groups.length;
+  sel.onchange = () => {
+    S.cust = sel.value;
+    saveState();
+    const list = custOrders();
+    selKeys = new Set(list.map(orderKey));   /* 默认全选 */
+    maybeFillPeriod(list);
+    renderOrderChecks();
+    renderBill();
+  };
+  const list = custOrders();
+  selKeys = S.cust ? new Set(list.map(orderKey)) : new Set();
+  renderOrderChecks();
+}
+function custOrders(){
+  if (!S.cust) return [];
+  return S.orders.filter(o => (o.customer || '（未填写客户）') === S.cust);
+}
+/* 抬头「对账周期」为空时，按所选订单的日期范围自动补一版 */
+function maybeFillPeriod(list){
+  if (S.header.period) return;
+  const dates = list.map(o => o.orderDate || o.dueDate || '').filter(Boolean).sort();
+  if (!dates.length) return;
+  S.header.period = dates[0] + ' ~ ' + dates[dates.length - 1];
+  $('hdrPeriod').value = S.header.period;
+  saveState();
+}
+function statusOf(o){
+  return OB.dueState(o.dueDate, todayStr(), o.done);
+}
+function renderOrderChecks(){
+  const box = $('orderChecks');
+  const list = custOrders();
+  $('selBar').hidden = !list.length;
+  box.innerHTML = '';
+  if (!list.length){
+    const d = document.createElement('div');
+    d.className = 'od-empty';
+    d.textContent = S.cust ? '该客户暂无订单' : '选择客户后，这里列出可列入单据的订单，默认全选。';
+    box.appendChild(d);
+    return;
+  }
+  list.forEach(o => {
+    const st = statusOf(o);
+    const row = document.createElement('label');
+    row.className = 'od-item' + (st === 'overdue' ? ' od-over' : '');
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = selKeys.has(orderKey(o));
+    chk.setAttribute('aria-label', '列入单据：' + (o.no || '订单') + ' ' + (o.item || ''));
+    chk.onchange = () => {
+      const k = orderKey(o);
+      if (chk.checked) selKeys.add(k); else selKeys.delete(k);
+      renderBill();
+    };
+    const t = document.createElement('div');
+    t.className = 't';
+    const no = document.createElement('div');
+    no.className = 'no';
+    no.textContent = (o.no || '（无订单号）') + (o.item ? ' · ' + o.item : '');
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = (o.orderDate || o.dueDate || '无日期') + (o.amount != null ? ' · ￥' + moneyTxt(o.amount) : '');
+    t.appendChild(no);
+    t.appendChild(meta);
+    const dot = document.createElement('span');
+    dot.className = 'sdot ' + ({ overdue: 'over', soon: 'soon', done: 'done' }[st] || 'norm');
+    dot.title = { overdue: '已超期', soon: '3 日内到期', done: '已完成', normal: '正常' }[st];
+    dot.setAttribute('aria-hidden', 'true');
+    row.appendChild(chk);
+    row.appendChild(t);
+    row.appendChild(dot);
+    box.appendChild(row);
+  });
+}
+$('selAllBtn').onclick = () => { selKeys = new Set(custOrders().map(orderKey)); renderOrderChecks(); renderBill(); };
+$('selOpenBtn').onclick = () => { selKeys = new Set(custOrders().filter(o => !o.done).map(orderKey)); renderOrderChecks(); renderBill(); };
+$('selNoneBtn').onclick = () => { selKeys = new Set(); renderOrderChecks(); renderBill(); };
+
+/* ── 单据类型切换（对账单 / 送货单 seg） ── */
+function syncSegUI(){
+  const bill = S.type !== 'note';
+  $('segBill').className = bill ? 'on' : '';
+  $('segNote').className = bill ? '' : 'on';
+  $('segBill').setAttribute('aria-pressed', String(bill));
+  $('segNote').setAttribute('aria-pressed', String(!bill));
+}
+$('segBill').onclick = () => { S.type = 'bill'; saveState(); syncSegUI(); renderBill(); };
+$('segNote').onclick = () => { S.type = 'note'; saveState(); syncSegUI(); renderBill(); };
+
+/* ── 抬头编辑 ── */
+['hdrCompany', 'hdrContact', 'hdrPhone', 'hdrPeriod'].forEach(id => {
+  const key = { hdrCompany: 'company', hdrContact: 'contact', hdrPhone: 'phone', hdrPeriod: 'period' }[id];
+  $(id).value = S.header[key] || '';
+  $(id).oninput = () => { S.header[key] = $(id).value.trim(); saveState(); renderBill(); };
+});
+
+/* ── A4 单据预览（794px 宽，窄容器 zoom 等比缩放） ── */
+function fitSheet(){
+  const holder = $('billHolder');
+  const z = Math.min(1, holder.clientWidth / 794);
+  $('billSheet').style.zoom = z.toFixed(3);
+}
+window.addEventListener('resize', fitSheet);
+
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function renderBill(){
+  const sheet = $('billSheet');
+  const selected = custOrders().filter(o => selKeys.has(orderKey(o)));
+  if (!S.cust || !selected.length){
+    curModel = null;
+    $('billEmpty').hidden = false;
+    sheet.hidden = true;
+    $('printBtn').disabled = true;
+    $('docxBtn').disabled = true;
+    return;
+  }
+  const m = OB.buildBillModel(selected, S.cust, S.type, S.header, todayStr());
+  curModel = m;
+  $('billEmpty').hidden = true;
+  sheet.hidden = false;
+  $('printBtn').disabled = false;
+  $('docxBtn').disabled = false;
+  sheet.innerHTML = '';
+  const isNote = m.type === 'note';
+  sheet.appendChild(el('div', 'sh-company', m.header.company || '（公司名称）'));
+  sheet.appendChild(el('div', 'sh-contact', '联系人：' + (m.header.contact || '＿＿＿') + '　　电话：' + (m.header.phone || '＿＿＿')));
+  sheet.appendChild(el('div', 'sh-title', m.title));
+  const meta = el('div', 'sh-meta');
+  meta.appendChild(el('span', '', '客户：' + (m.customer || '＿＿＿')));
+  meta.appendChild(el('span', '', m.periodLabel + '：' + (m.header.period || '＿＿＿')));
+  if (m.today) meta.appendChild(el('span', '', '单据日期：' + m.today));
+  sheet.appendChild(meta);
+  const tbl = el('table', 'sh-tbl');
+  const thead = el('thead');
+  const hr = el('tr');
+  (isNote ? ['日期', '订单号', '品名', '数量'] : ['日期', '订单号', '品名', '数量', '单价（元）', '金额（元）'])
+    .forEach(h => hr.appendChild(el('th', '', h)));
+  thead.appendChild(hr);
+  tbl.appendChild(thead);
+  const tbody = el('tbody');
+  if (!m.rows.length){
+    const tr = el('tr');
+    const td = el('td', '', '（无明细）');
+    td.colSpan = isNote ? 4 : 6;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+  m.rows.forEach(r => {
+    const tr = el('tr');
+    tr.appendChild(el('td', '', r.date || '—'));
+    tr.appendChild(el('td', '', r.no || '—'));
+    tr.appendChild(el('td', '', r.item || '—'));
+    tr.appendChild(el('td', 'r', numTxt(r.qty)));
+    if (!isNote){
+      tr.appendChild(el('td', 'r', r.price == null ? '—' : moneyTxt(r.price)));
+      tr.appendChild(el('td', 'r', r.amount == null ? '—' : moneyTxt(r.amount)));
+    }
+    tbody.appendChild(tr);
+  });
+  const sumTr = el('tr', 'sh-sum');
+  const sumTd = el('td', 'r', isNote ? '数量合计' : '合计');
+  sumTd.colSpan = isNote ? 3 : 5;
+  sumTr.appendChild(sumTd);
+  sumTr.appendChild(el('td', 'r', isNote ? numTxt(m.totalQty) : moneyTxt(m.totalAmount)));
+  tbody.appendChild(sumTr);
+  tbl.appendChild(tbody);
+  sheet.appendChild(tbl);
+  if (!isNote){
+    const w = el('div', 'sh-words', '金额大写：' + (m.words || '—'));
+    if (m.words) w.appendChild(el('span', '', '（￥' + moneyTxt(m.totalAmount) + '）'));
+    sheet.appendChild(w);
+  }
+  const sign = el('div', 'sh-sign');
+  sign.appendChild(el('span', '', '客户确认（签字／盖章）：＿＿＿＿＿＿＿＿'));
+  sign.appendChild(el('span', '', '制单：' + (m.header.company || '＿＿＿') + (m.today ? '　　日期：' + m.today : '')));
+  sheet.appendChild(sign);
+  fitSheet();
+}
+
+/* ── 打印 / 存 PDF（@media print 仅显示 #billSheet） ── */
+$('printBtn').onclick = () => {
+  if (!curModel){ notice('请先选择客户并勾选要列入的订单', 'warn'); return; }
+  window.print();
+};
+
+/* ── 导出 Word（.docx）：JSZip 手写 docx XML，仿 voucher buildDocx ── */
+$('docxBtn').onclick = async () => {
+  if (!curModel){ notice('请先选择客户并勾选要列入的订单', 'warn'); return; }
+  const btn = $('docxBtn');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '生成 Word 中…';
+  try{
+    if (!await ensureJszip()) throw new Error('JSZip 加载失败');
+    const bytes = await buildDocx(curModel, JSZip);
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const name = (curModel.title || '单据') + '_' + (curModel.customer || '客户').replace(/[\\/:*?"<>|]/g, '_') + '_' + todayStr().replace(/-/g, '') + '.docx';
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    notice('已导出 Word：' + name, 'ok');
+  } catch (e){
+    notice('导出失败：' + (e.message || e), 'err');
+  } finally{
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+};
+
+/* ── 清空（破坏性操作，二次确认） ── */
+$('clearBtn').onclick = () => {
+  if (!S.orders.length) return;
+  if (!confirm('清空全部订单台账？列映射与完成状态一并清除，清空后无法恢复。')) return;
+  const header = S.header, type = S.type;
+  S = defaultState();
+  S.header = header;
+  S.type = type;
+  rawAoa = null;
+  colHead = [];
+  selKeys = new Set();
+  curModel = null;
+  saveState();
+  buildMapSelects();
+  renderAll();
+  notice('已清空台账，可重新导入', 'ok');
+};
+
+function renderAll(){
+  renderStats();
+  renderTable();
+  renderCustSel();
+  syncSegUI();
+  renderBill();
+}
+
+/* ── 导入交互：点击 / 键盘 / 拖拽 ── */
+const drop = $('drop'), input = $('fileInput');
+drop.onclick = () => input.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); input.click(); } };
+input.onchange = () => { addFiles(input.files); input.value = ''; };
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+buildMapSelects();
+renderAll();
+fitSheet();
+
+/* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
+const GUIDE = [
+  { sel: '#drop', t: '导入订单表', d: '支持 .xlsx / .xls / .csv，点选或拖进来，一次可多选；第一行读为表头，数据上限 5000 行。' },
+  { sel: '#mapBox', t: '确认列映射', d: '告诉工具哪一列是订单号、客户、交货日期等；金额缺列会按「数量 × 单价」自动算，改映射表格立即刷新。' },
+  { sel: '#tbody', t: '台账与交期预警', d: '每行勾「完成」后不再预警且状态被记住（按订单号 + 客户）；超期整行标红、3 日内到期标橙，左侧与右下统计卡实时更新。' },
+  { sel: '#custSel', t: '选客户开单', d: '按客户分组选择，勾选要列入的订单（默认全选，可「仅未完成」），中间立即生成 A4 单据，可在右栏切「对账单 / 送货单」。' },
+  { sel: '#printBtn', t: '打印 / 导出 Word', d: '「打印 / 存 PDF」只输出单据区，可选另存为 PDF；「导出 Word」下载 .docx 可再编辑。所有处理都在本机完成，订单数据不上传。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function startGuide(){
+  const steps = GUIDE;
+  let i = 0, done = false;
+  const ov = document.createElement('div');
+  ov.className = 'guide-ov';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-label', '使用引导');
+  ov.innerHTML = '<div class="guide-spot"></div><div class="guide-tip"></div>';
+  document.body.appendChild(ov);
+  function end(){ if (done) return; done = true; document.removeEventListener('keydown', key); ov.remove(); }
+  function draw(){
+    if (done) return;
+    if (i >= steps.length){ end(); return; }
+    const s = steps[i];
+    const el = document.querySelector(s.sel);
+    if (!el){ i++; draw(); return; }
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    ov.querySelector('.guide-spot').style.cssText =
+      'left:' + (r.left - 6) + 'px;top:' + (r.top - 6) + 'px;width:' + (r.width + 12) + 'px;height:' + (r.height + 12) + 'px;';
+    const tip = ov.querySelector('.guide-tip');
+    tip.innerHTML = '<div class="t">' + gesc(s.t) + '</div><div class="d">' + gesc(s.d) + '</div>'
+      + '<div class="ops"><span class="step">' + (i + 1) + ' / ' + steps.length + '</span><span style="flex:1"></span>'
+      + (i > 0 ? '<button class="gb ghost" data-a="prev" type="button">上一步</button>' : '')
+      + '<button class="gb" data-a="next" type="button">' + (i === steps.length - 1 ? '完成' : '下一步') + '</button>'
+      + '<button class="gb skip" data-a="skip" type="button">跳过</button></div>';
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - 332));
+    let top = r.bottom + 12;
+    if (top + 180 > window.innerHeight) top = Math.max(12, r.top - 192);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    ov.classList.add('open');
+    tip.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === 'next'){ i++; draw(); }
+        else if (a === 'prev'){ i = Math.max(0, i - 1); draw(); }
+        else end();
+      };
+    });
+  }
+  function key(e){
+    if (e.key === 'Escape'){ e.preventDefault(); end(); }
+    else if (e.key === 'ArrowRight'){ i = Math.min(steps.length - 1, i + 1); draw(); }
+    else if (e.key === 'ArrowLeft'){ i = Math.max(0, i - 1); draw(); }
+  }
+  document.addEventListener('keydown', key);
+  ov.addEventListener('click', e => { if (e.target === ov) end(); });
+  draw();
+}
+document.getElementById('guideBtn').onclick = startGuide;
+/*UI2-END*/
+</script>
+</body>
+</html>
