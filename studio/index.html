@@ -6,7 +6,8 @@
   图片处理（G-016 · 批次 A：骨架 + 打码）
   ─────────────────────────────────────────────────────────
   职责:    PS 式三区布局：左工具栏 / 中央画布 / 右参数面板。
-           工具-手势绑定；非破坏管线；特写聚焦；跨操作撤销。
+           工具-手势绑定；非破坏管线；特写聚焦；跨操作撤销；
+           EXIF 隐私检查（原独立 exif 页并入，惰性加载 ../vendor/exif.min.js）。
   架构:    单文件零依赖零 CDN；规格见 docs/18-studio-p1-plan.md（A1~A12）
            与 docs/19-studio-d1-design.md
   ─────────────────────────────────────────────────────────
@@ -16,7 +17,7 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f1f4f9">
 <title>图片处理（加水印、打码、裁剪、图片转PDF）- 批量处理 · 本地不上传 | AI打工人工具箱</title>
-<meta name="description" content="图片处理工具：PS 式三区图片编辑器，支持一次导入多张图片批量处理。左侧选功能、画布直接操作、右侧调参数：马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整、图片转 PDF（单图 1 页、多图逐页），每张图独立编辑、水印全图共享，可一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
+<meta name="description" content="图片处理工具：PS 式三区图片编辑器，支持一次导入多张图片批量处理。左侧选功能、画布直接操作、右侧调参数：马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看 GPS 定位等元信息，导出自动抹除）、图片转 PDF（单图 1 页、多图逐页），每张图独立编辑、水印全图共享，可一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
 <meta name="keywords" content="图片编辑器,在线打码,图片加水印,马赛克,裁剪旋转,图片压缩改尺寸,图片转pdf,jpg转pdf,在线PS,photo editor">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/studio/">
@@ -136,6 +137,13 @@
   .sel-item .coord input{width:100%;border:1px solid var(--line);border-radius:4px;padding:4px 6px;
     font-size:12px;font-family:var(--mono);min-height:30px}
   .empty-sel{font-size:12px;color:var(--muted);text-align:center;padding:16px 0;line-height:1.8}
+  /* EXIF 隐私检查面板 */
+  .exif-row{display:flex;gap:10px;font-size:12px;line-height:1.6;padding:6px 8px;border:1px solid var(--line);
+    border-radius:6px;margin-bottom:6px;background:#f8fafc}
+  .exif-row .k{flex-shrink:0;width:62px;color:var(--muted)}
+  .exif-row .v{flex:1;min-width:0;word-break:break-all;color:var(--ink)}
+  .exif-row.gps{border-color:#fecaca;background:#fef2f2}
+  .exif-row.gps .v{color:var(--danger);font-weight:600}
 
   .btn{background:var(--primary);border:1px solid var(--primary);border-radius:8px;
     font-weight:600;color:#fff;font-size:14px;padding:10px 18px;cursor:pointer;min-height:42px}
@@ -253,6 +261,9 @@
     </button>
     <button class="tool-item" data-tool="resize">
       <span class="ico" aria-hidden="true">⤢</span>尺寸
+    </button>
+    <button class="tool-item" data-tool="exif">
+      <span class="ico" aria-hidden="true">🛡</span>EXIF 隐私
     </button>
     <button class="tool-item" data-tool="pdf">
       <span class="ico" aria-hidden="true">📄</span>图片转PDF
@@ -439,6 +450,16 @@
       <div class="hint" style="margin:10px 0 0">单张图 1 页；多张图按下方缩略图顺序每张 1 页。页面大小选 A4/A3/Letter 时图片等比缩放并居中；适配图片尺寸时页面与图片同大。已应用的打码、水印、尺寸同样生效。</div>
     </div>
 
+    <div class="group" id="exifPanel" style="display:none">
+      <h2>EXIF 隐私检查</h2>
+      <div class="hint">当前图片藏着的元信息：拍摄时间、设备、GPS 定位等。截图 / PNG 通常没有 EXIF。</div>
+      <div id="exifInfo"><div class="empty-sel">先在左侧导入图片</div></div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" id="exifCleanBtn" disabled style="width:100%">🧹 清除元数据并导出</button>
+      </div>
+      <div class="hint">清除原理：导出 = Canvas 全新编码，EXIF / GPS 等元数据不会写入导出件；上面按钮按 JPEG（右侧质量滑杆）导出当前图，也可以用右侧导出区选任意格式。</div>
+    </div>
+
     <div class="group" id="exportGroup">
       <h2>导出</h2>
       <div class="row"><label for="fmt">格式</label>
@@ -550,6 +571,7 @@ function switchImage(i){
   resetView(false); fitCanvas();
   render(); renderSelList(); renderStrip(); updateButtons();
   if (state.activeTool === 'resize') syncResizeInputs();
+  if (state.activeTool === 'exif') renderExifInfo();
   warn(Math.max(im.w, im.h) > 4000 ? `图片尺寸 ${im.w}×${im.h} 较大，拖框与导出可能略慢` : '',
        Math.max(im.w, im.h) > 4000 ? 'yellow' : '');
 }
@@ -567,7 +589,7 @@ async function addFiles(list){
     try {
       const pic = await decode(f);
       state.images.push({ id: ++imgSeq, name: pic.name, src: pic.src, img: pic.img,
-        w: pic.w, h: pic.h, sels: [], history: [], transformed: false, lastModified: f.lastModified || 0 });
+        w: pic.w, h: pic.h, sels: [], history: [], transformed: false, lastModified: f.lastModified || 0, file: f });
       if (firstNew < 0) firstNew = state.images.length - 1;
     } catch(e){ failed++; }
   }
@@ -762,12 +784,13 @@ document.querySelectorAll('.tool-item').forEach(b => {
     state.activeTool = b.dataset.tool;
     state.dragging = null; wmDrag = null; state.crop = null;
     if (state.activeTool === 'watermark') state.wmEnabled = true;  // 首次启用水印层
-    const panels = { mosaic: 'mosaicPanel', watermark: 'watermarkPanel', crop: 'cropPanel', rotate: 'rotatePanel', resize: 'resizePanel', pdf: 'pdfPanel' };
+    const panels = { mosaic: 'mosaicPanel', watermark: 'watermarkPanel', crop: 'cropPanel', rotate: 'rotatePanel', resize: 'resizePanel', exif: 'exifPanel', pdf: 'pdfPanel' };
     for (const [tool, pid] of Object.entries(panels)) $(pid).style.display = tool === state.activeTool ? '' : 'none';
     $('exportGroup').style.display = state.activeTool === 'pdf' ? 'none' : '';  // PDF 界面不展示图片导出
     if (state.activeTool === 'resize') syncResizeInputs();
+    if (state.activeTool === 'exif') renderExifInfo();
     updateCropButtons();
-    canvas.style.cursor = state.activeTool === 'pdf' ? 'default'
+    canvas.style.cursor = (state.activeTool === 'pdf' || state.activeTool === 'exif') ? 'default'
       : state.activeTool === 'watermark' && state.wm.layout === 'single' ? 'move' : 'crosshair';
     resetView(false);     // 切换工具保持全图视图，不自动放大
     render();
@@ -1676,6 +1699,10 @@ function startGuide(){
 }
 document.getElementById('guideBtn').onclick = startGuide;
 
+/* ── EXIF 隐私检查：惰性加载自托管 exif.js，解析原图元信息；导出走 Canvas 重编码天然抹除 ── */
+/* 注意：exifLibP / exifRenderSeq 必须在 initTool 之前声明——?tool=exif 直达时 initTool 同步触发 renderExifInfo */
+let exifLibP = null;
+let exifRenderSeq = 0;
 /* ── 入口参数：?tool=xxx 预选工具（壳页跳转入口） ── */
 (function initTool(){
   const t = new URLSearchParams(location.search).get('tool');
@@ -1683,6 +1710,90 @@ document.getElementById('guideBtn').onclick = startGuide;
   const btn = document.querySelector(`.tool-item[data-tool="${t}"]`);
   if (btn && !btn.disabled) btn.click();
 })();
+
+function ensureExifLib(){
+  if (typeof EXIF !== 'undefined') return Promise.resolve();
+  if (!exifLibP) exifLibP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = '../vendor/exif.min.js';
+    s.onload = res; s.onerror = () => { exifLibP = null; rej(new Error('EXIF 库加载失败')); };
+    document.head.appendChild(s);
+  });
+  return exifLibP;
+}
+function exifRead(im){
+  return new Promise(resolve => {
+    try {
+      if (!im.file){ resolve({}); return; }
+      ensureExifLib().then(() => {
+        EXIF.getData(im.file, function(){ resolve((this && this.exifdata) || {}); });
+      }).catch(() => resolve({}));
+    } catch(e){ resolve({}); }
+  });
+}
+/* EXIF 字段格式化（自 exif 独立页移植） */
+function exifRational(v){
+  if (v == null) return null;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'object' && 'numerator' in v) return v.denominator ? v.numerator / v.denominator : 0;
+  return +v || 0;
+}
+function exifDmsToDeg(dms, ref){
+  if (!Array.isArray(dms)) return null;
+  const deg = dms.reduce((acc, x, i) => acc + exifRational(x) / Math.pow(60, i), 0);
+  return (ref === 'S' || ref === 'W') ? -deg : deg;
+}
+function exifSummarize(tags){
+  const out = [];
+  const t = tags.DateTimeOriginal || tags.DateTime;
+  if (t) out.push(['拍摄时间', String(t).replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3')]);
+  const device = [tags.Make, tags.Model].filter(Boolean).join(' ');
+  if (device) out.push(['设备', device]);
+  const lens = tags.LensModel || tags.LensMake;
+  if (lens) out.push(['镜头', String(lens)]);
+  const parts = [];
+  const ap = exifRational(tags.FNumber); if (ap) parts.push('光圈 f/' + (Math.round(ap * 10) / 10));
+  const sh = exifRational(tags.ExposureTime);
+  if (sh) parts.push('快门 ' + (sh >= 1 ? (Math.round(sh * 10) / 10) + ' s' : '1/' + Math.round(1 / sh) + ' s'));
+  if (tags.ISOSpeedRatings) parts.push('ISO ' + tags.ISOSpeedRatings);
+  const fl = exifRational(tags.FocalLength); if (fl) parts.push('焦距 ' + Math.round(fl) + 'mm');
+  if (parts.length) out.push(['拍摄参数', parts.join(' · ')]);
+  const oriMap = { 1:'正常', 2:'水平镜像', 3:'旋转 180°', 4:'垂直镜像', 5:'镜像后顺时针 90°', 6:'顺时针旋转 90°', 7:'镜像后逆时针 90°', 8:'逆时针旋转 90°' };
+  if (tags.Orientation && oriMap[+tags.Orientation]) out.push(['方向', oriMap[+tags.Orientation]]);
+  const lat = exifDmsToDeg(tags.GPSLatitude, tags.GPSLatitudeRef);
+  const lng = exifDmsToDeg(tags.GPSLongitude, tags.GPSLongitudeRef);
+  if (lat != null && lng != null) out.push(['GPS 定位', { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 }]);
+  return out;
+}
+function escHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+async function renderExifInfo(){
+  const seq = ++exifRenderSeq;
+  const box = $('exifInfo');
+  const im = state.images[state.cur];
+  $('exifCleanBtn').disabled = !im;
+  if (!im){ box.innerHTML = '<div class="empty-sel">先在左侧导入图片</div>'; return; }
+  box.innerHTML = '<div class="empty-sel">正在读取元信息…</div>';
+  const tags = await exifRead(im);
+  if (seq !== exifRenderSeq) return;               // 期间已切图：丢弃过期结果
+  const rows = exifSummarize(tags);
+  if (!rows.length){
+    box.innerHTML = '<div class="empty-sel">未检测到 EXIF 元信息（截图、社交压缩图通常没有）</div>';
+    return;
+  }
+  box.innerHTML = rows.map(([k, v]) => {
+    const gps = k === 'GPS 定位';
+    return '<div class="exif-row' + (gps ? ' gps' : '') + '"><span class="k">' + escHtml(k) + '</span>'
+      + '<span class="v">' + (gps ? '⚠ ' + escHtml(v.lat) + ', ' + escHtml(v.lng) + '（含位置隐私）' : escHtml(v)) + '</span></div>';
+  }).join('');
+}
+$('exifCleanBtn').onclick = () => {
+  $('fmt').value = 'image/jpeg'; $('qRow').style.display = '';
+  $('exportBtn').click();
+  toast('已按 JPEG 导出：元数据不会写入新文件');
+};
+/* EXIF 工具面板显隐由工具状态机统一接管 */
 
 /* 未保存内容离开提醒 */
 window.addEventListener('beforeunload', e => {
@@ -1701,16 +1812,16 @@ window.addEventListener('beforeunload', e => {
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">这个图片处理工具会把我的图片上传到服务器吗？</h3>
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。所有打码、加水印、裁剪、旋转等操作均在你的浏览器内完成，图片全程不上传，关闭页面即销毁。</p>
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">图片处理工具支持哪些功能？</h3>
-<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">支持马赛克与高斯模糊打码（多选区叠加）、文字/Logo 水印（多行文字、平铺密度、拖拽定位）、裁剪、旋转翻转、尺寸调整、图片转 PDF（单图 1 页、多图逐页），并带撤销重做与特写聚焦。</p>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">支持马赛克与高斯模糊打码（多选区叠加）、文字/Logo 水印（多行文字、平铺密度、拖拽定位）、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看拍摄时间、设备、GPS 定位等元信息，导出自动抹除）、图片转 PDF（单图 1 页、多图逐页），并带撤销重做与特写聚焦。</p>
 </section>
 
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"图片处理（加水印、打码、裁剪）","url":"https://aidagongren.com/studio/",
  "applicationCategory":"UtilityApplication","operatingSystem":"Any",
- "description":"PS 式三区在线图片编辑器，支持多图批量处理：打码（马赛克/高斯模糊）、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整，一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。",
+ "description":"PS 式三区在线图片编辑器，支持多图批量处理：打码（马赛克/高斯模糊）、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（GPS 定位等元信息查看与抹除）、图片转 PDF，一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
- "featureList":["马赛克与高斯模糊打码，多选区叠加","文字/Logo 水印：多行、平铺密度、拖拽定位","裁剪 / 旋转翻转 / 尺寸调整","图片转 PDF：单图 1 页、多图逐页","多图连续编辑与批量 ZIP 导出","画布缩放控制（20%~400%）与撤销重做","浏览器本地处理，图片不上传"],
+ "featureList":["马赛克与高斯模糊打码，多选区叠加","文字/Logo 水印：多行、平铺密度、拖拽定位","裁剪 / 旋转翻转 / 尺寸调整","EXIF 隐私检查：查看 GPS 定位等元信息，导出自动抹除","图片转 PDF：单图 1 页、多图逐页","多图连续编辑与批量 ZIP 导出","画布缩放控制（20%~400%）与撤销重做","浏览器本地处理，图片不上传"],
  "inLanguage":"zh-CN"}
 </script>
 <!-- JSON-LD：FAQPage -->

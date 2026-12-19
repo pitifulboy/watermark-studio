@@ -11,7 +11,7 @@
 - [批量裁剪旋转](https://aidagongren.com/transform/)：拖框裁剪、旋转翻转、边框圆角背景板
 - [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、自由拼图（拖动/缩放/旋转/图层）、九宫格切图
 - [图片打码](https://aidagongren.com/mosaic/)：矩形选区马赛克/局部模糊，多选区可撤销
-- [EXIF 隐私清除](https://aidagongren.com/exif/)：查看照片拍摄参数与 GPS 定位，一键抹除导出
+- EXIF 隐私检查已并入[图片处理工作台](https://aidagongren.com/studio/?tool=exif)（与打码、水印、裁剪同一编辑器）：查看拍摄时间、设备、GPS 定位等元信息，GPS 含位置隐私红色警示；导出走 Canvas 全新编码，EXIF/GPS 全部不会写入导出件
 
 ## 财务&报销
 
