@@ -25,7 +25,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="applicable-device" content="pc,mobile">
-<meta name="description" content="免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别发票与截图，按拍摄时间排序，A4 上下分两个 A5 块并带裁切线（发票一张一块、截图 3~5 张一块），自动标附件编号，点图放大录金额随图展示，全屏模式凭证依次排列便于排序录金额，打印存 PDF 或一键导出 Word 文档再打印。全部浏览器本地处理，图片不上传服务器。">
+<meta name="description" content="免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别发票与截图，按拍摄时间排序，A4 上下分两个 A5 块并带裁切线（发票一张一块、截图 3~5 张一块），自动标附件编号，点图放大录金额随图展示，全屏模式凭证依次排列便于排序录金额，支持导出凭证包跨设备还原整理进度，打印存 PDF 或一键导出 Word 文档再打印。全部浏览器本地处理，图片不上传服务器。">
 <meta name="keywords" content="报销图片整理,报销凭证整理,发票粘贴单,报销单附件,发票排版,凭证打印,票据排版打印,附件排版,报销凭证word,凭证整理导出word,报销工具">
 <link rel="canonical" href="https://aidagongren.com/voucher/">
 <meta property="og:type" content="website">
@@ -226,7 +226,7 @@
 {"@context":"https://schema.org","@type":"SoftwareApplication",
  "name":"报销图片/凭证整理","applicationCategory":"BusinessApplication",
  "url":"https://aidagongren.com/voucher/",
- "description":"免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别分类与排序，A4 按 A5 分块排版带裁切线，自动附件编号、点图放大录金额随图展示、全屏依次排列整理（调序/录金额），打印存 PDF 或导出 Word，浏览器本地处理不上传。",
+ "description":"免费在线报销图片/凭证整理工具：付款截图、购买记录截图、发票图片或 PDF 批量导入，自动识别分类与排序，A4 按 A5 分块排版带裁切线，自动附件编号、点图放大录金额随图展示、全屏依次排列整理（调序/录金额）、凭证包导出导入跨设备还原，打印存 PDF 或导出 Word，浏览器本地处理不上传。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
  "operatingSystem":"Web","inLanguage":"zh-CN"}
 </script>
@@ -263,6 +263,8 @@
       <span class="mini">微信或截图工具截完图直接粘贴 · JPG / PNG / WebP / PDF · 本机处理</span>
     </div>
     <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple hidden>
+    <div style="margin-top:10px"><button class="ibtn" id="btnPackIn" type="button" style="width:100%" title="导入本工具导出的凭证包 zip：图片、顺序、类型、已录金额、排版参数全部还原">导入凭证包（.zip）</button></div>
+    <input type="file" id="packInput" accept=".zip,application/zip" hidden>
 
     <div id="queueWrap" hidden>
       <div class="sec-t">排序方式</div>
@@ -286,6 +288,7 @@
     <div class="bar">
       <button class="btn pri" id="btnPdf">打印 / 存 PDF</button>
       <button class="btn" id="btnDocx">导出 Word (.docx)</button>
+      <button class="btn" id="btnPack" title="把凭证图片、顺序、类型、已录金额和排版参数打成一个 zip：手机整理完导出，用微信文件传输助手发给电脑，「导入凭证包」接着排版，不用逐张转发">导出凭证包</button>
       <button class="btn" id="btnFs" title="全屏整理：凭证依次排列，拖动调序、点图放大录金额；退出全屏回到排版预览">⛶ 全屏整理</button>
       <span id="fsStat"></span>
     </div>
@@ -978,7 +981,11 @@ $('dropZone').onclick = () => $('fileInput').click();
 $('dropZone').onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); $('fileInput').click(); } };
 ['dragover','dragenter'].forEach(ev => $('dropZone').addEventListener(ev, e => { e.preventDefault(); $('dropZone').classList.add('on'); }));
 ['dragleave','drop'].forEach(ev => $('dropZone').addEventListener(ev, e => { e.preventDefault(); $('dropZone').classList.remove('on'); }));
-$('dropZone').addEventListener('drop', e => addFiles(e.dataTransfer.files));
+$('dropZone').addEventListener('drop', e => {
+  const fs = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+  if(fs.length === 1 && /\.zip$/i.test(fs[0].name)){ importPack(fs[0]); return; }  /* 拖入凭证包 zip = 导入还原 */
+  addFiles(e.dataTransfer.files);
+});
 $('fileInput').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 
 /* ── 剪贴板粘贴：微信/QQ 截图、Win+Shift+S、文件管理器复制图片、网页右键复制图片 ── */
@@ -1540,14 +1547,94 @@ async function ensureBytes(){
     if(!im.bytes) im.bytes = dataUrlToBytes(im.url);
   }
 }
-function saveBytes(bytes, name){
-  const blob = new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+function saveBytes(bytes, name, mime){
+  const blob = new Blob([bytes], { type: mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
 }
+
+/* ── 凭证包（跨设备流转）：图片 + manifest.json（顺序/类型/金额/排版参数）打成 zip；
+      手机整理完「导出凭证包」，电脑「导入凭证包」一键还原，免去逐张转发与重排重录 ── */
+function bytesToDataUrl(u8, mime){
+  let bin = '';
+  for(let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return 'data:' + mime + ';base64,' + btoa(bin);
+}
+$('btnPack').onclick = async () => {
+  if(!IMGS.length){ toast('请先导入凭证'); return; }
+  const btn = $('btnPack');
+  btn.disabled = true; btn.textContent = '打包中…';
+  try{
+    if(!await ensureVLibs()) return;
+    await ensureBytes();
+    const zip = new JSZip();
+    const items = IMGS.map((im, i) => {
+      const file = 'images/' + String(i + 1).padStart(3, '0') + '.' + (im.type === 'png' ? 'png' : 'jpg');
+      zip.file(file, im.bytes);
+      return { file, name: im.name || '', kind: im.kind,
+        amt: (im.amt === '' || im.amt == null) ? '' : Number(im.amt),
+        time: im.time || '', w: im.w, h: im.h, type: im.type };
+    });
+    zip.file('manifest.json', JSON.stringify({ app:'voucher-pack', version:1, exportedAt:new Date().toISOString(), opt:OPT, items }));
+    const bytes = await zip.generateAsync({ type:'uint8array', compression:'STORE' });
+    const packName = '凭证包_' + todayStr() + '.zip';
+    /* 手机优先系统分享面板（Web Share API 文件分享）：面板里直接选微信发送，也可选保存到文件/网盘；
+       不支持的浏览器（桌面）回退为普通下载。用户取消分享不算错误、不再自动下载避免重复 */
+    const packFile = (() => { try{ return new File([bytes], packName, { type: 'application/zip' }); }catch(e){ return null; } })();
+    if(packFile && navigator.canShare && navigator.canShare({ files: [packFile] })){
+      try{
+        await navigator.share({ files: [packFile], title: '报销凭证包', text: '凭证包：电脑端「导入凭证包」还原' });
+        toast('已调起系统分享：选微信发送给电脑（或文件传输助手），电脑端「导入凭证包」还原');
+        return;
+      }catch(err){
+        if(err && err.name === 'AbortError'){ toast('已取消分享；需要时重新点「导出凭证包」'); return; }
+        /* 分享通道异常则回退下载 */
+      }
+    }
+    saveBytes(bytes, packName, 'application/zip');
+    toast('已导出凭证包（' + IMGS.length + ' 个凭证，含顺序/类型/金额/排版参数）。用微信「文件传输助手」发给电脑，电脑端点「导入凭证包」或直接拖入导入区即可还原');
+  }catch(e){ toast('导出凭证包失败：' + (e.message || e)); }
+  finally{ btn.disabled = false; btn.textContent = '导出凭证包'; }
+};
+async function importPack(f){
+  if(!await ensureVLibs()) return;
+  let zip;
+  try{ zip = await JSZip.loadAsync(f); }
+  catch(e){ toast('不是有效的凭证包（zip）文件'); return; }
+  const mf = zip.file('manifest.json');
+  if(!mf){ toast('缺少 manifest.json，不是本工具导出的凭证包'); return; }
+  let manifest;
+  try{ manifest = JSON.parse(await mf.async('string')); }catch(e){ toast('凭证包清单损坏'); return; }
+  if(manifest.app !== 'voucher-pack' || !Array.isArray(manifest.items)){ toast('凭证包格式不识别'); return; }
+  if(IMGS.length && !confirm('导入凭证包将替换当前 ' + IMGS.length + ' 个凭证，继续？')) return;
+  busy++;
+  toast('正在导入凭证包…');
+  try{
+    const next = [];
+    for(const it of manifest.items){
+      const zf = zip.file(it.file);
+      if(!zf){ toast('凭证包缺图：' + (it.name || it.file)); continue; }
+      const bytes = await zf.async('uint8array');
+      const url = bytesToDataUrl(bytes, it.type === 'png' ? 'image/png' : 'image/jpeg');
+      next.push({ url, w: it.w || 0, h: it.h || 0, name: it.name || '凭证', sizeKB: fmtKB(bytes.length),
+        kind: it.kind === 'inv' ? 'inv' : 'shot', time: it.time || '',
+        isPdf: false, bytes, type: it.type === 'png' ? 'png' : 'jpeg',
+        amt: (it.amt === '' || it.amt == null) ? '' : Number(it.amt) });
+    }
+    if(!next.length){ toast('凭证包里没有可用凭证'); return; }
+    IMGS = next;
+    if(manifest.opt && typeof manifest.opt === 'object') OPT = Object.assign(loadOpt(), manifest.opt);
+    saveOpt(); syncOptForm(); applyPrintPaper();
+    syncAmtSum();          /* 内含 renderQueue + renderPreview */
+    toast('已导入 ' + IMGS.length + ' 个凭证：顺序、类型、金额、排版参数已还原');
+  }catch(e){ toast('导入凭证包失败：' + (e.message || e)); }
+  finally{ busy--; }
+}
+$('btnPackIn').onclick = () => $('packInput').click();
+$('packInput').onchange = e => { if(e.target.files[0]) importPack(e.target.files[0]); e.target.value = ''; };
 
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
@@ -1556,7 +1643,7 @@ const GUIDE = [
   { sel:'#f_mode', t:'A5 分块是默认排版', d:'A4 上下两块 + 虚线裁切线，发票 1 张占 1 块、截图 3~5 张挤 1 块；纸张可选 A4 / A5 直接 / Letter。' },
   { sel:'#f_perblock', t:'调整截图拼块密度', d:'「自动」会把截图均摊成每块 3~5 张；也可固定每块 3 / 4 / 5 张。想让某几张拼一起，把它们的顺序调到相邻即可。' },
   { sel:'#pages', t:'点图片放大并录金额', d:'预览里点任意凭证图片先放大查看，再点一下大图录金额：金额显示在对应图片下方，方便财务逐笔核对；右键图片可切换 发票/截图，放大后还能旋转和删除。凭证多时点「⛶ 全屏整理」：凭证依次排列成清单，拖动整行调序、点图放大录金额更从容，退出全屏回到排版预览。' },
-  { sel:'#btnDocx', t:'打印或导出 Word', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」；「导出 Word」生成 .docx，可用 Word / WPS 打开再编辑打印。所有处理都在本机完成，凭证不上传。' },
+  { sel:'#btnDocx', t:'打印、导出与跨设备接续', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」；「导出 Word」生成 .docx 可再编辑；「导出凭证包」把图片、顺序、类型、金额、排版参数打成 zip，手机整理完导出、电脑「导入凭证包」原样还原，不用逐张转发。所有处理都在本机完成，凭证不上传。' },
 ];
 function startGuide(){
   function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
