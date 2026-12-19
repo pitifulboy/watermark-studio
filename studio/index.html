@@ -372,7 +372,48 @@
         <div class="row"><label for="wmDensity">密度</label><input type="range" id="wmDensity" min="1" max="10" value="6"><span class="val" id="wmDensityV">×1.0</span></div>
         <div class="row"><label for="wmGapX">水平间距</label><input type="range" id="wmGapX" min="60" max="600" value="220"><span class="val" id="wmGapXV">220</span></div>
         <div class="row"><label for="wmGapY">垂直间距</label><input type="range" id="wmGapY" min="60" max="600" value="180"><span class="val" id="wmGapYV">180</span></div>
+        <div class="row"><label>平铺样式</label>
+          <div class="seg" id="wmTileMode" role="group" aria-label="平铺样式">
+            <button data-v="grid" class="on">整齐</button>
+            <button data-v="brick">砖纹交错</button>
+            <button data-v="random">随机</button>
+          </div>
+        </div>
+        <div id="wmRandomWrap" style="display:none">
+          <div class="row"><label for="wmJitter">位置抖动</label><input type="range" id="wmJitter" min="0" max="40" value="14"><span class="val" id="wmJitterV">14%</span></div>
+          <div class="row"><label for="wmRotJitter">旋转微差</label><input type="range" id="wmRotJitter" min="0" max="15" value="0"><span class="val" id="wmRotJitterV">0°</span></div>
+          <div class="hint">随机抖动让每一枚水印位置角度略有差异，批量截图更难被一键去水印；预览与导出使用同一随机序列。</div>
+        </div>
       </div>
+
+      <h2 style="margin-top:18px">双层叠加</h2>
+      <label class="hint" style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-left:0"><input type="checkbox" id="wmDual">同时叠加另一类型角标（文字平铺 + Logo 角标 / Logo 平铺 + 文字角标）</label>
+      <div id="wmDualWrap" style="display:none">
+        <div class="row"><label>角标位置</label>
+          <div class="seg" id="wmCorner" role="group" aria-label="角标位置">
+            <button data-v="tl">左上</button>
+            <button data-v="tr">右上</button>
+            <button data-v="bl">左下</button>
+            <button data-v="br" class="on">右下</button>
+          </div>
+        </div>
+      </div>
+
+      <h2 style="margin-top:18px">预设与模板</h2>
+      <div class="row"><label>场景预设</label>
+        <div class="seg" id="wmPresets" role="group" aria-label="场景预设">
+          <button data-p="anti">防盗平铺</button>
+          <button data-p="copy">版权角标</button>
+          <button data-p="proof">样稿水印</button>
+          <button data-p="work">内部存档</button>
+        </div>
+      </div>
+      <div class="row" style="display:flex;gap:6px;align-items:center">
+        <select id="wmTplSel" style="flex:1;min-width:0"><option value="">我的模板…</option></select>
+        <button id="wmTplSave" type="button" style="flex-shrink:0">存为模板</button>
+        <button id="wmTplDel" type="button" style="flex-shrink:0">删除</button>
+      </div>
+      <div class="hint">模板保存当前全部水印参数（本机 localStorage），换图换项目可一键套用。</div>
     </div>
 
     <div class="group" id="cropPanel" style="display:none">
@@ -509,6 +550,11 @@ const state = {
     type: 'text', text: '仅供示例使用', size: 36, color: '#bfbfbf',
     alpha: 60, rotate: -30, stroke: 0,
     layout: 'tile', posX: .5, posY: .5, density: 6, gapX: 220, gapY: 180,
+    tileMode: 'grid',          // 平铺样式：grid 整齐 | brick 砖纹交错 | random 随机抖动
+    jitter: 14,                // random：位置抖动幅度（相对间距 %）
+    rotJitter: 0,              // random：旋转微差幅度（±°）
+    dual: false,               // 双层叠加：主层 + 另一类型角标层
+    corner: 'br',              // 副层角标位置：tl/tr/bl/br
     logoImg: null, logoScale: 20, logoRotate: 0,
   },
 };
@@ -926,6 +972,32 @@ function currentParams(){
 }
 
 /* ── 水印模块（批次 B，复制自 watermark 页，参数从 state.wm 读） ── */
+
+/*WM-CORE-BEGIN（平铺偏移 / 角标定位 · 纯函数，node 可单测；预览与导出共用保证一致）*/
+function wmRand(seed){
+  /* LCG 确定性伪随机 → [0,1)，同种子序列稳定，导出与预览一致 */
+  let s = (seed * 9301 + 49297) % 233280;
+  return s / 233280;
+}
+function wmTileOffset(mode, row, seed, stepX, stepY, jitterPct, rotJitterDeg){
+  const o = { dx: 0, dy: 0, dr: 0 };
+  if (mode === 'brick'){
+    o.dx = (row % 2 === 1) ? stepX / 2 : 0;          /* 砖纹：奇数行右移半步 */
+  } else if (mode === 'random'){
+    const r1 = wmRand(seed), r2 = wmRand(seed + 7919), r3 = wmRand(seed + 104729);
+    o.dx = (r1 - .5) * 2 * stepX * (jitterPct / 100);
+    o.dy = (r2 - .5) * 2 * stepY * (jitterPct / 100);
+    o.dr = rotJitterDeg ? (r3 - .5) * 2 * rotJitterDeg : 0;
+  }
+  return o;
+}
+function wmCornerXY(corner, W, H, w, h, margin){
+  const x = (corner === 'tr' || corner === 'br') ? W - w - margin : margin;
+  const y = (corner === 'bl' || corner === 'br') ? H - h - margin : margin;
+  return [Math.max(margin, x), Math.max(margin, y)];
+}
+/*WM-CORE-END*/
+
 function scheduleRender(){
   if (rafId) return;
   rafId = requestAnimationFrame(() => { rafId = 0; render(); });
@@ -959,78 +1031,108 @@ function wmBox(){
 function paintWatermark(ctx, W, H){
   const wm = state.wm;
   const alpha = wm.alpha / 100;
-  if (wm.type === 'text'){
-    if (!wm.text.trim()) return;
+  const margin = Math.min(W, H) * .03;
+
+  /* 文字单元绘制（lines 居中于 x,y 为左上角的包围盒） */
+  const paintText = (x, y, rotDeg) => {
     const lines = wm.text.split('\n');
     const size = wm.size, lineH = size * 1.15;
     const th = lineH * lines.length;
-    const rot = wm.rotate * Math.PI / 180;
+    const rot = (rotDeg == null ? wm.rotate : rotDeg) * Math.PI / 180;
     const offY = -((lines.length - 1) * lineH) / 2;
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = `600 ${size}px "Segoe UI", "Microsoft YaHei", sans-serif`;
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    ctx.fillStyle = wm.color;
-    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = wm.stroke;
-    let tw = 0;
-    for (const l of lines) tw = Math.max(tw, ctx.measureText(l).width);
-    const paint = (x, y) => {
-      ctx.save();
-      ctx.translate(x + tw/2, y + th/2);
-      ctx.rotate(rot);
-      lines.forEach((l, i) => {
-        const ly = offY + i * lineH;
-        if (wm.stroke > 0) ctx.strokeText(l, 0, ly);
-        ctx.fillText(l, 0, ly);
-      });
-      ctx.restore();
-    };
-    if (wm.layout === 'single'){
-      paint(wm.posX * Math.max(0, W - tw), wm.posY * Math.max(0, H - th));
-    } else {
-      ctx.translate(W/2, H/2); ctx.rotate(rot);
-      const diag = Math.sqrt(W*W + H*H);
-      const densityScale = (11 - wm.density) / 5;
-      const stepX = Math.max(tw * .3, (tw + wm.gapX) * densityScale);
-      const stepY = Math.max(th * .3, (th + wm.gapY) * densityScale);
-      for (let y = -diag/2 - th; y < diag/2 + th; y += stepY)
-        for (let x = -diag/2 - tw; x < diag/2 + tw; x += stepX)
-          lines.forEach((l, i) => {
-            const ly = offY + i * lineH;
-            if (wm.stroke > 0) ctx.strokeText(l, x + tw/2, y + th/2 + ly);
-            ctx.fillText(l, x + tw/2, y + th/2 + ly);
-          });
-    }
+    ctx.translate(x + tw / 2, y + th / 2);
+    ctx.rotate(rot);
+    lines.forEach((l, i) => {
+      const ly = offY + i * lineH;
+      if (wm.stroke > 0) ctx.strokeText(l, 0, ly);
+      ctx.fillText(l, 0, ly);
+    });
     ctx.restore();
+  };
+  /* Logo 单元绘制 */
+  const paintLogo = (x, y, rotDeg, lw, lh) => {
+    const rot = (rotDeg == null ? wm.logoRotate : rotDeg) * Math.PI / 180;
+    ctx.save();
+    ctx.translate(x + lw / 2, y + lh / 2);
+    ctx.rotate(rot);
+    ctx.drawImage(wm.logoImg, -lw / 2, -lh / 2, lw, lh);
+    ctx.restore();
+  };
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = `600 ${wm.size}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillStyle = wm.color;
+  ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = wm.stroke;
+  let tw = 0;
+  for (const l of (wm.text || ' ').split('\n')) tw = Math.max(tw, ctx.measureText(l).width);
+  const th = wm.size * 1.15 * (wm.text || ' ').split('\n').length;
+
+  /* 主层 */
+  if (wm.type === 'text'){
+    if (wm.text.trim()){
+      if (wm.layout === 'single'){
+        paintText(wm.posX * Math.max(0, W - tw), wm.posY * Math.max(0, H - th));
+      } else {
+        ctx.save();
+        ctx.translate(W/2, H/2); ctx.rotate(wm.rotate * Math.PI / 180);
+        const diag = Math.sqrt(W*W + H*H);
+        const densityScale = (11 - wm.density) / 5;
+        const stepX = Math.max(tw * .3, (tw + wm.gapX) * densityScale);
+        const stepY = Math.max(th * .3, (th + wm.gapY) * densityScale);
+        let row = 0;
+        for (let y = -diag/2 - th; y < diag/2 + th; y += stepY, row++){
+          let col = 0;
+          for (let x = -diag/2 - tw; x < diag/2 + tw; x += stepX, col++){
+            const off = wmTileOffset(wm.tileMode, row, row * 131 + col + 1, stepX, stepY, wm.jitter, wm.rotJitter);
+            paintText(x + off.dx, y + off.dy, wm.rotate + off.dr);
+          }
+        }
+        ctx.restore();
+      }
+    }
   } else {
     const logo = wm.logoImg;
-    if (!logo) return;
-    const lw = W * wm.logoScale / 100;
-    const lh = lw * ((logo.naturalHeight || logo.height) / (logo.naturalWidth || logo.width));
-    const rot = wm.logoRotate * Math.PI / 180;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    const paint = (x, y) => {
-      ctx.save();
-      ctx.translate(x + lw/2, y + lh/2);
-      ctx.rotate(rot);
-      ctx.drawImage(logo, -lw/2, -lh/2, lw, lh);
-      ctx.restore();
-    };
-    if (wm.layout === 'single'){
-      paint(wm.posX * Math.max(0, W - lw), wm.posY * Math.max(0, H - lh));
-    } else {
-      ctx.translate(W/2, H/2); ctx.rotate(rot);
-      const diag = Math.sqrt(W*W + H*H);
-      const densityScale = (11 - wm.density) / 5;
-      const stepX = Math.max(lw * .3, (lw + wm.gapX) * densityScale);
-      const stepY = Math.max(lh * .3, (lh + wm.gapY) * densityScale);
-      for (let y = -diag/2 - lh; y < diag/2 + lh; y += stepY)
-        for (let x = -diag/2 - lw; x < diag/2 + lw; x += stepX)
-          ctx.drawImage(logo, x - lw/2, y - lh/2, lw, lh);
+    if (logo){
+      const lw = W * wm.logoScale / 100;
+      const lh = lw * ((logo.naturalHeight || logo.height) / (logo.naturalWidth || logo.width));
+      if (wm.layout === 'single'){
+        paintLogo(wm.posX * Math.max(0, W - lw), wm.posY * Math.max(0, H - lh), null, lw, lh);
+      } else {
+        ctx.save();
+        ctx.translate(W/2, H/2); ctx.rotate(wm.logoRotate * Math.PI / 180);
+        const diag = Math.sqrt(W*W + H*H);
+        const densityScale = (11 - wm.density) / 5;
+        const stepX = Math.max(lw * .3, (lw + wm.gapX) * densityScale);
+        const stepY = Math.max(lh * .3, (lh + wm.gapY) * densityScale);
+        let row = 0;
+        for (let y = -diag/2 - lh; y < diag/2 + lh; y += stepY, row++){
+          let col = 0;
+          for (let x = -diag/2 - lw; x < diag/2 + lw; x += stepX, col++){
+            const off = wmTileOffset(wm.tileMode, row, row * 131 + col + 1, stepX, stepY, wm.jitter, wm.rotJitter);
+            paintLogo(x + off.dx, y + off.dy, wm.logoRotate + off.dr, lw, lh);
+          }
+        }
+        ctx.restore();
+      }
     }
-    ctx.restore();
   }
+
+  /* 副层（双层叠加）：另一类型以角标形式叠加 */
+  if (wm.dual){
+    if (wm.type === 'text' && wm.logoImg){
+      const lw = W * wm.logoScale / 100;
+      const lh = lw * ((wm.logoImg.naturalHeight || wm.logoImg.height) / (wm.logoImg.naturalWidth || wm.logoImg.width));
+      const [cx, cy] = wmCornerXY(wm.corner, W, H, lw, lh, margin);
+      paintLogo(cx, cy, null, lw, lh);
+    } else if (wm.type === 'image' && wm.text.trim()){
+      const [cx, cy] = wmCornerXY(wm.corner, W, H, tw, th, margin);
+      paintText(cx, cy);
+    }
+  }
+  ctx.restore();
 }
 
 /* 面板绑定：focus 时先入历史快照（保证撤销回到修改前），input 实时渲染 */
@@ -1074,6 +1176,7 @@ $('wmLayout').querySelectorAll('button').forEach(b => b.onclick = () => {
   state.wm.layout = b.dataset.v;
   $('wmSingleWrap').style.display = state.wm.layout === 'single' ? '' : 'none';
   $('wmTileWrap').style.display = state.wm.layout === 'tile' ? '' : 'none';
+  $('wmRandomWrap').style.display = state.wm.layout === 'tile' && state.wm.tileMode === 'random' ? '' : 'none';
   canvas.style.cursor = state.activeTool === 'watermark' && state.wm.layout === 'single' ? 'move' : 'crosshair';
   resetView(false);       // 布局切换同样保持全图视图
   render();
@@ -1085,6 +1188,95 @@ $('logoInput').addEventListener('change', async () => {
   catch(e){ toast('Logo 无法解码，请更换图片'); }
   $('logoInput').value = '';
 });
+
+/* ── G-061 扩展：平铺样式 / 双层叠加 / 预设与模板 ── */
+wmRange('wmJitter','jitter','wmJitterV', v => v + '%');
+wmRange('wmRotJitter','rotJitter','wmRotJitterV', v => v + '°');
+$('wmTileMode').querySelectorAll('button').forEach(b => b.onclick = () => {
+  pushHistory();
+  $('wmTileMode').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  state.wm.tileMode = b.dataset.v;
+  $('wmRandomWrap').style.display = state.wm.tileMode === 'random' ? '' : 'none';
+  render();
+});
+$('wmDual').addEventListener('change', () => {
+  pushHistory();
+  state.wm.dual = $('wmDual').checked;
+  $('wmDualWrap').style.display = state.wm.dual ? '' : 'none';
+  render();
+});
+$('wmCorner').querySelectorAll('button').forEach(b => b.onclick = () => {
+  pushHistory();
+  $('wmCorner').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  state.wm.corner = b.dataset.v;
+  render();
+});
+
+/* 场景预设（docs/35 §场景类） */
+const WM_PRESETS = {
+  anti: { label: '防盗平铺', wm: { type: 'text', text: '未经授权 禁止转载', size: 34, color: '#bfbfbf', alpha: 28, rotate: -30, stroke: 0, layout: 'tile', tileMode: 'brick', density: 6, gapX: 220, gapY: 180, jitter: 14, rotJitter: 0, dual: false } },
+  copy: { label: '版权角标', wm: { type: 'text', text: '© 某某工作室', size: 40, color: '#ffffff', alpha: 85, rotate: 0, stroke: 3, layout: 'single', posX: .98, posY: .97, dual: false } },
+  proof: { label: '样稿水印', wm: { type: 'text', text: 'PROOF 样稿', size: 60, color: '#9aa0a6', alpha: 22, rotate: -25, stroke: 0, layout: 'tile', tileMode: 'random', density: 5, gapX: 320, gapY: 260, jitter: 22, rotJitter: 6, dual: false } },
+  work: { label: '内部存档', wm: { type: 'text', text: '内部资料 · 存档用', size: 32, color: '#1f2937', alpha: 70, rotate: 0, stroke: 0, layout: 'single', posX: .02, posY: .02, dual: false } },
+};
+$('wmPresets').querySelectorAll('button').forEach(b => b.onclick = () => {
+  pushHistory();
+  const p = WM_PRESETS[b.dataset.p];
+  Object.assign(state.wm, p.wm);
+  syncPanel();
+  render();
+  toast('已套用预设：' + p.label);
+});
+
+/* 我的模板（localStorage） */
+const WM_TPL_KEY = 'studio-wm-templates-v1';
+function wmTpls(){
+  try { return JSON.parse(localStorage.getItem(WM_TPL_KEY)) || []; } catch(e){ return []; }
+}
+function wmTplRefresh(){
+  const sel = $('wmTplSel');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">我的模板…</option>' +
+    wmTpls().map((t, i) => '<option value="' + i + '">' + escHtml(t.name) + '</option>').join('');
+  if (cur && +cur < wmTpls().length) sel.value = cur;
+}
+$('wmTplSave').onclick = () => {
+  const name = prompt('模板名称：', '我的水印');
+  if (!name) return;
+  const tpls = wmTpls();
+  tpls.push({ name: name.trim().slice(0, 20), wm: { ...state.wm, logoImg: null } });
+  try { localStorage.setItem(WM_TPL_KEY, JSON.stringify(tpls)); } catch(e){ toast('模板保存失败（存储空间不足）'); return; }
+  wmTplRefresh();
+  $('wmTplSel').value = String(tpls.length - 1);
+  toast('模板已保存：' + name.trim());
+};
+$('wmTplDel').onclick = () => {
+  const i = +$('wmTplSel').value;
+  if (isNaN(i)){ toast('先在下拉里选择要删除的模板'); return; }
+  const tpls = wmTpls();
+  if (!tpls[i]) return;
+  if (!confirm('删除模板「' + tpls[i].name + '」？')) return;
+  tpls.splice(i, 1);
+  try { localStorage.setItem(WM_TPL_KEY, JSON.stringify(tpls)); } catch(e){ /* 忽略 */ }
+  wmTplRefresh();
+  toast('已删除');
+};
+$('wmTplSel').onchange = () => {
+  const i = +$('wmTplSel').value;
+  if (isNaN(i)) return;
+  const t = wmTpls()[i];
+  if (!t) return;
+  pushHistory();
+  const logo = state.wm.logoImg;
+  Object.assign(state.wm, t.wm);
+  state.wm.logoImg = logo;          // 模板不带 Logo 图片，保留当前
+  syncPanel();
+  render();
+  toast('已套用模板：' + t.name);
+};
+wmTplRefresh();
 
 /* 撤销后面板值回写 */
 function syncSeg(id, v){ $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
@@ -1102,12 +1294,19 @@ function syncPanel(){
   set('wmDensity','wmDensityV',wm.density, v => '×' + ((11 - v) / 5).toFixed(1));
   set('wmGapX','wmGapXV',wm.gapX);
   set('wmGapY','wmGapYV',wm.gapY);
+  set('wmJitter','wmJitterV',wm.jitter, v => v + '%');
+  set('wmRotJitter','wmRotJitterV',wm.rotJitter, v => v + '°');
   syncSeg('wmType', wm.type);
   syncSeg('wmLayout', wm.layout);
+  syncSeg('wmTileMode', wm.tileMode);
+  syncSeg('wmCorner', wm.corner);
   $('wmTextPanel').style.display = wm.type === 'text' ? '' : 'none';
   $('wmImagePanel').style.display = wm.type === 'image' ? '' : 'none';
   $('wmSingleWrap').style.display = wm.layout === 'single' ? '' : 'none';
   $('wmTileWrap').style.display = wm.layout === 'tile' ? '' : 'none';
+  $('wmRandomWrap').style.display = wm.layout === 'tile' && wm.tileMode === 'random' ? '' : 'none';
+  $('wmDual').checked = !!wm.dual;
+  $('wmDualWrap').style.display = wm.dual ? '' : 'none';
   canvas.style.cursor = state.activeTool === 'watermark' && wm.layout === 'single' ? 'move' : 'crosshair';
 }
 
