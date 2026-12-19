@@ -2,10 +2,14 @@
 <!--
   AI 打工人工具箱 · 站点首页
   ─────────────────────────────────────────────────────────
-  版本:    v1.7.0 (2026-12-16)
+  版本:    v1.8.0 (2026-12-19)
   职责:    aidagongren.com 根路径首页，工具导航中枢（含 SEO 头）
   理念:    工具都是 AI 开发的，打工人需要什么就做什么软件
   架构:    单文件零依赖；工具按文件类型分栏目，卡片仅含工具名
+  v1.8.0:  新增「联系开发者」——桌面端左侧中部拉手、移动端屏幕底部小胶囊，
+           点击弹出微信二维码名片（assets/wechat-contact.jpg），遮罩/×/Esc 可关；
+           移除「网站图标生成」（定位偏差）；财务&报销 分类承接发票排版打印、
+           报销图片凭证整理、发票台账
   v1.7.0:  顶栏新增「功能搜索」——按名称/title/data-kw 同义词实时过滤磁贴，
            命中数实时显示、无结果给引导、Esc 清空、/ 聚焦；
            移除卡片下方整段功能介绍区（详细功能就在磁贴旁），
@@ -151,6 +155,28 @@
   footer .priv::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
   footer .cp{font-family:var(--mono)}
 
+  /* ── 联系开发者：左侧小拉手 + 点击弹出微信名片 ── */
+  .contact-tab{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:60;
+    display:flex;flex-direction:column;align-items:center;gap:7px;
+    background:var(--card);border:1px solid var(--line);border-left:none;
+    border-radius:0 10px 10px 0;padding:13px 8px;cursor:pointer;
+    font-size:12px;font-weight:600;color:var(--ink);
+    box-shadow:2px 2px 8px rgba(15,23,42,.08);transition:color .15s,border-color .15s}
+  .contact-tab svg{width:17px;height:17px;stroke:var(--ok);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .contact-tab:hover,.contact-tab:focus-visible{color:var(--primary);border-color:var(--primary)}
+  .contact-tab:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+  .contact-tab .vt{writing-mode:vertical-rl;letter-spacing:.2em}
+  .contact-mask{position:fixed;inset:0;background:rgba(15,23,42,.42);z-index:70;
+    display:flex;align-items:center;justify-content:center;padding:20px}
+  .contact-card{background:var(--card);border-radius:14px;padding:20px 20px 16px;max-width:300px;width:100%;
+    position:relative;text-align:center;box-shadow:0 12px 40px rgba(15,23,42,.28)}
+  .contact-card h4{font-size:15px;margin-bottom:12px;letter-spacing:.04em}
+  .contact-card img{width:100%;height:auto;border-radius:8px;display:block}
+  .contact-card p{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.7}
+  .contact-card .x{position:absolute;right:6px;top:6px;border:none;background:none;cursor:pointer;
+    color:var(--muted);font-size:20px;line-height:1;padding:6px}
+  .contact-card .x:hover{color:var(--ink)}
+
   @media (max-width:640px){
     .hero{padding:60px 22px 40px}
     main{padding:0 22px 26px}
@@ -159,6 +185,13 @@
     header .search{flex:1 1 100%;margin-left:0}
     header #toolSearch{width:100%;max-width:none}
     footer{padding:24px 22px 36px}
+    /* 联系开发者：手机端收进屏幕底部小胶囊，不挡内容 */
+    .contact-tab{top:auto;bottom:14px;left:14px;transform:none;flex-direction:row;gap:7px;
+      border-left:1px solid var(--line);border-radius:999px;padding:9px 15px;font-size:13px;
+      box-shadow:0 2px 12px rgba(15,23,42,.18)}
+    .contact-tab .vt{writing-mode:horizontal-tb;letter-spacing:.06em}
+    .contact-mask{align-items:flex-end;padding:0 0 66px}
+    .contact-card{max-width:340px}
   }
   /* ── 无障碍 / 移动端基线 ── */
   .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
@@ -179,22 +212,21 @@
  {"@type":"ListItem","position":1,"name":"图片处理（加水印、打码、裁剪）","url":"https://aidagongren.com/studio/"},
  {"@type":"ListItem","position":2,"name":"拼图与切图","url":"https://aidagongren.com/collage/"},
  {"@type":"ListItem","position":3,"name":"EXIF 隐私清除","url":"https://aidagongren.com/exif/"},
- {"@type":"ListItem","position":4,"name":"网站图标生成","url":"https://aidagongren.com/favicon/"},
- {"@type":"ListItem","position":5,"name":"PDF 工具（合并/拆分/加水印/去水印/涂黑遮挡/页码/转图片/压缩/签名）","url":"https://aidagongren.com/pdf-studio/"},
- {"@type":"ListItem","position":6,"name":"二维码生成识别","url":"https://aidagongren.com/qrcode/"},
- {"@type":"ListItem","position":7,"name":"文本差异比对","url":"https://aidagongren.com/text-diff/"},
- {"@type":"ListItem","position":8,"name":"发票排版打印","url":"https://aidagongren.com/photo-print/"},
- {"@type":"ListItem","position":9,"name":"电子签名板","url":"https://aidagongren.com/sign-pad/"},
- {"@type":"ListItem","position":10,"name":"JSON 格式化","url":"https://aidagongren.com/json-format/"},
- {"@type":"ListItem","position":11,"name":"正则测试","url":"https://aidagongren.com/regex-test/"},
- {"@type":"ListItem","position":12,"name":"编码转换","url":"https://aidagongren.com/encode-tool/"},
- {"@type":"ListItem","position":13,"name":"时间戳与日期","url":"https://aidagongren.com/datetime-tool/"},
- {"@type":"ListItem","position":14,"name":"字数统计清洗","url":"https://aidagongren.com/text-clean/"},
- {"@type":"ListItem","position":15,"name":"Markdown 转 Word","url":"https://aidagongren.com/md-to-docx/"},
- {"@type":"ListItem","position":16,"name":"CSV/JSON/YAML 互转","url":"https://aidagongren.com/table-convert/"},
- {"@type":"ListItem","position":17,"name":"单据处理（报价单/送货单/收据/装箱单/报销单/押金收条/采购单/对账单/工资条生成）","url":"https://aidagongren.com/quote/"},
- {"@type":"ListItem","position":18,"name":"报销图片/凭证整理（付款截图发票PDF按A5分块排A4、可裁切、导出Word打印）","url":"https://aidagongren.com/voucher/"},
- {"@type":"ListItem","position":19,"name":"发票台账（数电发票XML批量解析、去重汇总、导出Excel）","url":"https://aidagongren.com/invoice-ledger/"}]}
+ {"@type":"ListItem","position":4,"name":"PDF 工具（合并/拆分/加水印/去水印/涂黑遮挡/页码/转图片/压缩/签名）","url":"https://aidagongren.com/pdf-studio/"},
+ {"@type":"ListItem","position":5,"name":"二维码生成识别","url":"https://aidagongren.com/qrcode/"},
+ {"@type":"ListItem","position":6,"name":"文本差异比对","url":"https://aidagongren.com/text-diff/"},
+ {"@type":"ListItem","position":7,"name":"发票排版打印","url":"https://aidagongren.com/photo-print/"},
+ {"@type":"ListItem","position":8,"name":"电子签名板","url":"https://aidagongren.com/sign-pad/"},
+ {"@type":"ListItem","position":9,"name":"JSON 格式化","url":"https://aidagongren.com/json-format/"},
+ {"@type":"ListItem","position":10,"name":"正则测试","url":"https://aidagongren.com/regex-test/"},
+ {"@type":"ListItem","position":11,"name":"编码转换","url":"https://aidagongren.com/encode-tool/"},
+ {"@type":"ListItem","position":12,"name":"时间戳与日期","url":"https://aidagongren.com/datetime-tool/"},
+ {"@type":"ListItem","position":13,"name":"字数统计清洗","url":"https://aidagongren.com/text-clean/"},
+ {"@type":"ListItem","position":14,"name":"Markdown 转 Word","url":"https://aidagongren.com/md-to-docx/"},
+ {"@type":"ListItem","position":15,"name":"CSV/JSON/YAML 互转","url":"https://aidagongren.com/table-convert/"},
+ {"@type":"ListItem","position":16,"name":"单据处理（报价单/送货单/收据/装箱单/报销单/押金收条/采购单/对账单/工资条生成）","url":"https://aidagongren.com/quote/"},
+ {"@type":"ListItem","position":17,"name":"报销图片/凭证整理（付款截图发票PDF按A5分块排A4、可裁切、导出Word打印）","url":"https://aidagongren.com/voucher/"},
+ {"@type":"ListItem","position":18,"name":"发票台账（数电发票XML批量解析、去重汇总、导出Excel）","url":"https://aidagongren.com/invoice-ledger/"}]}
 </script>
 </head>
 <body data-page-node-id="5JbZnC4yXvOcAr5uOZ9G5J">
@@ -330,6 +362,20 @@
   </section>
 </main>
 
+<!-- 联系开发者：左侧拉手（手机端在屏幕底部），点开微信名片弹层 -->
+<button class="contact-tab" id="contactTab" type="button" aria-haspopup="dialog" aria-controls="contactMask">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3c-1.5 0-2.9-.3-4.1-.9L3 20l1.2-4.2A8 8 0 0 1 3.5 11.5 8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z"/><circle cx="9" cy="11.5" r="1"/><circle cx="15" cy="11.5" r="1"/></svg>
+  <span class="vt">联系开发者</span>
+</button>
+<div class="contact-mask" id="contactMask" hidden>
+  <div class="contact-card" role="dialog" aria-modal="true" aria-label="联系开发者">
+    <button class="x" id="contactClose" type="button" aria-label="关闭">×</button>
+    <h4>微信扫码，联系开发者</h4>
+    <img src="./assets/wechat-contact.jpg" alt="开发者微信二维码，扫码添加好友" loading="lazy" width="420" height="620">
+    <p>功能建议、问题反馈、定制需求<br>都欢迎加微信聊</p>
+  </div>
+</div>
+
 <footer data-page-node-id="luj4yV1AbK65kMQMVXFSRg">
   <span class="priv" data-page-node-id="eqAlgjLGgTimIRy698wq2s">所有工具均在浏览器本地运行，数据不出设备</span>
   <span class="cp" data-page-node-id="dCtwHxgGHibYjWybcVF0TR">© 2026 aidagongren.com</span>
@@ -337,6 +383,23 @@
   <div style="margin-top:14px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted,#9aa3b2)"><span id="busuanzi_container_site_pv" style="display:none">本站总访问量 <span id="busuanzi_value_site_pv"></span> 次</span><span id="busuanzi_container_site_uv" style="display:none"> · <span id="busuanzi_value_site_uv"></span> 位访客</span></div>
 </footer>
 
+
+<script>
+/* 联系开发者：拉手/胶囊 → 微信名片弹层；点遮罩或 × 或 Esc 关闭 */
+(function(){
+  var tab = document.getElementById('contactTab');
+  var mask = document.getElementById('contactMask');
+  if (!tab || !mask) return;
+  function open(){ mask.hidden = false; document.getElementById('contactClose').focus(); }
+  function close(){ mask.hidden = true; tab.focus(); }
+  tab.addEventListener('click', open);
+  document.getElementById('contactClose').addEventListener('click', close);
+  mask.addEventListener('click', function(e){ if (e.target === mask) close(); });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && !mask.hidden) close();
+  });
+})();
+</script>
 
 <script>
 /* 功能搜索（v1.7.0）：按名称 / title / 同义词实时过滤磁贴；Esc 清空，/ 聚焦 */
