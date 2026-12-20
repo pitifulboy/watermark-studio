@@ -16,7 +16,7 @@
           排版引擎 layoutA5()/分类/EXIF 解析/docx 构建均为 CORE 纯函数
           （scripts/test-voucher-core.js / test-voucher-docx.js 可单测）
   识别方案: ① .pdf 后缀 → 发票；② 图片宽高比 1.2~2.6（电子发票 240×140mm≈1.71）
-           → 发票；③ 其余（竖长/方图）→ 截图。放大后「＞A5 / A5 / ＜A5」分段按钮切换占位档位（与类型解耦）
+           → 发票；③ 其余（竖长/方图）→ 截图。放大后「A4 / A5 / ＜A5」分段按钮切换占位档位（与类型解耦）
   隐私:    图片全部本机处理、不持久化（localStorage 仅存排版参数）
   ─────────────────────────────────────────────────────────
 -->
@@ -164,7 +164,7 @@
     white-space:nowrap;flex-shrink:0}
   .lightbox .ibtn.danger{color:#fca5a5;border-color:rgba(252,165,165,.4)}
   .lightbox .ibtn:hover{text-decoration:none;background:rgba(255,255,255,.16)}
-  /* 占位档位三选一分段（＞A5 / A5 / ＜A5）：选中态蓝底白字 */
+  /* 占位档位三选一分段（A4 / A5 / ＜A5）：选中态蓝底白字 */
   .lb-fit{display:inline-flex;border:1px solid rgba(255,255,255,.22);border-radius:8px;
     overflow:hidden;flex-shrink:0;background:rgba(255,255,255,.06)}
   .lb-fit button{border:none;background:none;padding:9px 12px;min-height:36px;font-size:13px;
@@ -182,14 +182,15 @@
     color:#fff;font-size:20px;width:38px;height:38px;border-radius:8px;z-index:201}
   .lb-close:hover{background:rgba(255,255,255,.28)}
   .lb-hint{color:#94a3b8;font-size:11.5px;max-width:88vw;text-align:center}
-  /* 图片交互：点击录入金额，放大后分段按钮切换占位档位（＞A5/A5/＜A5，与识别类型解耦） */
+  /* 图片交互：点击录入金额，放大后分段按钮切换占位档位（A4/A5/＜A5，与识别类型解耦） */
   #lbWrap{position:relative;display:none;line-height:0}
   #lbImg{cursor:pointer}
   .page img[data-pi]{cursor:pointer}
-  /* 预览画布占位档位角标：不进灯箱也能快捷切档（＞A5 → A5 → ＜A5 循环），打印时隐藏 */
-  .pv-fit{position:absolute;z-index:3;border:1px solid #cbd5e1;background:rgba(255,255,255,.85);
-    color:#475569;font-size:7.5pt;font-weight:600;line-height:1;padding:2pt 4pt;border-radius:3pt;
-    cursor:pointer;white-space:nowrap}
+  /* 预览画布占位档位角标：不进灯箱也能快捷切档（A4 → A5 → ＜A5 循环），打印时隐藏；
+     白底蓝字加描边投影——深浅图片上都清晰可辨、够大可点 */
+  .pv-fit{position:absolute;z-index:3;border:1pt solid #2563eb;background:#fff;
+    color:#1d4ed8;font-size:9.5pt;font-weight:700;line-height:1;padding:3pt 6pt;border-radius:3pt;
+    cursor:pointer;white-space:nowrap;box-shadow:0 1pt 4pt rgba(15,23,42,.3)}
   .pv-fit:hover{background:#2563eb;border-color:#2563eb;color:#fff}
   /* 灯箱内嵌金额输入条：放大即自动聚焦，Enter 保存并跳下一张（批量录入） */
   .lb-amt{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.1);
@@ -303,7 +304,7 @@
  {"@type":"Question","name":"怎么导出 Word（.docx）？",
   "acceptedAnswer":{"@type":"Answer","text":"排版模式选「A5 分块（可裁切）」，点「导出 Word」即下载 .docx 文件。A4 每页上下两块、中间虚线即裁切线，可用 Word / WPS 打开直接打印或再编辑。"}},
  {"@type":"Question","name":"发票和手机截图是怎么自动区分的？",
-  "acceptedAnswer":{"@type":"Answer","text":"按规则识别：PDF 文件按发票处理；图片宽高比在 1.2~2.6 之间（电子发票标准尺寸 240×140 毫米约为 1.71）判为发票；竖长的手机截图判为截图。识别只决定初始占位档位（发票=A5 大小一块一张、截图=＜A5 拼块并排），点图放大后可用「＞A5 / A5 / ＜A5」分段按钮随时改占位。"}},
+  "acceptedAnswer":{"@type":"Answer","text":"按规则识别：PDF 文件按发票处理；图片宽高比在 1.2~2.6 之间（电子发票标准尺寸 240×140 毫米约为 1.71）判为发票；竖长的手机截图判为截图。识别只决定初始占位档位（发票=A5 大小一块一张、截图=＜A5 拼块并排），点图放大后可用「A4 / A5 / ＜A5」分段按钮随时改占位。"}},
  {"@type":"Question","name":"怎么导出 PDF 报销附件？",
   "acceptedAnswer":{"@type":"Answer","text":"点击「打印 / 存 PDF」，在打印对话框选择「另存为 PDF」，边距选「无」。A4 版式与预览一致，自动分页；沿虚线裁开即得 A5 附件页。"}},
  {"@type":"Question","name":"和「发票排版打印」工具有什么区别？",
@@ -361,7 +362,7 @@
     <h2 id="pvTitle" style="font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)">A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
     <div class="pv" id="pages"></div>
     <div id="fsList" hidden></div>
-    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：文件、凭证包 zip 可直接拖到画布导入；微信/截图工具截完直接 Ctrl+V；画布里点图放大即录金额（Enter 连续录）、拖图调序；「⛶ 全屏整理」把凭证排成图片墙，拖卡片排序、点卡片录金额、点角标切占位档位（＞A5 / A5 / ＜A5）、点 × 删除更直观，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
+    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：文件、凭证包 zip 可直接拖到画布导入；微信/截图工具截完直接 Ctrl+V；画布里点图放大即录金额（Enter 连续录）、拖图调序；「⛶ 全屏整理」把凭证排成图片墙，拖卡片排序、点卡片录金额、点角标切占位档位（A4 / A5 / ＜A5）、点 × 删除更直观，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
 
     <!-- 浮层放在 pvPanel 内：全屏时浏览器只渲染本面板子树，灯箱/金额弹窗/toast 必须在其中才可见；fixed 定位在非全屏下表现不变 -->
     <div class="toast" id="toast" role="status"></div>
@@ -370,14 +371,14 @@
       <button class="lb-close" id="lbClose" type="button" aria-label="关闭放大">×</button>
       <button class="lb-nav l" id="lbPrev" type="button" aria-label="上一张">‹</button>
       <button class="lb-nav r" id="lbNext" type="button" aria-label="下一张">›</button>
-      <div id="lbWrap"><img id="lbImg" src="" alt="凭证大图" title="点击输入框录金额 · 用「＞A5 / A5 / ＜A5」切换占位档位"></div>
+      <div id="lbWrap"><img id="lbImg" src="" alt="凭证大图" title="点击输入框录金额 · 用「A4 / A5 / ＜A5」切换占位档位"></div>
       <div class="lb-side">
         <div class="lb-bar">
           <div class="lb-meta"><span class="no" id="lbNo"></span><span id="lbSeq"></span></div>
           <div class="nm" id="lbName"></div>
           <div class="lb-ops">
-            <div class="lb-fit" id="lbFit" role="group" aria-label="占位档位：＞A5 / A5 / ＜A5">
-              <button data-fit="page" type="button" title="＞A5：一张独占一整页（大件凭证）">＞A5</button>
+            <div class="lb-fit" id="lbFit" role="group" aria-label="占位档位：A4 / A5 / ＜A5">
+              <button data-fit="page" type="button" title="A4：一张独占一整页（大件凭证）">A4</button>
               <button data-fit="a5" type="button" title="A5 大小：一张独占一个 A5 块（发票默认）">A5</button>
               <button data-fit="share" type="button" title="＜A5：多张并排拼一块（截图默认）">＜A5</button>
             </div>
@@ -396,7 +397,7 @@
             <button class="ibtn danger" id="lbAmtClr" type="button">清除</button>
           </div>
         </div>
-        <div class="lb-hint">Enter 保存并跳下一张（批量录金额） · 「＞A5 / A5 / ＜A5」切占位档位 · ← / → 切换 · Esc 关闭</div>
+        <div class="lb-hint">Enter 保存并跳下一张（批量录金额） · 「A4 / A5 / ＜A5」切占位档位 · ← / → 切换 · Esc 关闭</div>
       </div>
     </div>
   </section>
@@ -448,7 +449,7 @@
   <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">怎么导出 Word（.docx）？</h3>
   <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">排版模式选「A5 分块（可裁切）」，点「导出 Word」即下载 .docx 文件。A4 每页上下两块、中间虚线即裁切线，可用 Word / WPS 打开直接打印或再编辑。</p>
   <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">发票和手机截图是怎么自动区分的？</h3>
-  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">按规则识别：PDF 文件按发票处理；图片宽高比在 1.2~2.6 之间（电子发票标准尺寸 240×140 毫米约为 1.71）判为发票；竖长的手机截图判为截图。识别只决定初始占位档位（发票=A5 大小一块一张、截图=＜A5 拼块并排），点图放大后可用「＞A5 / A5 / ＜A5」分段按钮随时改占位。</p>
+  <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">按规则识别：PDF 文件按发票处理；图片宽高比在 1.2~2.6 之间（电子发票标准尺寸 240×140 毫米约为 1.71）判为发票；竖长的手机截图判为截图。识别只决定初始占位档位（发票=A5 大小一块一张、截图=＜A5 拼块并排），点图放大后可用「A4 / A5 / ＜A5」分段按钮随时改占位。</p>
   <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">怎么导出 PDF 报销附件？</h3>
   <p style="font-size:13.5px;line-height:1.7;color:var(--muted,#64748b);margin:0">点击「打印 / 存 PDF」，在打印对话框选择「另存为 PDF」，边距选「无」。A4 版式与预览一致，自动分页；沿虚线裁开即得 A5 附件页。</p>
   <h3 style="font-size:14px;font-weight:600;color:var(--ink,#16222e);margin:16px 0 5px">和「发票排版打印」工具有什么区别？</h3>
@@ -565,7 +566,7 @@ function classifyKind(isPdf, w, h){
 }
 /* ── 占位档位（与类型解耦，用户可改）：识别类型只决定初始档——
    发票（≈A5 大小）→ 'a5' 一块一张；截图 → 'share' 拼块并排；
-   'page' = ＞A5 一页一张（大件凭证独占整页），排版引擎据此占位 */
+   'page' = A4 一页一张（大件凭证独占整页），排版引擎据此占位 */
 function classifyFit(kind){
   return kind === 'inv' ? 'a5' : 'share';
 }
@@ -633,7 +634,7 @@ function layoutA5(items, opts){
     starts.push(top);
     innerH.push(bottom - top - lh);
   }
-  /* 按占位档位生成块（idx 为图片下标）：page（＞A5）独占一页；
+  /* 按占位档位生成块（idx 为图片下标）：page（A4）独占一页；
      a5（A5 大小）一块一张；share（＜A5）连续段拼块。fit 缺省回退识别类型 */
   const fitOfIt = it => (it.fit === 'page' || it.fit === 'a5' || it.fit === 'share')
     ? it.fit : (it.kind === 'inv' ? 'a5' : 'share');
@@ -1218,21 +1219,30 @@ function applySort(){
   IMGS.push(...s);
 }
 
-/* ── 占位档位（＞A5 / A5 / ＜A5，与识别类型解耦）：fitOf 兜底旧数据，setFit 单选，cycleFit 角标循环 ── */
+/* ── 占位档位（A4 / A5 / ＜A5，与识别类型解耦）：fitOf 兜底旧数据，setFit 单选，cycleFit 角标循环 ── */
 const FITS = ['page', 'a5', 'share'];
-const FIT_LABEL = { page:'＞A5 · 一页一张', a5:'A5 大小 · 一块一张', share:'＜A5 · 拼块并排' };
-const FIT_SHORT = { page:'＞A5', a5:'A5', share:'＜A5' };
+const FIT_LABEL = { page:'A4 · 独占一整页', a5:'A5 大小 · 一块一张', share:'＜A5 · 拼块并排' };
+const FIT_SHORT = { page:'A4', a5:'A5', share:'＜A5' };
 function fitOf(im){
   return FITS.includes(im.fit) ? im.fit : (im.kind === 'inv' ? 'a5' : 'share');
 }
 function setFit(i, fit){
   const im = IMGS[i]; if(!im || !FITS.includes(fit)) return;
-  if(fitOf(im) === fit) return;
+  /* 占位档位只在 A5 分块排版生效：若当前是自动紧凑/固定网格等模式，切档时自动切回 a5，
+     否则切换「看起来没反应」（layoutAuto/layoutGrid 不读 fit） */
+  const modeSwitched = OPT.mode !== 'a5';
+  if(modeSwitched){
+    OPT.mode = 'a5';
+    $('f_mode').value = 'a5';
+    $('perBlockRow').style.visibility = 'visible';
+    saveOpt();
+  }
+  if(fitOf(im) === fit && !modeSwitched) return;
   im.fit = fit;
   renderQueue(); renderPreview();
   if(fsEl()) renderFsList();                /* 全屏图片墙开着时同步重绘卡片 */
   if(LB.open) renderLightbox();             /* 灯箱开着时同步分段按钮选中态 */
-  toast('占位已切换：' + FIT_LABEL[fit]);
+  toast('占位已切换：' + FIT_LABEL[fit] + (modeSwitched ? '（已切回 A5 分块排版）' : ''));
 }
 function cycleFit(i){
   const im = IMGS[i]; if(!im) return;
@@ -1257,7 +1267,7 @@ function renderQueue(){
   const f = { page:0, a5:0, share:0 };
   IMGS.forEach(x => f[fitOf(x)]++);
   const amtN = IMGS.filter(x => Number(x.amt) > 0).length;
-  $('qStat').textContent = IMGS.length + ' 个凭证：＞A5 ' + f.page + ' · A5 ' + f.a5 + ' · ＜A5 ' + f.share
+  $('qStat').textContent = IMGS.length + ' 个凭证：A4 ' + f.page + ' · A5 ' + f.a5 + ' · ＜A5 ' + f.share
     + ' · 已录金额 ' + amtN + ' 笔'
     + ' · 画布：点图放大录金额（放大后可切占位档位/旋转/删除），拖图调序';
 }
@@ -1352,7 +1362,7 @@ function renderFsList(){
     return '<div class="fs-item" draggable="true" data-pi="' + i + '" title="'
       + escHtml(im.name || '未命名') + ' · 拖动卡片调序（左半插前/右半插后） · 点击放大录金额">'
       + '<button class="fs-del" data-act="del" type="button" title="删除这张凭证" aria-label="删除这张凭证">×</button>'
-      + '<button class="fs-kind" data-act="fit" type="button" title="占位档位，点击切换（＞A5 → A5 → ＜A5）" aria-label="切换占位档位">'
+      + '<button class="fs-kind" data-act="fit" type="button" title="占位档位，点击切换（A4 → A5 → ＜A5）" aria-label="切换占位档位">'
       + FIT_SHORT[fitOf(im)] + '</button>'
       + '<img src="' + im.url + '" draggable="false" alt="' + escHtml(im.name || '') + '">'
       + '<div class="fs-cap"><span class="no">' + no + '</span>'
@@ -1409,7 +1419,7 @@ function fitPages(){
   const on = !!fsEl();
   $('btnFs').textContent = on ? '⤢ 退出全屏' : '⛶ 全屏整理';
   $('pvTitle').innerHTML = on
-    ? '全屏整理 · 图片墙排序 <span style="font-weight:400;font-size:11px">拖动卡片调序 · 点卡片放大录金额（Enter 连续录） · 点角标切换占位档位（＞A5 / A5 / ＜A5） · 左上 × 删除 · 退出全屏后按右侧参数排版</span>'
+    ? '全屏整理 · 图片墙排序 <span style="font-weight:400;font-size:11px">拖动卡片调序 · 点卡片放大录金额（Enter 连续录） · 点角标切换占位档位（A4 / A5 / ＜A5） · 左上 × 删除 · 退出全屏后按右侧参数排版</span>'
     : 'A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span>';
   $('pages').style.display = on ? 'none' : '';
   fsListEl.hidden = !on;
@@ -1494,7 +1504,7 @@ function pageSizeAttr(){
 }
 function renderPreview(){
   const opts = previewOpts();
-  const items = IMGS.map(im => ({ kind:im.kind, w:im.w, h:im.h, amt:im.amt }));
+  const items = IMGS.map(im => ({ kind:im.kind, fit:im.fit, w:im.w, h:im.h, amt:im.amt }));
   const pages = OPT.mode === 'a5'
     ? layoutA5(items, opts)
     : layoutPages(items, opts, OPT.mode).map(p => ({ blocks: p.boxes.map(b => ({ kind:'inv', cells:[{ i:b.i, x:b.x, y:b.y, w:b.w, h:b.h }], label:b.label, labelY: Math.round((b.y + b.h + 3)*100)/100 })) , cutY:null }));
@@ -1519,7 +1529,7 @@ function renderPreview(){
       bl.cells.forEach(c => {
         const im = IMGS[c.i];
         h += '<img src="' + im.url + '" data-pi="' + c.i + '" draggable="true" title="点击放大查看（可切占位档位/旋转/删除） · 拖到其他图上可调序 · 右上角标快捷切占位档位" style="position:absolute;left:'+c.x+'pt;top:'+c.y+'pt;width:'+c.w+'pt;height:'+c.h+'pt;object-fit:contain">';
-        h += '<button class="pv-fit" data-pi="' + c.i + '" type="button" title="占位档位，点击切换（＞A5 → A5 → ＜A5）" aria-label="切换占位档位" style="left:'+(c.x + c.w)+'pt;top:'+c.y+'pt;transform:translateX(-100%)">' + FIT_SHORT[fitOf(im)] + '</button>';
+        h += '<button class="pv-fit" data-pi="' + c.i + '" type="button" title="占位档位，点击切换（A4 → A5 → ＜A5）" aria-label="切换占位档位" style="left:'+(c.x + c.w)+'pt;top:'+c.y+'pt;transform:translateX(-100%)">' + FIT_SHORT[fitOf(im)] + '</button>';
         if(c.label) h += '<div style="position:absolute;left:'+c.x+'pt;top:'+(bl.labelY||0)+'pt;width:'+c.w+'pt;text-align:center;font-size:7.5pt;color:#475569;overflow:hidden;white-space:nowrap">' + escHtml(c.label) + '</div>';
       });
       if(bl.label) h += '<div style="position:absolute;left:0;right:0;top:'+(bl.labelY||0)+'pt;text-align:center;font-size:9pt;color:#475569">' + escHtml(bl.label) + '</div>';
@@ -1631,7 +1641,7 @@ $('lbAmtInput').addEventListener('keydown', e => {
   else if(e.key === 'Escape'){ e.preventDefault(); closeLightbox(); }
   e.stopPropagation();                       /* 不触发灯箱 ←/→ 全局切张 */
 });
-/* 预览画布交互：点图片放大查看（金额框自动聚焦，直接录；放大后可用「＞A5 / A5 / ＜A5」分段按钮切换占位档位）；
+/* 预览画布交互：点图片放大查看（金额框自动聚焦，直接录；放大后可用「A4 / A5 / ＜A5」分段按钮切换占位档位）；
    图上右上角档位角标：不进灯箱直接循环切档；空态提示区可点击 = 直接打开文件选择 */
 $('pages').addEventListener('click', e => {
   if(e.target.closest('.empty-tip')){ $('fileInput').click(); return; }
@@ -1658,7 +1668,7 @@ $('btnDocx').onclick = async () => {
     /* 字节：预览用 dataURL，docx 要原始字节。图片 item.bytes 在导入时暂存原始压缩字节 */
     await ensureBytes();
     const opts = previewOpts();
-    const items = IMGS.map(im => ({ kind:im.kind, w:im.w, h:im.h, amt:im.amt }));
+    const items = IMGS.map(im => ({ kind:im.kind, fit:im.fit, w:im.w, h:im.h, amt:im.amt }));
     const pages = layoutA5(items, opts);
     const paper = paperOf(OPT.paper || 'a4');
     const model = {
@@ -1781,7 +1791,7 @@ const GUIDE = [
   { sel:'#f_sort', t:'按需要的方式排序', d:'默认按上传顺序；可按「拍摄 / 文件时间」先后、「文件名称」自然序，或「凭证类型」把发票排前面、截图排后面。想手动微调：直接在预览里拖拽图片即可（会自动切成手动模式）。' },
   { sel:'#f_mode', t:'A5 分块是默认排版', d:'A4 上下两块 + 虚线裁切线，发票 1 张占 1 块、截图 3~5 张挤 1 块；纸张可选 A4 / A5 直接 / Letter。' },
   { sel:'#f_perblock', t:'调整截图拼块密度', d:'「自动」会把截图均摊成每块 3~5 张；也可固定每块 3 / 4 / 5 张。想让某几张拼一起，把它们的顺序调到相邻即可。' },
-  { sel:'#pages', t:'点图片放大即录金额', d:'预览里点任意凭证图片放大查看，金额框自动聚焦，输入后 Enter 保存并直接跳下一张（批量录金额不用鼠标点来点去）：金额显示在对应图片下方，方便财务逐笔核对；放大后可用「＞A5 / A5 / ＜A5」分段按钮切换占位档位（一页一张 / 一块一张 / 拼块并排）、旋转和删除。凭证多时点「⛶ 全屏整理」：凭证排成图片墙，拖卡片调序、点卡片放大录金额、点角标切占位档位、点 × 删除，退出全屏回到排版预览。' },
+  { sel:'#pages', t:'点图片放大即录金额', d:'预览里点任意凭证图片放大查看，金额框自动聚焦，输入后 Enter 保存并直接跳下一张（批量录金额不用鼠标点来点去）：金额显示在对应图片下方，方便财务逐笔核对；放大后可用「A4 / A5 / ＜A5」分段按钮切换占位档位（一页一张 / 一块一张 / 拼块并排）、旋转和删除。凭证多时点「⛶ 全屏整理」：凭证排成图片墙，拖卡片调序、点卡片放大录金额、点角标切占位档位、点 × 删除，退出全屏回到排版预览。' },
   { sel:'#btnDocx', t:'打印、导出与跨设备接续', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」；「导出 Word」生成 .docx 可再编辑；「导出凭证包」把图片、顺序、类型、金额、排版参数打成 zip，手机整理完导出、电脑「导入凭证包」原样还原，不用逐张转发。所有处理都在本机完成，凭证不上传。' },
 ];
 function startGuide(){
