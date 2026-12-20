@@ -17,7 +17,7 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f1f4f9">
 <title>图片处理（加水印、打码、裁剪、图片转PDF）- 批量处理 · 本地不上传 | AI打工人工具箱</title>
-<meta name="description" content="图片处理工具：PS 式三区图片编辑器，支持一次导入多张图片批量处理。左侧选功能、画布直接操作、右侧调参数：马赛克与高斯模糊打码、文字/Logo 水印（多行、平铺、拖拽定位）、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看 GPS 定位等元信息，导出自动抹除）、图片转 PDF（单图 1 页、多图逐页），每张图独立编辑、水印全图共享，可一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
+<meta name="description" content="图片处理工具：PS 式三区图片编辑器，支持一次导入多张图片批量处理。左侧选功能、画布直接操作、右侧调参数：多图层水印引擎（文字/图标/图片三类图层，单个/平铺/角标/信息卡四种布局，保密溯源、版权防盗、打卡信息卡场景一键生成，动态时间/定位占位符）、马赛克与高斯模糊打码、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看 GPS 定位等元信息，导出自动抹除）、图片转 PDF（单图 1 页、多图逐页），每张图独立编辑、可一键打包 ZIP 导出。全部浏览器本地处理，图片不上传服务器，免费无需注册。">
 <meta name="keywords" content="图片编辑器,在线打码,图片加水印,马赛克,裁剪旋转,图片压缩改尺寸,图片转pdf,jpg转pdf,在线PS,photo editor">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/studio/">
@@ -144,6 +144,23 @@
   .exif-row .v{flex:1;min-width:0;word-break:break-all;color:var(--ink)}
   .exif-row.gps{border-color:#fecaca;background:#fef2f2}
   .exif-row.gps .v{color:var(--danger);font-weight:600}
+  /* ── G-071：场景 chips 与图层列表 ── */
+  .wm-fam{margin:8px 0 2px;font-size:12px;color:var(--muted)}
+  .wm-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .wm-chip{padding:5px 10px;border:1px solid var(--line);border-radius:14px;background:var(--bg,#fff);font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .wm-chip:hover{border-color:var(--accent,#2563eb);color:var(--accent,#2563eb)}
+  .wm-layer{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin:5px 0;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .wm-layer.on{border-color:var(--accent,#2563eb);background:rgba(37,99,235,.06)}
+  .wm-layer .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wm-layer .op{border:none;background:none;cursor:pointer;font-size:13px;color:var(--muted);padding:0 2px}
+  .wm-layer .op:hover{color:var(--accent,#2563eb)}
+  .wm-layer .op.off{opacity:.45}
+  .wm-card-row{display:flex;gap:4px;align-items:center;margin:5px 0;flex-wrap:wrap}
+  .wm-card-row input[type=text]{flex:1;min-width:80px}
+  .wm-card-row select{max-width:110px}
+  .wm-card-row .del{border:none;background:none;color:var(--danger);cursor:pointer;font-size:14px;padding:0 3px}
+  #wmIconGrid button{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:16px;line-height:1}
+  #wmIconGrid button.on{border-color:var(--accent,#2563eb);background:rgba(37,99,235,.08)}
 
   .btn{background:var(--primary);border:1px solid var(--primary);border-radius:8px;
     font-weight:600;color:#fff;font-size:14px;padding:10px 18px;cursor:pointer;min-height:42px}
@@ -334,86 +351,125 @@
     </div>
 
     <div class="group" id="watermarkPanel" style="display:none">
-      <h2>水印设置</h2>
-      <div class="seg" id="wmType" role="group" aria-label="水印类型">
-        <button data-v="text" class="on">文字水印</button>
-        <button data-v="image">Logo 水印</button>
-      </div>
-      <div style="height:14px"></div>
+      <h2>应用场景</h2>
+      <div id="wmScenes"></div>
+      <div class="hint">点选场景一键生成整组图层，可继续微调；「自定义」保留当前图层组合。保密/防盗类建议在电脑端批量处理。</div>
 
-      <div id="wmTextPanel">
-        <div class="row"><label for="wmText">水印文字</label><textarea id="wmText" rows="2" autocomplete="off">仅供示例使用</textarea></div>
-        <div class="hint">支持多行，按 Enter 换行</div>
-        <div class="row"><label for="wmSize">字号</label><input type="range" id="wmSize" min="10" max="200" value="36"><span class="val" id="wmSizeV">36</span></div>
-        <div class="row"><label for="wmColor">颜色</label><input type="color" id="wmColor" value="#bfbfbf"></div>
-        <div class="row"><label for="wmRotate">旋转角度</label><input type="range" id="wmRotate" min="-90" max="90" value="-30"><span class="val" id="wmRotateV">-30°</span></div>
-        <div class="row"><label for="wmStroke">描边</label><input type="range" id="wmStroke" min="0" max="10" value="0"><span class="val" id="wmStrokeV">0</span></div>
-      </div>
+      <h2 style="margin-top:18px">图层</h2>
+      <div id="wmLayerList"></div>
+      <button class="btn" id="wmLayerAdd" style="width:100%;margin-top:8px">＋ 添加图层</button>
 
-      <div id="wmImagePanel" style="display:none">
-        <div class="row"><label for="logoInput">Logo 图片</label><input type="file" id="logoInput" accept="image/*"></div>
-        <div class="hint">PNG 透明底最佳；未选择 Logo 时 Logo 水印不显示</div>
-        <div class="row"><label for="logoScale">Logo 大小</label><input type="range" id="logoScale" min="5" max="80" value="20"><span class="val" id="logoScaleV">20%</span></div>
-        <div class="row"><label for="logoRotate">旋转角度</label><input type="range" id="logoRotate" min="-90" max="90" value="0"><span class="val" id="logoRotateV">0°</span></div>
-      </div>
+      <div id="wmLayerEditor" style="margin-top:14px">
+        <div class="seg" id="wmType" role="group" aria-label="图层内容类型">
+          <button data-v="text" class="on">文字</button>
+          <button data-v="icon">图标</button>
+          <button data-v="image">图片</button>
+        </div>
+        <div style="height:14px"></div>
 
-      <div class="row"><label for="wmAlpha">不透明度</label><input type="range" id="wmAlpha" min="5" max="100" value="60"><span class="val" id="wmAlphaV">60%</span></div>
+        <div id="wmTextPanel">
+          <div class="row"><label for="wmText">水印文字</label><textarea id="wmText" rows="2" autocomplete="off">仅供示例使用</textarea></div>
+          <div class="row" style="display:flex;gap:6px;align-items:center"><label for="wmTokenIns" style="flex-shrink:0">插入动态数据</label>
+            <select id="wmTokenIns" style="flex:1;min-width:0">
+              <option value="">选择后插入光标处…</option>
+              <option value="{当前时间}">当前时间（导出瞬间）</option>
+              <option value="{当前日期}">当前日期</option>
+              <option value="{EXIF时间}">拍摄时间（照片 EXIF）</option>
+              <option value="{EXIF坐标}">定位坐标（照片 EXIF）</option>
+              <option value="{文件名}">文件名</option>
+              <option value="{序号}">序号</option>
+            </select>
+          </div>
+          <div class="hint">支持多行，Enter 换行；{…} 会在预览与导出时替换为实际值，照片无 GPS 时显示 --，可手动改写。</div>
+          <div class="row"><label for="wmSize">字号</label><input type="range" id="wmSize" min="10" max="200" value="36"><span class="val" id="wmSizeV">36</span></div>
+          <div class="row"><label for="wmColor">颜色</label><input type="color" id="wmColor" value="#bfbfbf"></div>
+          <div class="row"><label for="wmRotate">旋转角度</label><input type="range" id="wmRotate" min="-90" max="90" value="-30"><span class="val" id="wmRotateV">-30°</span></div>
+          <div class="row"><label for="wmStroke">描边</label><input type="range" id="wmStroke" min="0" max="10" value="0"><span class="val" id="wmStrokeV">0</span></div>
+        </div>
 
-      <h2 style="margin-top:18px">布局与密度</h2>
-      <div class="seg" id="wmLayout" role="group" aria-label="布局模式">
-        <button data-v="single">单个</button>
-        <button data-v="tile" class="on">平铺满图</button>
-      </div>
-      <div style="height:14px"></div>
-      <div id="wmSingleWrap" style="display:none">
-        <div class="hint" style="margin-left:0;margin-top:2px">在画布上按住水印拖动即可调整位置；也可用方向键微调（Shift 大步）。</div>
-      </div>
-      <div id="wmTileWrap">
-        <div class="row"><label for="wmDensity">密度</label><input type="range" id="wmDensity" min="1" max="10" value="6"><span class="val" id="wmDensityV">×1.0</span></div>
-        <div class="row"><label for="wmGapX">水平间距</label><input type="range" id="wmGapX" min="60" max="600" value="220"><span class="val" id="wmGapXV">220</span></div>
-        <div class="row"><label for="wmGapY">垂直间距</label><input type="range" id="wmGapY" min="60" max="600" value="180"><span class="val" id="wmGapYV">180</span></div>
-        <div class="row"><label>平铺样式</label>
-          <div class="seg" id="wmTileMode" role="group" aria-label="平铺样式">
-            <button data-v="grid" class="on">整齐</button>
-            <button data-v="brick">砖纹交错</button>
-            <button data-v="random">随机</button>
+        <div id="wmIconPanel" style="display:none">
+          <div class="row"><label>图标</label><div id="wmIconGrid" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>
+          <div class="row"><label for="wmIconSize">图标大小</label><input type="range" id="wmIconSize" min="16" max="240" value="48"><span class="val" id="wmIconSizeV">48</span></div>
+        </div>
+
+        <div id="wmImagePanel" style="display:none">
+          <div class="row"><label for="logoInput">Logo 图片</label><input type="file" id="logoInput" accept="image/*"></div>
+          <div class="hint">PNG 透明底最佳；未选择 Logo 时图片图层不显示</div>
+          <div class="row"><label for="logoScale">Logo 大小</label><input type="range" id="logoScale" min="5" max="80" value="20"><span class="val" id="logoScaleV">20%</span></div>
+          <div class="row"><label for="logoRotate">旋转角度</label><input type="range" id="logoRotate" min="-90" max="90" value="0"><span class="val" id="logoRotateV">0°</span></div>
+        </div>
+
+        <div class="row"><label for="wmAlpha">不透明度</label><input type="range" id="wmAlpha" min="5" max="100" value="60"><span class="val" id="wmAlphaV">60%</span></div>
+
+        <h2 style="margin-top:18px">布局</h2>
+        <div class="seg" id="wmLayout" role="group" aria-label="布局模式">
+          <button data-v="single">单个</button>
+          <button data-v="tile" class="on">平铺满图</button>
+          <button data-v="corner">角标</button>
+          <button data-v="card">信息卡</button>
+        </div>
+        <div style="height:14px"></div>
+        <div id="wmSingleWrap" style="display:none">
+          <div class="hint" style="margin-left:0;margin-top:2px">在画布上按住水印拖动即可调整位置；也可用方向键微调（Shift 大步）。</div>
+        </div>
+        <div id="wmTileWrap">
+          <div class="row"><label for="wmDensity">密度</label><input type="range" id="wmDensity" min="1" max="10" value="6"><span class="val" id="wmDensityV">×1.0</span></div>
+          <div class="row"><label for="wmGapX">水平间距</label><input type="range" id="wmGapX" min="60" max="600" value="220"><span class="val" id="wmGapXV">220</span></div>
+          <div class="row"><label for="wmGapY">垂直间距</label><input type="range" id="wmGapY" min="60" max="600" value="180"><span class="val" id="wmGapYV">180</span></div>
+          <div class="row"><label>平铺样式</label>
+            <div class="seg" id="wmTileMode" role="group" aria-label="平铺样式">
+              <button data-v="grid" class="on">整齐</button>
+              <button data-v="brick">砖纹交错</button>
+              <button data-v="random">随机</button>
+            </div>
+          </div>
+          <div id="wmRandomWrap" style="display:none">
+            <div class="row"><label for="wmJitter">位置抖动</label><input type="range" id="wmJitter" min="0" max="40" value="14"><span class="val" id="wmJitterV">14%</span></div>
+            <div class="row"><label for="wmRotJitter">旋转微差</label><input type="range" id="wmRotJitter" min="0" max="15" value="0"><span class="val" id="wmRotJitterV">0°</span></div>
+            <div class="hint">随机抖动让每一枚水印位置角度略有差异，批量截图更难被一键去水印；预览与导出使用同一随机序列。</div>
           </div>
         </div>
-        <div id="wmRandomWrap" style="display:none">
-          <div class="row"><label for="wmJitter">位置抖动</label><input type="range" id="wmJitter" min="0" max="40" value="14"><span class="val" id="wmJitterV">14%</span></div>
-          <div class="row"><label for="wmRotJitter">旋转微差</label><input type="range" id="wmRotJitter" min="0" max="15" value="0"><span class="val" id="wmRotJitterV">0°</span></div>
-          <div class="hint">随机抖动让每一枚水印位置角度略有差异，批量截图更难被一键去水印；预览与导出使用同一随机序列。</div>
-        </div>
-      </div>
-
-      <h2 style="margin-top:18px">双层叠加</h2>
-      <label class="hint" style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-left:0"><input type="checkbox" id="wmDual">同时叠加另一类型角标（文字平铺 + Logo 角标 / Logo 平铺 + 文字角标）</label>
-      <div id="wmDualWrap" style="display:none">
-        <div class="row"><label>角标位置</label>
-          <div class="seg" id="wmCorner" role="group" aria-label="角标位置">
-            <button data-v="tl">左上</button>
-            <button data-v="tr">右上</button>
-            <button data-v="bl">左下</button>
-            <button data-v="br" class="on">右下</button>
+        <div id="wmCornerWrap" style="display:none">
+          <div class="row"><label>角标位置</label>
+            <div class="seg" id="wmCorner" role="group" aria-label="角标位置">
+              <button data-v="tl">左上</button>
+              <button data-v="tr">右上</button>
+              <button data-v="bl">左下</button>
+              <button data-v="br" class="on">右下</button>
+            </div>
           </div>
         </div>
-      </div>
-
-      <h2 style="margin-top:18px">预设与模板</h2>
-      <div class="row"><label>场景预设</label>
-        <div class="seg" id="wmPresets" role="group" aria-label="场景预设">
-          <button data-p="anti">防盗平铺</button>
-          <button data-p="copy">版权角标</button>
-          <button data-p="proof">样稿水印</button>
-          <button data-p="work">内部存档</button>
+        <div id="wmCardWrap" style="display:none">
+          <div class="row"><label>卡底样式</label>
+            <div class="seg" id="wmCardBg" role="group" aria-label="卡底样式">
+              <button data-v="dark" class="on">深色底</button>
+              <button data-v="light">浅色底</button>
+              <button data-v="none">无底板</button>
+            </div>
+          </div>
+          <div class="row"><label for="wmCardBgAlpha">底板不透明度</label><input type="range" id="wmCardBgAlpha" min="10" max="95" value="62"><span class="val" id="wmCardBgAlphaV">62%</span></div>
+          <div class="row"><label for="wmCardSize">字号</label><input type="range" id="wmCardSize" min="12" max="80" value="22"><span class="val" id="wmCardSizeV">22</span></div>
+          <div class="row"><label>卡位置</label>
+            <div class="seg" id="wmCardCorner" role="group" aria-label="信息卡位置">
+              <button data-v="tl">左上</button>
+              <button data-v="tr">右上</button>
+              <button data-v="bl">左下</button>
+              <button data-v="br" class="on">右下</button>
+            </div>
+          </div>
+          <div id="wmCardRows"></div>
+          <button class="btn" id="wmCardRowAdd" style="width:100%;margin-top:6px">＋ 添加行</button>
+          <div class="hint">行内容可手动输入，也可点 ⌄ 插入动态数据：{EXIF时间}/{EXIF坐标} 读照片生成，{当前时间} 取导出瞬间——打卡水印手动、拍照两用。</div>
         </div>
       </div>
+
+      <h2 style="margin-top:18px">我的模板</h2>
       <div class="row" style="display:flex;gap:6px;align-items:center">
         <select id="wmTplSel" style="flex:1;min-width:0"><option value="">我的模板…</option></select>
         <button id="wmTplSave" type="button" style="flex-shrink:0">存为模板</button>
         <button id="wmTplDel" type="button" style="flex-shrink:0">删除</button>
       </div>
-      <div class="hint">模板保存当前全部水印参数（本机 localStorage），换图换项目可一键套用。</div>
+      <div class="hint">模板保存整组图层（含信息卡行，本机 localStorage），换图换项目一键套用；旧版模板自动迁移。</div>
     </div>
 
     <div class="group" id="cropPanel" style="display:none">
@@ -525,6 +581,7 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="../vendor/wm-card-core.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -547,20 +604,75 @@ const state = {
   transformed: false,           // 发生过几何变换（离开提醒用）
   wmEnabled: false,             // 首次切到水印工具才启用水印层
   wm: {
+    cur: 0,                     // 当前编辑的图层下标
+    layers: null,               // 图层列表（G-071）；init 时由 mkLayer 填充
+    // —— 以下为「当前图层」的镜像字段（控件/拖拽直接读写，paintWatermark 同步进 layers[cur]）——
     type: 'text', text: '仅供示例使用', size: 36, color: '#bfbfbf',
     alpha: 60, rotate: -30, stroke: 0,
+    icon: 'clock', iconSize: 48,
     layout: 'tile', posX: .5, posY: .5, density: 6, gapX: 220, gapY: 180,
     tileMode: 'grid',          // 平铺样式：grid 整齐 | brick 砖纹交错 | random 随机抖动
     jitter: 14,                // random：位置抖动幅度（相对间距 %）
     rotJitter: 0,              // random：旋转微差幅度（±°）
-    dual: false,               // 双层叠加：主层 + 另一类型角标层
-    corner: 'br',              // 副层角标位置：tl/tr/bl/br
+    corner: 'br',              // 角标/信息卡位置：tl/tr/bl/br
+    card: null,                // 信息卡（layout='card' 时使用）
     logoImg: null, logoScale: 20, logoRotate: 0,
   },
 };
 let selSeq = 0;
 let imgSeq = 0;                        // 图片序号
 let wmDrag = null, rafId = 0;          // 水印拖拽态 / rAF 句柄（前置声明，避免切图时 TDZ）
+
+/* ── G-071 多图层水印模型 ──
+ * state.wm.layers 为唯一真源；state.wm 上的平铺字段是「当前图层」的镜像，
+ * 控件/拖拽读写镜像，paintWatermark 每帧 pushLayer 同步回 layers[cur]。 */
+const WM_FIELDS = ['type','text','size','color','alpha','rotate','stroke','icon','iconSize',
+  'layout','posX','posY','density','gapX','gapY','tileMode','jitter','rotJitter','corner',
+  'logoImg','logoScale','logoRotate','card','visible'];
+let wmLayerSeq = 0;
+function mkLayer(type){
+  return { id: ++wmLayerSeq, type: type || 'text', visible: true,
+    text: '仅供示例使用', size: 36, color: '#bfbfbf', alpha: 60, rotate: -30, stroke: 0,
+    icon: 'clock', iconSize: 48, logoImg: null, logoScale: 20, logoRotate: 0,
+    layout: 'tile', posX: .5, posY: .5, density: 6, gapX: 220, gapY: 180,
+    tileMode: 'grid', jitter: 14, rotJitter: 0, corner: 'br', card: null };
+}
+function mkCardRow(icon, label, value){ return { icon: icon || null, label: label || '', value: value || '' }; }
+function mkCard(){
+  return { corner: 'br', bg: 'dark', bgAlpha: 62, fontSize: 22,
+    rows: [ mkCardRow('pin', '定位', '{EXIF坐标}'), mkCardRow('clock', '时间', '{当前时间}') ] };
+}
+function pullLayer(){
+  const L = state.wm.layers[state.wm.cur];
+  if (!L) return;
+  WM_FIELDS.forEach(k => { if (L[k] !== undefined) state.wm[k] = L[k]; });
+}
+function pushLayer(){
+  const L = state.wm.layers[state.wm.cur];
+  if (!L) return;
+  WM_FIELDS.forEach(k => { if (state.wm[k] !== undefined) L[k] = state.wm[k]; });
+  if (L.layout === 'card' && !L.card) L.card = mkCard();
+}
+function initLayers(){
+  state.wm.layers = [mkLayer('text')];
+  state.wm.cur = 0;
+}
+/* 旧版单层/双层参数 → 图层数组（我的模板迁移用） */
+function migrateWmToLayers(w){
+  const L1 = mkLayer(w.type === 'image' ? 'image' : 'text');
+  WM_FIELDS.forEach(k => { if (w[k] !== undefined) L1[k] = w[k]; });
+  L1.card = null; L1.visible = true;
+  const layers = [L1];
+  if (w.dual){
+    const L2 = mkLayer(w.type === 'image' ? 'text' : 'image');
+    ['alpha','corner','rotate','stroke','logoScale','logoRotate'].forEach(k => { if (w[k] !== undefined) L2[k] = w[k]; });
+    if (w.type === 'image'){ L2.text = '水印'; L2.size = 36; L2.color = '#bfbfbf'; L2.rotate = 0; }
+    else { L2.logoImg = null; L2.layout = 'corner'; }
+    layers.push(L2);
+  }
+  return layers;
+}
+initLayers();
 
 /* ── 图片解码：createImageBitmap 优先，降级 Image + ObjectURL ── */
 async function decode(file){
@@ -616,6 +728,7 @@ function switchImage(i){
   cancelAnimationFrame(rafId); rafId = 0;
   resetView(false); fitCanvas();
   render(); renderSelList(); renderStrip(); updateButtons();
+  ensureExifSum(im);                 // 惰性解析 EXIF（动态数据 {EXIF时间}/{EXIF坐标} 用）
   if (state.activeTool === 'resize') syncResizeInputs();
   if (state.activeTool === 'exif') renderExifInfo();
   warn(Math.max(im.w, im.h) > 4000 ? `图片尺寸 ${im.w}×${im.h} 较大，拖框与导出可能略慢` : '',
@@ -649,6 +762,7 @@ async function addFiles(list){
   if (state.cur < 0) switchImage(firstNew);        // 首次导入：切到新图
   else if (state.activeTool === 'exif') switchImage(firstNew); // EXIF 单图查看：新图即当前图（否则面板仍显示旧图）
   else { renderStrip(); updateButtons(); }          // 已有当前图：仅追加，不打断编辑
+  ensureExifSum(state.images[firstNew]);
   toast(`已添加 ${added} 张图片`);
 }
 function loadFile(f){ return addFiles([f]); }   // 兼容单文件调用
@@ -1004,10 +1118,10 @@ function scheduleRender(){
   rafId = requestAnimationFrame(() => { rafId = 0; render(); });
 }
 
-// 水印包围盒（原图坐标，未旋转）：[x,y,w,h]
+// 水印包围盒（当前图层，原图坐标，未旋转）：[x,y,w,h]；信息卡布局不支持画布拖拽
 function wmBox(){
   const wm = state.wm, pic = state.pic;
-  if (!pic) return null;
+  if (!pic || wm.layout !== 'single') return null;
   let w, h;
   if (wm.type === 'text'){
     const ctx = canvas.getContext('2d');
@@ -1018,6 +1132,8 @@ function wmBox(){
     for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
     ctx.restore();
     h = wm.size * 1.15 * lines.length;
+  } else if (wm.type === 'icon'){
+    w = h = wm.iconSize;
   } else {
     const logo = wm.logoImg;
     if (!logo) return null;
@@ -1029,111 +1145,112 @@ function wmBox(){
   return [x, y, w, h];
 }
 
-function paintWatermark(ctx, W, H){
-  const wm = state.wm;
-  const alpha = wm.alpha / 100;
+/* 动态数据源：EXIF 惰性缓存（ensureExifSum 完成后自动重绘） */
+function wmData(){
+  const im = state.images[state.cur];
+  const exifSum = (im && im.exifSum) || {};
+  return { now: new Date(), exifTime: exifSum.time || '', exifCoord: exifSum.coord || '',
+    fileName: im ? String(im.name || '').replace(/\.[^.]+$/, '') : '', index: state.cur + 1 };
+}
+async function ensureExifSum(im){
+  if (!im || !im.file || im.exifSum) return;
+  im.exifSum = { time: '', coord: '' };
+  try {
+    await ensureExifLib();
+    const tags = await exifRead(im);
+    im.exifSum = WMC.exifPunch(tags);
+  } catch(e){ /* 保持空：无 EXIF 显示 --，不编造 */ }
+  if (state.images[state.cur] === im) render();
+}
+
+/* 单图层绘制：type text/icon/image × layout single/tile/corner/card */
+function paintLayer(ctx, W, H, L, data){
+  if (!L || L.visible === false) return;
   const margin = Math.min(W, H) * .03;
 
-  /* 文字单元绘制（lines 居中于 x,y 为左上角的包围盒） */
-  const paintText = (x, y, rotDeg) => {
-    const lines = wm.text.split('\n');
-    const size = wm.size, lineH = size * 1.15;
-    const th = lineH * lines.length;
-    const rot = (rotDeg == null ? wm.rotate : rotDeg) * Math.PI / 180;
-    const offY = -((lines.length - 1) * lineH) / 2;
-    ctx.save();
-    ctx.translate(x + tw / 2, y + th / 2);
-    ctx.rotate(rot);
-    lines.forEach((l, i) => {
-      const ly = offY + i * lineH;
-      if (wm.stroke > 0) ctx.strokeText(l, 0, ly);
-      ctx.fillText(l, 0, ly);
-    });
-    ctx.restore();
-  };
-  /* Logo 单元绘制 */
-  const paintLogo = (x, y, rotDeg, lw, lh) => {
-    const rot = (rotDeg == null ? wm.logoRotate : rotDeg) * Math.PI / 180;
-    ctx.save();
-    ctx.translate(x + lw / 2, y + lh / 2);
-    ctx.rotate(rot);
-    ctx.drawImage(wm.logoImg, -lw / 2, -lh / 2, lw, lh);
-    ctx.restore();
-  };
+  /* 信息卡：内容来自 L.card.rows（行值经 token 解析），与图层类型无关 */
+  if (L.layout === 'card'){
+    const card = L.card || mkCard();
+    const rows = (card.rows || [])
+      .map(r => ({ icon: r.icon || null, label: r.label || '', value: WMC.resolveTokens(r.value || '', data) }))
+      .filter(r => String(r.value).trim() !== '' || r.label);
+    if (rows.length) WMC.paintCard(ctx, W, H, { corner: card.corner || 'br', bg: card.bg || 'dark',
+      bgAlpha: card.bgAlpha == null ? 62 : card.bgAlpha, fontSize: card.fontSize || 22, radius: 8, rows });
+    return;
+  }
 
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.font = `600 ${wm.size}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+  ctx.globalAlpha = (L.alpha == null ? 60 : L.alpha) / 100;
+  const text = L.type === 'text' ? WMC.resolveTokens(L.text || '', data) : '';
+  const lines = (text || ' ').split('\n');
+  ctx.font = `600 ${L.size}px "Segoe UI", "Microsoft YaHei", sans-serif`;
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  ctx.fillStyle = wm.color;
-  ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = wm.stroke;
+  ctx.fillStyle = L.color;
+  ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = L.stroke || 0;
   let tw = 0;
-  for (const l of (wm.text || ' ').split('\n')) tw = Math.max(tw, ctx.measureText(l).width);
-  const th = wm.size * 1.15 * (wm.text || ' ').split('\n').length;
+  for (const l of lines) tw = Math.max(tw, ctx.measureText(l).width);
+  const th = L.size * 1.15 * lines.length;
 
-  /* 主层 */
-  if (wm.type === 'text'){
-    if (wm.text.trim()){
-      if (wm.layout === 'single'){
-        paintText(wm.posX * Math.max(0, W - tw), wm.posY * Math.max(0, H - th));
-      } else {
-        ctx.save();
-        ctx.translate(W/2, H/2); ctx.rotate(wm.rotate * Math.PI / 180);
-        const diag = Math.sqrt(W*W + H*H);
-        const densityScale = (11 - wm.density) / 5;
-        const stepX = Math.max(tw * .3, (tw + wm.gapX) * densityScale);
-        const stepY = Math.max(th * .3, (th + wm.gapY) * densityScale);
-        let row = 0;
-        for (let y = -diag/2 - th; y < diag/2 + th; y += stepY, row++){
-          let col = 0;
-          for (let x = -diag/2 - tw; x < diag/2 + tw; x += stepX, col++){
-            const off = wmTileOffset(wm.tileMode, row, row * 131 + col + 1, stepX, stepY, wm.jitter, wm.rotJitter);
-            paintText(x + off.dx, y + off.dy, wm.rotate + off.dr);
-          }
-        }
-        ctx.restore();
-      }
-    }
-  } else {
-    const logo = wm.logoImg;
-    if (logo){
-      const lw = W * wm.logoScale / 100;
-      const lh = lw * ((logo.naturalHeight || logo.height) / (logo.naturalWidth || logo.width));
-      if (wm.layout === 'single'){
-        paintLogo(wm.posX * Math.max(0, W - lw), wm.posY * Math.max(0, H - lh), null, lw, lh);
-      } else {
-        ctx.save();
-        ctx.translate(W/2, H/2); ctx.rotate(wm.logoRotate * Math.PI / 180);
-        const diag = Math.sqrt(W*W + H*H);
-        const densityScale = (11 - wm.density) / 5;
-        const stepX = Math.max(lw * .3, (lw + wm.gapX) * densityScale);
-        const stepY = Math.max(lh * .3, (lh + wm.gapY) * densityScale);
-        let row = 0;
-        for (let y = -diag/2 - lh; y < diag/2 + lh; y += stepY, row++){
-          let col = 0;
-          for (let x = -diag/2 - lw; x < diag/2 + lw; x += stepX, col++){
-            const off = wmTileOffset(wm.tileMode, row, row * 131 + col + 1, stepX, stepY, wm.jitter, wm.rotJitter);
-            paintLogo(x + off.dx, y + off.dy, wm.logoRotate + off.dr, lw, lh);
-          }
-        }
-        ctx.restore();
-      }
-    }
+  let unitW = tw, unitH = th;
+  if (L.type === 'icon'){ unitW = unitH = L.iconSize || 48; }
+  else if (L.type === 'image'){
+    const logo = L.logoImg;
+    if (!logo){ ctx.restore(); return; }
+    unitW = W * L.logoScale / 100;
+    unitH = unitW * ((logo.naturalHeight || logo.height) / (logo.naturalWidth || logo.width));
   }
 
-  /* 副层（双层叠加）：另一类型以角标形式叠加 */
-  if (wm.dual){
-    if (wm.type === 'text' && wm.logoImg){
-      const lw = W * wm.logoScale / 100;
-      const lh = lw * ((wm.logoImg.naturalHeight || wm.logoImg.height) / (wm.logoImg.naturalWidth || wm.logoImg.width));
-      const [cx, cy] = wmCornerXY(wm.corner, W, H, lw, lh, margin);
-      paintLogo(cx, cy, null, lw, lh);
-    } else if (wm.type === 'image' && wm.text.trim()){
-      const [cx, cy] = wmCornerXY(wm.corner, W, H, tw, th, margin);
-      paintText(cx, cy);
+  const paintUnit = (x, y, rotDeg) => {
+    const rot = (rotDeg == null ? (L.type === 'image' ? L.logoRotate : L.rotate) : rotDeg) * Math.PI / 180;
+    ctx.save();
+    ctx.translate(x + unitW / 2, y + unitH / 2);
+    ctx.rotate(rot);
+    if (L.type === 'text'){
+      const lineH = L.size * 1.15;
+      const offY = -((lines.length - 1) * lineH) / 2;
+      lines.forEach((l, i) => {
+        const ly = offY + i * lineH;
+        if (L.stroke > 0) ctx.strokeText(l, 0, ly);
+        ctx.fillText(l, 0, ly);
+      });
+    } else if (L.type === 'icon'){
+      WMC.drawIcon(ctx, L.icon, 0, 0, unitW, L.color);
+    } else {
+      ctx.drawImage(L.logoImg, -unitW / 2, -unitH / 2, unitW, unitH);
     }
+    ctx.restore();
+  };
+
+  if (L.layout === 'single'){
+    paintUnit(L.posX * Math.max(0, W - unitW), L.posY * Math.max(0, H - unitH));
+  } else if (L.layout === 'corner'){
+    const [cx, cy] = wmCornerXY(L.corner, W, H, unitW, unitH, margin);
+    paintUnit(cx, cy);
+  } else {                                    /* tile：平铺满图 */
+    ctx.save();
+    ctx.translate(W / 2, H / 2); ctx.rotate((L.type === 'image' ? L.logoRotate : L.rotate) * Math.PI / 180);
+    const diag = Math.sqrt(W * W + H * H);
+    const densityScale = (11 - L.density) / 5;
+    const stepX = Math.max(unitW * .3, (unitW + L.gapX) * densityScale);
+    const stepY = Math.max(unitH * .3, (unitH + L.gapY) * densityScale);
+    let row = 0;
+    for (let y = -diag / 2 - unitH; y < diag / 2 + unitH; y += stepY, row++){
+      let col = 0;
+      for (let x = -diag / 2 - unitW; x < diag / 2 + unitW; x += stepX, col++){
+        const off = wmTileOffset(L.tileMode, row, row * 131 + col + 1, stepX, stepY, L.jitter, L.rotJitter);
+        paintUnit(x + off.dx, y + off.dy, (L.type === 'image' ? L.logoRotate : L.rotate) + off.dr);
+      }
+    }
+    ctx.restore();
   }
   ctx.restore();
+}
+
+function paintWatermark(ctx, W, H){
+  if (!state.wm.layers) initLayers();
+  pushLayer();                       // 当前图层镜像 → layers[cur]
+  const data = wmData();
+  for (const L of state.wm.layers) paintLayer(ctx, W, H, L, data);
 }
 
 /* 面板绑定：focus 时先入历史快照（保证撤销回到修改前），input 实时渲染 */
@@ -1143,6 +1260,16 @@ function wmRange(id, key, valId, fmt){
   el.addEventListener('input', () => {
     state.wm[key] = +el.value;
     if (valId) $(valId).textContent = fmt ? fmt(+el.value) : el.value;
+    pushLayer(); render();
+  });
+}
+function cardRange(id, key, valId, fmt){
+  const el = $(id);
+  el.addEventListener('focus', pushHistory);
+  el.addEventListener('input', () => {
+    if (!state.wm.card) state.wm.card = mkCard();
+    state.wm.card[key] = +el.value;
+    if (valId) $(valId).textContent = fmt ? fmt(+el.value) : el.value;
     render();
   });
 }
@@ -1150,34 +1277,50 @@ wmRange('wmSize','size','wmSizeV');
 wmRange('wmAlpha','alpha','wmAlphaV', v => v + '%');
 wmRange('wmRotate','rotate','wmRotateV', v => v + '°');
 wmRange('wmStroke','stroke','wmStrokeV');
+wmRange('wmIconSize','iconSize','wmIconSizeV');
+cardRange('wmCardBgAlpha','bgAlpha','wmCardBgAlphaV', v => v + '%');
+cardRange('wmCardSize','fontSize','wmCardSizeV');
 wmRange('logoScale','logoScale','logoScaleV', v => v + '%');
 wmRange('logoRotate','logoRotate','logoRotateV', v => v + '°');
 wmRange('wmDensity','density','wmDensityV', v => '×' + ((11 - v) / 5).toFixed(1));
 wmRange('wmGapX','gapX','wmGapXV');
 wmRange('wmGapY','gapY','wmGapYV');
+wmRange('wmJitter','jitter','wmJitterV', v => v + '%');
+wmRange('wmRotJitter','rotJitter','wmRotJitterV', v => v + '°');
 
 $('wmText').addEventListener('focus', pushHistory);
-$('wmText').addEventListener('input', () => { state.wm.text = $('wmText').value; render(); });
+$('wmText').addEventListener('input', () => { state.wm.text = $('wmText').value; pushLayer(); render(); });
 $('wmColor').addEventListener('focus', pushHistory);
-$('wmColor').addEventListener('input', () => { state.wm.color = $('wmColor').value; render(); });
+$('wmColor').addEventListener('input', () => { state.wm.color = $('wmColor').value; pushLayer(); render(); });
+
+/* 动态数据插入文字光标处 */
+$('wmTokenIns').onchange = () => {
+  const v = $('wmTokenIns').value;
+  if (!v) return;
+  pushHistory();
+  const ta = $('wmText');
+  const s = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+  const e = ta.selectionEnd == null ? s : ta.selectionEnd;
+  ta.value = ta.value.slice(0, s) + v + ta.value.slice(e);
+  state.wm.text = ta.value;
+  pushLayer(); render();
+  $('wmTokenIns').value = '';
+};
 
 $('wmType').querySelectorAll('button').forEach(b => b.onclick = () => {
   pushHistory();
   $('wmType').querySelectorAll('button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
   state.wm.type = b.dataset.v;
-  $('wmTextPanel').style.display = state.wm.type === 'text' ? '' : 'none';
-  $('wmImagePanel').style.display = state.wm.type === 'image' ? '' : 'none';
-  render();
+  pushLayer(); syncPanel(); render();
 });
 $('wmLayout').querySelectorAll('button').forEach(b => b.onclick = () => {
   pushHistory();
   $('wmLayout').querySelectorAll('button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
   state.wm.layout = b.dataset.v;
-  $('wmSingleWrap').style.display = state.wm.layout === 'single' ? '' : 'none';
-  $('wmTileWrap').style.display = state.wm.layout === 'tile' ? '' : 'none';
-  $('wmRandomWrap').style.display = state.wm.layout === 'tile' && state.wm.tileMode === 'random' ? '' : 'none';
+  if (state.wm.layout === 'card' && !state.wm.card) state.wm.card = mkCard();
+  pushLayer(); syncPanel();
   canvas.style.cursor = state.activeTool === 'watermark' && state.wm.layout === 'single' ? 'move' : 'crosshair';
   resetView(false);       // 布局切换同样保持全图视图
   render();
@@ -1185,53 +1328,252 @@ $('wmLayout').querySelectorAll('button').forEach(b => b.onclick = () => {
 $('logoInput').addEventListener('change', async () => {
   const f = $('logoInput').files[0];
   if (!f) return;
-  try { state.wm.logoImg = (await decode(f)).img; render(); }
+  try { state.wm.logoImg = (await decode(f)).img; pushLayer(); render(); }
   catch(e){ toast('Logo 无法解码，请更换图片'); }
   $('logoInput').value = '';
 });
 
-/* ── G-061 扩展：平铺样式 / 双层叠加 / 预设与模板 ── */
-wmRange('wmJitter','jitter','wmJitterV', v => v + '%');
-wmRange('wmRotJitter','rotJitter','wmRotJitterV', v => v + '°');
+/* ── G-061/G-071：平铺样式 / 角标 ── */
 $('wmTileMode').querySelectorAll('button').forEach(b => b.onclick = () => {
   pushHistory();
   $('wmTileMode').querySelectorAll('button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
   state.wm.tileMode = b.dataset.v;
   $('wmRandomWrap').style.display = state.wm.tileMode === 'random' ? '' : 'none';
-  render();
-});
-$('wmDual').addEventListener('change', () => {
-  pushHistory();
-  state.wm.dual = $('wmDual').checked;
-  $('wmDualWrap').style.display = state.wm.dual ? '' : 'none';
-  render();
+  pushLayer(); render();
 });
 $('wmCorner').querySelectorAll('button').forEach(b => b.onclick = () => {
   pushHistory();
   $('wmCorner').querySelectorAll('button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
   state.wm.corner = b.dataset.v;
-  render();
+  pushLayer(); render();
 });
 
-/* 场景预设（docs/35 §场景类） */
-const WM_PRESETS = {
-  anti: { label: '防盗平铺', wm: { type: 'text', text: '未经授权 禁止转载', size: 34, color: '#bfbfbf', alpha: 28, rotate: -30, stroke: 0, layout: 'tile', tileMode: 'brick', density: 6, gapX: 220, gapY: 180, jitter: 14, rotJitter: 0, dual: false } },
-  copy: { label: '版权角标', wm: { type: 'text', text: '© 某某工作室', size: 40, color: '#ffffff', alpha: 85, rotate: 0, stroke: 3, layout: 'single', posX: .98, posY: .97, dual: false } },
-  proof: { label: '样稿水印', wm: { type: 'text', text: 'PROOF 样稿', size: 60, color: '#9aa0a6', alpha: 22, rotate: -25, stroke: 0, layout: 'tile', tileMode: 'random', density: 5, gapX: 320, gapY: 260, jitter: 22, rotJitter: 6, dual: false } },
-  work: { label: '内部存档', wm: { type: 'text', text: '内部资料 · 存档用', size: 32, color: '#1f2937', alpha: 70, rotate: 0, stroke: 0, layout: 'single', posX: .02, posY: .02, dual: false } },
-};
-$('wmPresets').querySelectorAll('button').forEach(b => b.onclick = () => {
+/* ── 信息卡（打卡水印：手动输入 + 动态数据两用） ── */
+const ICON_LABEL = { clock: '时钟', pin: '定位', lock: '锁', shield: '盾牌', camera: '相机', calendar: '日历', check: '对勾', stamp: '编号章' };
+function buildIconGrid(){
+  const box = $('wmIconGrid');
+  box.innerHTML = '';
+  WMC.ICONS.forEach(n => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.title = ICON_LABEL[n]; b.dataset.v = n;
+    const c = document.createElement('canvas'); c.width = 22; c.height = 22;
+    WMC.drawIcon(c.getContext('2d'), n, 11, 11, 17, '#334155');
+    b.appendChild(c);
+    b.onclick = () => { pushHistory(); state.wm.icon = n; pushLayer(); syncPanel(); render(); };
+    box.appendChild(b);
+  });
+}
+function syncIconGrid(){
+  $('wmIconGrid').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === state.wm.icon));
+}
+buildIconGrid();
+
+function wmCardRowNode(row, i){
+  const div = document.createElement('div');
+  div.className = 'wm-card-row';
+  const iconSel = document.createElement('select');
+  iconSel.innerHTML = '<option value="">无图标</option>' + WMC.ICONS.map(n => '<option value="' + n + '">' + ICON_LABEL[n] + '</option>').join('');
+  iconSel.value = row.icon || '';
+  iconSel.onchange = () => { pushHistory(); row.icon = iconSel.value || null; render(); };
+  const label = document.createElement('input');
+  label.type = 'text'; label.placeholder = '标签'; label.value = row.label || ''; label.style.maxWidth = '64px';
+  label.addEventListener('focus', pushHistory);
+  label.oninput = () => { row.label = label.value; render(); };
+  const val = document.createElement('input');
+  val.type = 'text'; val.placeholder = '内容（可含 {动态数据}）'; val.value = row.value || '';
+  val.addEventListener('focus', pushHistory);
+  val.oninput = () => { row.value = val.value; render(); };
+  const tok = document.createElement('select');
+  tok.title = '插入动态数据';
+  tok.innerHTML = '<option value="">⌄</option>' + WMC.TOKENS.map(t => '<option value="{' + t + '}">' + t + '</option>').join('');
+  tok.onchange = () => {
+    if (!tok.value) return;
+    pushHistory();
+    row.value = (row.value ? row.value.replace(/\s+$/, '') + ' ' : '') + tok.value;
+    val.value = row.value;
+    render();
+    tok.value = '';
+  };
+  const del = document.createElement('button');
+  del.type = 'button'; del.className = 'del'; del.textContent = '×'; del.title = '删除此行';
+  del.onclick = () => { pushHistory(); state.wm.card.rows.splice(i, 1); syncCardRows(); render(); };
+  div.append(iconSel, label, val, tok, del);
+  return div;
+}
+function syncCardRows(){
+  const box = $('wmCardRows');
+  box.innerHTML = '';
+  const card = state.wm.card;
+  if (!card) return;
+  (card.rows || []).forEach((r, i) => box.appendChild(wmCardRowNode(r, i)));
+}
+$('wmCardRowAdd').onclick = () => {
   pushHistory();
-  const p = WM_PRESETS[b.dataset.p];
-  Object.assign(state.wm, p.wm);
-  syncPanel();
-  render();
-  toast('已套用预设：' + p.label);
-});
+  if (!state.wm.card) state.wm.card = mkCard();
+  state.wm.card.rows.push(mkCardRow(null, '', ''));
+  syncCardRows(); render();
+};
+function bindCardSeg(id, key){
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    pushHistory();
+    if (!state.wm.card) state.wm.card = mkCard();
+    state.wm.card[key] = b.dataset.v;
+    syncSeg(id, b.dataset.v);
+    render();
+  });
+}
+bindCardSeg('wmCardBg', 'bg');
+bindCardSeg('wmCardCorner', 'corner');
 
-/* 我的模板（localStorage） */
+/* ── 场景库（docs/39 §4.5a：保密溯源/版权防盗 P0 网页端主打，打卡记录手动版） ── */
+function sceneLayer(over){
+  const L = mkLayer(over.type || 'text');
+  WM_FIELDS.forEach(k => { if (over[k] !== undefined) L[k] = over[k]; });
+  return L;
+}
+const WM_SCENES = [
+  { fam: '🔒 保密溯源', items: [
+    { label: '密级平铺', layers: () => [
+      sceneLayer({ text: '机密 · 未经授权禁止外传', size: 34, color: '#bfbfbf', alpha: 26, rotate: -30, layout: 'tile', tileMode: 'brick', density: 6, gapX: 220, gapY: 180, jitter: 12 }),
+      sceneLayer({ text: '编号 {文件名}-{序号}  {当前日期}', size: 24, color: '#1f2937', alpha: 80, rotate: 0, stroke: 0, layout: 'corner', corner: 'tr' }),
+    ] },
+    { label: '外发溯源', layers: () => [
+      sceneLayer({ text: '外发资料 · 请勿转发', size: 34, color: '#bfbfbf', alpha: 24, rotate: -30, layout: 'tile', tileMode: 'grid' }),
+      sceneLayer({ text: '接收方：______  {当前日期}', size: 24, color: '#1f2937', alpha: 80, layout: 'corner', corner: 'br' }),
+    ] },
+    { label: '报表截图防护', layers: () => [
+      sceneLayer({ text: '内部数据 · 截图留痕', size: 30, color: '#9aa0a6', alpha: 16, rotate: -25, layout: 'tile', tileMode: 'random', jitter: 18 }),
+    ] },
+  ] },
+  { fam: '🎨 版权防盗', items: [
+    { label: '电商防盗图', layers: () => [
+      sceneLayer({ text: '某某小店出品 · 盗图必究', size: 30, color: '#ffffff', alpha: 75, rotate: 0, stroke: 3, layout: 'corner', corner: 'br' }),
+    ] },
+    { label: '素材预览 PROOF', layers: () => [
+      sceneLayer({ text: 'PROOF 样稿', size: 60, color: '#9aa0a6', alpha: 22, rotate: -25, layout: 'tile', tileMode: 'random', density: 5, gapX: 320, gapY: 260, jitter: 22, rotJitter: 6 }),
+    ] },
+    { label: '摄影版权', layers: () => [
+      sceneLayer({ text: '© 摄影师姓名 2026', size: 26, color: '#ffffff', alpha: 70, rotate: 0, stroke: 2, layout: 'single', posX: .98, posY: .97 }),
+    ] },
+  ] },
+  { fam: '📍 打卡记录（手动编辑时间/定位，手机端 /checkin/ 可拍照自动）', items: [
+    { label: '打卡信息卡', layers: () => [
+      sceneLayer({ layout: 'card', alpha: 100, card: { corner: 'br', bg: 'dark', bgAlpha: 62, fontSize: 22, rows: [
+        mkCardRow('pin', '定位', '深圳市南山区 · 请编辑'),
+        mkCardRow('clock', '时间', '{当前时间}'),
+        mkCardRow(null, '人员', '张三'),
+        mkCardRow(null, '备注', ''),
+      ] } }),
+      sceneLayer({ text: '打卡记录 · 请勿伪造', size: 26, color: '#bfbfbf', alpha: 14, rotate: -30, layout: 'tile', tileMode: 'random', jitter: 16 }),
+    ] },
+    { label: '旅行打卡', layers: () => [
+      sceneLayer({ layout: 'card', alpha: 100, card: { corner: 'bl', bg: 'dark', bgAlpha: 55, fontSize: 20, rows: [
+        mkCardRow('pin', '地点', '请编辑地点'),
+        mkCardRow('clock', '时间', '{EXIF时间}'),
+      ] } }),
+    ] },
+  ] },
+  { fam: '⚙ 通用（原预设迁移）', items: [
+    { label: '防盗平铺', layers: () => [
+      sceneLayer({ text: '未经授权 禁止转载', size: 34, color: '#bfbfbf', alpha: 28, rotate: -30, stroke: 0, layout: 'tile', tileMode: 'brick', density: 6, gapX: 220, gapY: 180, jitter: 14, rotJitter: 0 }),
+    ] },
+    { label: '版权角标', layers: () => [
+      sceneLayer({ text: '© 某某工作室', size: 40, color: '#ffffff', alpha: 85, rotate: 0, stroke: 3, layout: 'single', posX: .98, posY: .97 }),
+    ] },
+    { label: '内部存档', layers: () => [
+      sceneLayer({ text: '内部资料 · 存档用', size: 32, color: '#1f2937', alpha: 70, rotate: 0, stroke: 0, layout: 'single', posX: .02, posY: .02 }),
+    ] },
+  ] },
+];
+function buildScenes(){
+  const box = $('wmScenes');
+  box.innerHTML = '';
+  WM_SCENES.forEach(fam => {
+    const lab = document.createElement('div');
+    lab.className = 'wm-fam'; lab.textContent = fam.fam;
+    const chips = document.createElement('div');
+    chips.className = 'wm-chips';
+    fam.items.forEach(it => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'wm-chip'; b.textContent = it.label;
+      b.onclick = () => {
+        pushHistory(); pushLayer();
+        state.wm.layers = it.layers();
+        state.wm.cur = 0;
+        pullLayer(); syncPanel(); render();
+        toast('已套用场景：' + it.label);
+      };
+      chips.appendChild(b);
+    });
+    box.append(lab, chips);
+  });
+}
+buildScenes();
+
+/* ── 图层列表：显隐 / 排序 / 删除 / 选中 ── */
+function layerSummary(L){
+  if (L.layout === 'card') return '信息卡 · ' + ((L.card && L.card.rows || []).length) + ' 行';
+  if (L.type === 'text') return '文字 · ' + String(L.text || '').slice(0, 14).replace(/\n/g, ' ');
+  if (L.type === 'icon') return '图标 · ' + (ICON_LABEL[L.icon] || L.icon);
+  return '图片 · ' + (L.logoImg ? 'Logo' : '未选图片');
+}
+function syncLayerList(){
+  const box = $('wmLayerList');
+  box.innerHTML = '';
+  state.wm.layers.forEach((L, i) => {
+    const row = document.createElement('div');
+    row.className = 'wm-layer' + (i === state.wm.cur ? ' on' : '');
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-label', '图层 ' + (i + 1) + '：' + layerSummary(L));
+    const eye = document.createElement('button');
+    eye.type = 'button'; eye.className = 'op' + (L.visible === false ? ' off' : '');
+    eye.textContent = L.visible === false ? '🚫' : '👁'; eye.title = '显示/隐藏该图层';
+    eye.onclick = e => { e.stopPropagation(); pushHistory(); L.visible = L.visible === false; if (i === state.wm.cur) state.wm.visible = L.visible; syncLayerList(); render(); };
+    const nm = document.createElement('span');
+    nm.className = 'nm'; nm.textContent = layerSummary(L);
+    const move = dir => {
+      const j = i + dir;
+      if (j < 0 || j >= state.wm.layers.length) return;
+      pushHistory(); pushLayer();
+      const [x] = state.wm.layers.splice(i, 1);
+      state.wm.layers.splice(j, 0, x);
+      if (state.wm.cur === i) state.wm.cur = j; else if (state.wm.cur === j) state.wm.cur = i;
+      pullLayer(); syncPanel(); render();
+    };
+    const up = document.createElement('button');
+    up.type = 'button'; up.className = 'op'; up.textContent = '↑'; up.title = '上移（先绘制）';
+    up.onclick = e => { e.stopPropagation(); move(-1); };
+    const dn = document.createElement('button');
+    dn.type = 'button'; dn.className = 'op'; dn.textContent = '↓'; dn.title = '下移（后绘制）';
+    dn.onclick = e => { e.stopPropagation(); move(1); };
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'op'; del.textContent = '×'; del.title = '删除图层';
+    del.onclick = e => {
+      e.stopPropagation();
+      if (state.wm.layers.length <= 1){ toast('至少保留一个图层'); return; }
+      pushHistory(); pushLayer();
+      state.wm.layers.splice(i, 1);
+      if (state.wm.cur >= state.wm.layers.length) state.wm.cur = state.wm.layers.length - 1;
+      else if (state.wm.cur > i) state.wm.cur--;
+      pullLayer(); syncPanel(); render();
+    };
+    row.onclick = () => { if (i === state.wm.cur) return; pushLayer(); state.wm.cur = i; pullLayer(); syncPanel(); render(); };
+    row.append(eye, nm, up, dn, del);
+    box.appendChild(row);
+  });
+}
+$('wmLayerAdd').onclick = () => {
+  pushHistory(); pushLayer();
+  state.wm.layers.push(mkLayer('text'));
+  state.wm.cur = state.wm.layers.length - 1;
+  pullLayer(); syncPanel(); render();
+  toast('已添加图层');
+};
+
+/* 我的模板（localStorage）——G-071 起保存整组图层；旧版单层模板读取时自动迁移 */
 const WM_TPL_KEY = 'studio-wm-templates-v1';
 function wmTpls(){
   try { return JSON.parse(localStorage.getItem(WM_TPL_KEY)) || []; } catch(e){ return []; }
@@ -1246,8 +1588,10 @@ function wmTplRefresh(){
 $('wmTplSave').onclick = () => {
   const name = prompt('模板名称：', '我的水印');
   if (!name) return;
+  pushLayer();
   const tpls = wmTpls();
-  tpls.push({ name: name.trim().slice(0, 20), wm: { ...state.wm, logoImg: null } });
+  const layers = JSON.parse(JSON.stringify(state.wm.layers, (k, v) => v instanceof HTMLImageElement ? null : v));
+  tpls.push({ name: name.trim().slice(0, 20), wm: { cur: 0, layers } });
   try { localStorage.setItem(WM_TPL_KEY, JSON.stringify(tpls)); } catch(e){ toast('模板保存失败（存储空间不足）'); return; }
   wmTplRefresh();
   $('wmTplSel').value = String(tpls.length - 1);
@@ -1269,27 +1613,35 @@ $('wmTplSel').onchange = () => {
   if (isNaN(i)) return;
   const t = wmTpls()[i];
   if (!t) return;
-  pushHistory();
-  const logo = state.wm.logoImg;
-  Object.assign(state.wm, t.wm);
-  state.wm.logoImg = logo;          // 模板不带 Logo 图片，保留当前
-  syncPanel();
-  render();
+  pushHistory(); pushLayer();
+  let layers;
+  if (t.wm && t.wm.layers){
+    layers = t.wm.layers;
+  } else {
+    layers = migrateWmToLayers(t.wm || {});   // 旧版模板自动迁移
+  }
+  state.wm.layers = JSON.parse(JSON.stringify(layers));
+  state.wm.cur = Math.min(t.wm.cur || 0, state.wm.layers.length - 1);
+  pullLayer(); syncPanel(); render();
   toast('已套用模板：' + t.name);
 };
 wmTplRefresh();
 
-/* 撤销后面板值回写 */
+/* 撤销/套用后面板值回写 */
 function syncSeg(id, v){ $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 function syncPanel(){
   const wm = state.wm;
-  $('wmText').value = wm.text;
-  $('wmColor').value = wm.color;
+  const card = wm.card || {};
+  $('wmText').value = wm.text || '';
+  $('wmColor').value = wm.color || '#bfbfbf';
   const set = (id, valId, v, fmt) => { $(id).value = v; if (valId) $(valId).textContent = fmt ? fmt(v) : v; };
   set('wmSize','wmSizeV',wm.size);
   set('wmAlpha','wmAlphaV',wm.alpha, v => v + '%');
   set('wmRotate','wmRotateV',wm.rotate, v => v + '°');
   set('wmStroke','wmStrokeV',wm.stroke);
+  set('wmIconSize','wmIconSizeV',wm.iconSize);
+  set('wmCardBgAlpha','wmCardBgAlphaV', card.bgAlpha == null ? 62 : card.bgAlpha, v => v + '%');
+  set('wmCardSize','wmCardSizeV', card.fontSize || 22);
   set('logoScale','logoScaleV',wm.logoScale, v => v + '%');
   set('logoRotate','logoRotateV',wm.logoRotate, v => v + '°');
   set('wmDensity','wmDensityV',wm.density, v => '×' + ((11 - v) / 5).toFixed(1));
@@ -1301,13 +1653,22 @@ function syncPanel(){
   syncSeg('wmLayout', wm.layout);
   syncSeg('wmTileMode', wm.tileMode);
   syncSeg('wmCorner', wm.corner);
-  $('wmTextPanel').style.display = wm.type === 'text' ? '' : 'none';
-  $('wmImagePanel').style.display = wm.type === 'image' ? '' : 'none';
+  syncSeg('wmCardBg', card.bg || 'dark');
+  syncSeg('wmCardCorner', card.corner || 'br');
+  syncIconGrid();
+  const isCard = wm.layout === 'card';
+  $('wmType').style.display = isCard ? 'none' : '';
+  $('wmTextPanel').style.display = (!isCard && wm.type === 'text') ? '' : 'none';
+  $('wmIconPanel').style.display = (!isCard && wm.type === 'icon') ? '' : 'none';
+  $('wmImagePanel').style.display = (!isCard && wm.type === 'image') ? '' : 'none';
+  $('wmAlpha').closest('.row').style.display = isCard ? 'none' : '';
   $('wmSingleWrap').style.display = wm.layout === 'single' ? '' : 'none';
   $('wmTileWrap').style.display = wm.layout === 'tile' ? '' : 'none';
+  $('wmCornerWrap').style.display = wm.layout === 'corner' ? '' : 'none';
+  $('wmCardWrap').style.display = isCard ? '' : 'none';
   $('wmRandomWrap').style.display = wm.layout === 'tile' && wm.tileMode === 'random' ? '' : 'none';
-  $('wmDual').checked = !!wm.dual;
-  $('wmDualWrap').style.display = wm.dual ? '' : 'none';
+  if (isCard) syncCardRows();
+  syncLayerList();
   canvas.style.cursor = state.activeTool === 'watermark' && wm.layout === 'single' ? 'move' : 'crosshair';
 }
 
@@ -1526,9 +1887,9 @@ $('rsApplyBtn').onclick = () => {
   toast(`已调整为 ${w}×${h}`);
 };
 
-/* ── 撤销栈（快照含选区与水印参数，上限 30 步） ── */
+/* ── 撤销栈（快照含选区与整组图层，上限 30 步；Image 元素不入快照） ── */
 function pushHistory(){
-  state.history.push(JSON.stringify({ sels: state.sels, wm: { ...state.wm, logoImg: null } }));
+  state.history.push(JSON.stringify({ sels: state.sels, wm: state.wm }, (k, v) => v instanceof HTMLImageElement ? null : v));
   if (state.history.length > 30) state.history.shift();
   updateButtons();
 }
@@ -1539,6 +1900,9 @@ function undo(){
   const logo = state.wm.logoImg;
   Object.assign(state.wm, snap.wm);
   state.wm.logoImg = logo;           // 图片对象不入快照，保留当前
+  (state.wm.layers || []).forEach(L => {   // 图层里的图片引用同样不入快照
+    if (L.type === 'image' && (!L.logoImg || !L.logoImg.naturalWidth)) L.logoImg = (logo && logo.naturalWidth) ? logo : null;
+  });
   state.selActive = null;
   syncPanel();
   render(); renderSelList(); updateButtons();

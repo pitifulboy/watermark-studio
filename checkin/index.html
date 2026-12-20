@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  打卡水印相机（工单 G-072，docs/39 §6）
+  ─────────────────────────────────────────
+  版本:  v1.0.0 (2026-12-20)
+  定位:  手机端主打——拍照/选图后给照片补打"打卡信息卡"水印：
+         时间/定位双模式（照片 EXIF 自动生成 + 手动编辑），项目/人员/备注手填，
+         可选防盗平铺底；导出 PNG/JPEG/批量 ZIP / 系统分享。
+  架构:  单页零首屏依赖；exif.min.js / jszip.min.js 惰性注入；
+         信息卡与平铺底绘制复用共享核心 vendor/wm-card-core.js（与 studio 双端同源）；
+         >12MP 照片自动降采样（iOS Safari 画布上限）；HEIC 检测提示走相册/拍照路径。
+  说明:  事后补打水印，非防篡改取证工具（FAQ 注明）。
+-->
+<meta name="description" content="免费在线打卡水印相机：拍照或选图后自动读取照片拍摄时间与 GPS 定位生成打卡水印，也可手动编辑时间和地点；支持项目、人员、备注字段，水印相机式半透明信息卡，可选防盗平铺底。导出 PNG/JPEG、批量 ZIP、直接分享到微信。全部浏览器本地处理，照片不上传。">
+<title>打卡水印相机 - 拍照时间地点水印 自动生成可手动编辑 | AI打工人工具箱</title>
+<meta name="keywords" content="打卡水印,水印相机,拍照水印,时间地点水印,照片加时间水印,定位水印,外勤打卡,工程打卡,物业巡检,取证拍照,图片加水印,在线水印工具">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/checkin/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="打卡水印相机 - 拍照时间地点水印 自动生成可手动编辑 | AI打工人工具箱">
+<meta property="og:description" content="拍照/选图自动读取拍摄时间与 GPS 定位生成打卡信息卡水印，时间地点可手动编辑，项目/人员/备注自由组合，导出 PNG/JPEG/ZIP 或直接分享，全部本机处理。">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f1f4f9;--card:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+    --primary:#2563eb;--primary-dark:#1d4ed8;--primary-soft:#eff4ff;
+    --danger:#dc2626;--warn:#d97706;--ok:#16a34a;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  a{color:var(--primary);text-decoration:none}
+  button{font-family:inherit}
+  .skip-link{position:absolute;left:-9999px}
+  .skip-link:focus{left:12px;top:12px;background:#fff;padding:6px 12px;border-radius:6px;z-index:99}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px}
+  header .back{font-size:13px;color:var(--muted);flex-shrink:0}
+  header h1{font-size:17px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tagline{font-size:12px;color:var(--muted);padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+  main{max-width:720px;margin:0 auto;padding:12px 12px 40px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+  .card h2{font-size:15px;font-weight:700;margin:0 0 10px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.6}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.pri{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+  .btn.pri:disabled{background:#93b4f5;border-color:#93b4f5}
+  .btn.big{width:100%;padding:13px;font-size:15px}
+  .btn-row{display:flex;gap:10px}
+  .btn-row .btn{flex:1}
+  input[type=text],select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;color:var(--ink);background:#fff;width:100%}
+  input[type=range]{width:100%}
+  .row{display:flex;align-items:center;gap:10px;margin:9px 0}
+  .row>label{flex-shrink:0;width:88px;font-size:13px;color:var(--muted)}
+  .row .val{flex-shrink:0;font-size:12px;color:var(--muted);width:44px;text-align:right}
+  .seg{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{flex:1;border:none;background:var(--card);padding:8px 6px;font-size:13px;cursor:pointer;color:var(--ink);min-width:56px}
+  .seg button.on{background:var(--primary);color:#fff;font-weight:600}
+  .exif-hint{font-size:12px;margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--primary-soft);color:var(--primary-dark);line-height:1.6}
+  .exif-hint.warn{background:#fef2f2;color:var(--danger)}
+  #shot{width:100%;border-radius:10px;border:1px solid var(--line);display:block;background:#e2e8f0}
+  .thumbs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
+  .thumbs .th{flex-shrink:0;width:52px;height:52px;border-radius:8px;border:2px solid transparent;overflow:hidden;cursor:pointer;position:relative}
+  .thumbs .th.on{border-color:var(--primary)}
+  .thumbs .th img{width:100%;height:100%;object-fit:cover;display:block}
+  .field{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+  .field .fhead{display:flex;align-items:center;gap:8px}
+  .field .fhead .nm{font-weight:600;font-size:13.5px;flex:1;min-width:0}
+  .field .fhead .sw{position:relative;width:38px;height:22px;flex-shrink:0}
+  .field .fhead .sw input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+  .field .fhead .sw i{position:absolute;inset:0;border-radius:11px;background:#cbd5e1;transition:.15s;pointer-events:none}
+  .field .fhead .sw i::after{content:'';position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+  .field .fhead .sw input:checked + i{background:var(--primary)}
+  .field .fhead .sw input:checked + i::after{left:18px}
+  .field .fbody{margin-top:8px}
+  .field .fbody .mode-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+  .field .fbody .mode-row select{width:auto;flex:1;min-width:0}
+  .field .fbody input[type=text]{margin-top:0}
+  .empty{text-align:center;color:var(--muted);padding:36px 12px;font-size:14px;line-height:1.8}
+  .empty .big{font-size:38px;margin-bottom:8px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:rgba(15,23,42,.92);color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:86vw}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .gmask{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:50;display:none}
+  @media print{.guide-ov,#guideBtn{display:none!important}}
+  @media print{.gmask,#gbubble{display:none!important}}
+  .gmask.show{display:block}
+  .gbubble{position:fixed;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:14px;z-index:51;max-width:300px;display:none}
+  .gbubble.show{display:block}
+  .gbubble h3{font-size:14px;margin:0 0 6px}
+  .gbubble p{font-size:12.5px;color:var(--muted);line-height:1.7}
+  .gbubble .gfoot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--muted)}
+  .gbubble .gfoot button{border:none;background:var(--primary);color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:12.5px}
+  .gbubble .gfoot .skip{background:none;color:var(--muted)}
+  section.faq{max-width:720px;margin:0 auto;padding:0 16px 30px}
+  section.faq h2{font-size:17px;margin:0 0 12px}
+  section.faq h3{font-size:14px;margin:16px 0 4px}
+  section.faq p{font-size:13px;line-height:1.7;color:var(--muted)}
+  @media (min-width:760px){
+    main{padding-top:20px}
+    body{font-size:14.5px}
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header>
+  <a class="back" href="../">&lt; 返回工具箱</a>
+  <h1>打卡水印相机</h1>
+  <button class="btn" id="guideBtn" style="padding:6px 10px;font-size:12.5px" aria-label="打开使用引导">? 使用引导</button>
+</header>
+<div class="tagline">拍照自动生成时间/定位水印 · 手动编辑两用 · 本机处理不上传</div>
+
+<main id="main">
+  <div class="card" id="importCard">
+    <h2>1 · 拍照或选图</h2>
+    <div class="btn-row">
+      <button class="btn pri big" id="shotBtn">📷 拍照打卡</button>
+      <button class="btn big" id="pickBtn">🖼 从相册选择</button>
+    </div>
+    <input type="file" id="shotInput" accept="image/*" capture="environment" hidden>
+    <input type="file" id="pickInput" accept="image/*" multiple hidden>
+    <div class="hint" style="margin-top:8px">拍照直接调起相机；相册可多选。iPhone 相册照片自动转 JPEG；如从「文件」选择 HEIC 原始文件会提示转换。超过 1200 万像素的照片自动降采样以保证手机处理流畅。</div>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none">
+    <h2>2 · 预览（水印实时合成）</h2>
+    <canvas id="shot" alt="打卡照片预览"></canvas>
+    <div class="exif-hint" id="exifHint" style="display:none"></div>
+    <div class="thumbs" id="thumbs" hidden></div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn pri" id="saveBtn">💾 保存当前图</button>
+      <button class="btn" id="shareBtn" style="display:none">↗ 分享</button>
+      <button class="btn" id="zipBtn">📦 批量 ZIP</button>
+    </div>
+    <div class="hint" style="margin-top:8px">导出为 JPG（画质 92%）或 PNG；文件名自动带序号。分享按钮在手机浏览器里可直接发微信/存相册。</div>
+  </div>
+
+  <div class="card" id="fieldCard" style="display:none">
+    <h2>3 · 打卡信息（时间/定位自动 + 手动两用）</h2>
+    <div id="fields"></div>
+    <div class="hint">「自动」从照片 EXIF 读拍摄时间/GPS 定位（没有就退回当前时间或显示 --）；「手动」直接输入。每张照片分别读取，批量导出时各自带自己的时间定位。</div>
+  </div>
+
+  <div class="card">
+    <h2>4 · 信息卡样式</h2>
+    <div class="row"><label>卡位置</label>
+      <div class="seg" id="cardCorner" role="group" aria-label="信息卡位置">
+        <button data-v="tl">左上</button><button data-v="tr">右上</button>
+        <button data-v="bl">左下</button><button data-v="br" class="on">右下</button>
+      </div>
+    </div>
+    <div class="row"><label>卡底样式</label>
+      <div class="seg" id="cardBg" role="group" aria-label="卡底样式">
+        <button data-v="dark" class="on">深色底</button><button data-v="light">浅色底</button><button data-v="none">无底板</button>
+      </div>
+    </div>
+    <div class="row"><label for="cardSize">字号</label><input type="range" id="cardSize" min="14" max="60" value="22"><span class="val" id="cardSizeV">22</span></div>
+    <div class="row"><label for="cardAlpha">底板浓度</label><input type="range" id="cardAlpha" min="20" max="95" value="62"><span class="val" id="cardAlphaV">62%</span></div>
+  </div>
+
+  <div class="card">
+    <h2>5 · 防盗平铺底（可选）</h2>
+    <label class="hint" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0 0 4px"><input type="checkbox" id="tileOn">叠加半透明平铺文字（防一键去水印、截图传播留痕）</label>
+    <div id="tileWrap" style="display:none">
+      <div class="row"><label for="tileText">平铺文字</label><input type="text" id="tileText" value="打卡记录 · 请勿伪造"></div>
+      <div class="row"><label for="tileAlpha">浓度</label><input type="range" id="tileAlpha" min="5" max="40" value="14"><span class="val" id="tileAlphaV">14%</span></div>
+      <div class="row"><label>平铺样式</label>
+        <div class="seg" id="tileMode" role="group" aria-label="平铺样式">
+          <button data-v="grid">整齐</button><button data-v="brick" class="on">砖纹交错</button><button data-v="random">随机</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>说明</h2>
+    <div class="hint">本工具是「拍后补打水印」：时间优先取照片 EXIF 拍摄时间，定位取照片 EXIF GPS。若需要防篡改的取证级水印相机（拍照时加密指纹绑定），请使用专业取证类 App——本工具适合日常打卡留痕、巡检记录、外勤拜访等场景。所有处理均在你的浏览器内完成，照片不上传服务器。</div>
+  </div>
+</main>
+
+<section class="faq" aria-label="常见问题">
+  <h2>常见问题</h2>
+  <h3>时间和定位是自动的吗？可以手改吗？</h3>
+  <p>两用。默认「自动」：时间取照片 EXIF 拍摄时间（拍照那一刻，不是打开页面的时间），定位取照片 EXIF GPS 坐标；照片没有 GPS（截图、微信传图常见）时时间自动退回当前时间、定位显示 --，切「手动」直接输入任意时间和地点文字。</p>
+  <h3>为什么定位显示 --？</h3>
+  <p>照片本身没有 GPS 信息。常见于：截图、微信/QQ 传输过的图、关闭了相机定位权限的照片。可在手机系统设置里允许相机使用定位后重新拍摄，或直接手动填写地点文字。</p>
+  <h3>会泄露我的位置吗？</h3>
+  <p>不会上传。照片与 EXIF 解析全部在本机浏览器完成，导出文件由你自行保存或分享。若不想让定位出现在成品图上，把「定位」字段关掉或改成手动填写模糊地点即可。</p>
+  <h3>能批量处理吗？</h3>
+  <p>能。相册一次多选，逐张读取各自的 EXIF 时间定位，信息卡样式统一套用，「批量 ZIP」一键打包下载；手机上也可以用「分享」逐张发微信。</p>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="gmask" id="gmask"></div>
+<div class="gbubble" id="gbubble" role="dialog" aria-label="使用引导"></div>
+
+<script src="../vendor/wm-card-core.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2400); };
+
+/* ── 状态 ── */
+const MAX_MP = 12;                       // 降采样上限（百万像素）
+const STORE_KEY = 'checkin-cfg-v1';
+const DEF = {
+  card: { corner: 'br', bg: 'dark', bgAlpha: 62, fontSize: 22 },
+  fields: [
+    { key: 'loc',  icon: 'pin',   label: '定位', on: true,  mode: 'auto',   auto: '{EXIF坐标}', value: '请编辑定位' },
+    { key: 'time', icon: 'clock', label: '时间', on: true,  mode: 'auto',   auto: '{EXIF时间}', value: '请编辑时间' },
+    { key: 'proj', icon: null,    label: '项目', on: false, mode: 'manual', auto: '', value: '' },
+    { key: 'who',  icon: null,    label: '人员', on: true,  mode: 'manual', auto: '', value: '' },
+    { key: 'memo', icon: null,    label: '备注', on: false, mode: 'manual', auto: '', value: '' },
+  ],
+  tile: { on: false, text: '打卡记录 · 请勿伪造', alpha: 14, rotate: -30, tileMode: 'brick' },
+};
+let S = load();
+function load(){
+  try {
+    const j = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (j && j.fields) return Object.assign(JSON.parse(JSON.stringify(DEF)), j);
+  } catch(e){ /* 忽略 */ }
+  return JSON.parse(JSON.stringify(DEF));
+}
+function save(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ card: S.card, fields: S.fields, tile: S.tile })); } catch(e){ /* 忽略 */ }
+}
+
+const photos = [];    // { id, file, img, w, h, exifSum:{time,coord} }
+let cur = -1;
+let photoSeq = 0;
+
+/* ── 图片解码（>MAX_MP 百万像素降采样）+ HEIC 检测 ── */
+async function decodePhoto(file){
+  const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const brand = WMC.heicBrand(buf);
+  if (WMC.isHeicName(file.name) || brand === 'heic' || brand === 'heix' || brand === 'hevc' || brand === 'mif1'){
+    throw new Error('HEIC');
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    let img;
+    if (window.createImageBitmap){
+      const bmp = await createImageBitmap(file);
+      img = bmp;
+    } else {
+      img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => rej(new Error('decode'));
+        im.src = url;
+      });
+    }
+    const ow = img.width, oh = img.height;
+    const mp = ow * oh / 1e6;
+    if (mp > MAX_MP){
+      const k = Math.sqrt(MAX_MP / mp);
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(ow * k); cv.height = Math.round(oh * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      if (img.close) img.close();
+      img = cv;
+      toast('照片 ' + ow + '×' + oh + ' 较大，已降采样到 ' + cv.width + '×' + cv.height);
+    }
+    return { img, w: img.width, h: img.height };
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+}
+
+/* ── EXIF 惰性读取 ── */
+let exifLibP = null;
+function ensureExifLib(){
+  if (typeof EXIF !== 'undefined') return Promise.resolve();
+  if (!exifLibP) exifLibP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = '../vendor/exif.min.js';
+    s.onload = res; s.onerror = () => { exifLibP = null; rej(new Error('EXIF 库加载失败')); };
+    document.head.appendChild(s);
+  });
+  return exifLibP;
+}
+async function ensureExifSum(p){
+  if (p.exifSum) return p.exifSum;
+  p.exifSum = { time: '', coord: '' };
+  try {
+    await ensureExifLib();
+    const tags = await new Promise((res, rej) => {
+      try { EXIF.getData(p.file, function(){ res((this && this.exifdata) || {}); }); setTimeout(() => rej(new Error('timeout')), 5000); }
+      catch(e){ rej(e); }
+    });
+    p.exifSum = WMC.exifPunch(tags);
+  } catch(e){ /* 保持空 */ }
+  if (photos[cur] === p) syncExifHint();
+  return p.exifSum;
+}
+
+/* ── 字段解析：auto 读 EXIF（时间缺 GPS 时退当前时间），manual 手输 ── */
+function fieldData(p){
+  const ex = (p && p.exifSum) || {};
+  return { now: new Date(), exifTime: ex.time || '', exifCoord: ex.coord || '', fileName: '', index: cur + 1 };
+}
+function resolveField(f, p){
+  if (f.mode === 'manual') return f.value || '';
+  let v = WMC.resolveTokens(f.auto || '', fieldData(p));
+  if (v === '--' && f.auto === '{EXIF时间}') v = WMC.resolveTokens('{当前时间}', fieldData(p)) + '（当前）';
+  return v;
+}
+
+/* ── 渲染 ── */
+function render(){
+  const cv = $('shot');
+  const p = photos[cur];
+  if (!p){ cv.style.display = 'none'; return; }
+  cv.style.display = '';
+  cv.width = p.w; cv.height = p.h;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(p.img, 0, 0, p.w, p.h);
+  const data = fieldData(p);
+  if (S.tile.on && S.tile.text.trim()){
+    WMC.paintTile(ctx, p.w, p.h, { text: WMC.resolveTokens(S.tile.text, data), size: S.tile.size || 26,
+      color: '#bfbfbf', alpha: S.tile.alpha, rotate: S.tile.rotate, tileMode: S.tile.tileMode, gapX: 260, gapY: 210, jitter: 14 });
+  }
+  const rows = S.fields.filter(f => f.on).map(f => ({ icon: f.icon, label: f.label, value: resolveField(f, p) }))
+    .filter(r => String(r.value).trim() !== '' || r.label);
+  if (rows.length){
+    WMC.paintCard(ctx, p.w, p.h, { corner: S.card.corner, bg: S.card.bg === 'light' ? '#ffffff' : (S.card.bg === 'none' ? 'none' : '#0f172a'),
+      bgAlpha: S.card.bgAlpha, fontSize: S.card.fontSize, radius: 10, rows });
+  }
+}
+
+function syncExifHint(){
+  const p = photos[cur];
+  const el = $('exifHint');
+  if (!p){ el.style.display = 'none'; return; }
+  el.style.display = '';
+  const ex = p.exifSum;
+  if (!ex){ el.textContent = '正在读取照片元信息…'; el.classList.remove('warn'); return; }
+  if (ex.time && ex.coord){
+    el.textContent = '✓ 已读到拍摄时间 ' + ex.time + ' · 定位 ' + ex.coord + '（信息卡「自动」模式直接使用）';
+    el.classList.remove('warn');
+  } else if (ex.time){
+    el.textContent = '✓ 已读到拍摄时间 ' + ex.time + '；照片没有 GPS 定位——可在下方把「定位」切手动填写地点';
+    el.classList.add('warn');
+  } else {
+    el.textContent = '照片没有 EXIF（截图/网络图常见）：时间将显示当前时间，定位请切「手动」填写';
+    el.classList.add('warn');
+  }
+}
+
+/* ── 导入 ── */
+async function addPhotos(files){
+  const list = Array.from(files || []).filter(f => f && f.type && f.type.startsWith('image/'));
+  if (!list.length){ toast('请选择图片文件'); return; }
+  let added = 0, firstNew = -1;
+  for (const f of list){
+    try {
+      const pic = await decodePhoto(f);
+      photos.push({ id: ++photoSeq, file: f, name: f.name || ('IMG_' + photoSeq), img: pic.img, w: pic.w, h: pic.h });
+      if (firstNew < 0) firstNew = photos.length - 1;
+      added++;
+    } catch(e){
+      if (e.message === 'HEIC') toast('「' + f.name + '」是 HEIC 原始文件：请改从相册选择（自动转 JPEG）或直接用拍照');
+      else toast('「' + f.name + '」无法解码');
+    }
+  }
+  if (added){
+    const newIdx = photos.length - added;
+    if (cur < 0) switchPhoto(firstNew);
+    else { syncThumbs(); syncExifHint(); }
+    photos.slice(newIdx).forEach(p => ensureExifSum(p));   // 每张都读 EXIF：批量导出各自带时间定位
+    toast('已添加 ' + added + ' 张照片');
+    $('previewCard').style.display = ''; $('fieldCard').style.display = '';
+    $('importCard').querySelector('h2').textContent = '1 · 拍照或选图（可继续加）';
+  }
+}
+function switchPhoto(i){
+  if (i < 0 || i >= photos.length) return;
+  cur = i;
+  render(); syncThumbs(); syncExifHint();
+  ensureExifSum(photos[cur]);
+}
+function syncThumbs(){
+  const box = $('thumbs');
+  box.hidden = photos.length <= 1;
+  box.innerHTML = '';
+  photos.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'th' + (i === cur ? ' on' : '');
+    d.setAttribute('role', 'button'); d.tabIndex = 0;
+    d.setAttribute('aria-label', '第 ' + (i + 1) + ' 张：' + p.name);
+    const c = document.createElement('canvas'); c.width = 52; c.height = 52;
+    const cx = c.getContext('2d');
+    const k = Math.min(52 / p.w, 52 / p.h);
+    cx.fillStyle = '#e2e8f0'; cx.fillRect(0, 0, 52, 52);
+    cx.drawImage(p.img, (52 - p.w * k) / 2, (52 - p.h * k) / 2, p.w * k, p.h * k);
+    d.appendChild(c);
+    d.onclick = () => switchPhoto(i);
+    d.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); switchPhoto(i); } };
+    box.appendChild(d);
+  });
+}
+
+/* ── 字段编辑器 ── */
+const AUTO_OPTS = [
+  { v: '{EXIF时间}', t: '自动：照片拍摄时间' },
+  { v: '{当前时间}', t: '自动：当前时间（导出瞬间）' },
+  { v: '{EXIF坐标}', t: '自动：照片 GPS 定位' },
+  { v: '{当前日期}', t: '自动：当前日期' },
+];
+function fieldNode(f){
+  const div = document.createElement('div');
+  div.className = 'field';
+  const head = document.createElement('div'); head.className = 'fhead';
+  const nm = document.createElement('span'); nm.className = 'nm';
+  nm.textContent = (f.icon ? ({ pin: '📍', clock: '🕐' }[f.icon] || '') + ' ' : '') + f.label;
+  const sw = document.createElement('label'); sw.className = 'sw';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = f.on;
+  cb.setAttribute('aria-label', '启用「' + f.label + '」字段');
+  const ball = document.createElement('i');
+  sw.append(cb, ball);
+  head.append(nm, sw);
+  div.appendChild(head);
+  const body = document.createElement('div'); body.className = 'fbody';
+  body.style.display = f.on ? '' : 'none';
+  cb.onchange = () => { f.on = cb.checked; body.style.display = f.on ? '' : 'none'; save(); render(); };
+  const modeRow = document.createElement('div'); modeRow.className = 'mode-row';
+  const mode = document.createElement('select');
+  mode.innerHTML = '<option value="auto">自动（照片生成）</option><option value="manual">手动输入</option>';
+  mode.value = f.mode;
+  const autoSel = document.createElement('select');
+  autoSel.innerHTML = AUTO_OPTS.map(o => '<option value="' + o.v + '">' + o.t + '</option>').join('');
+  autoSel.value = f.auto || '{EXIF时间}';
+  autoSel.style.display = f.mode === 'auto' ? '' : 'none';
+  autoSel.setAttribute('aria-label', f.label + '自动来源');
+  autoSel.onchange = () => { f.auto = autoSel.value; save(); render(); };
+  const geoBtn = document.createElement('button');
+  geoBtn.type = 'button'; geoBtn.className = 'btn'; geoBtn.textContent = '📍 现场定位';
+  geoBtn.style.display = (f.mode === 'auto' && f.auto === '{EXIF坐标}') ? '' : 'none';
+  geoBtn.title = '读取设备当前定位（需 HTTPS 与授权）';
+  geoBtn.onclick = () => {
+    if (!navigator.geolocation){ toast('当前浏览器不支持定位'); return; }
+    toast('正在获取定位…');
+    navigator.geolocation.getCurrentPosition(pos => {
+      f.auto = pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6);
+      f.mode = 'manual'; f.value = f.auto;
+      syncFields(); save(); render();
+      toast('已写入设备定位');
+    }, err => {
+      toast(err.code === 1 ? '定位被拒绝：请在浏览器授权，或手动填写地点' : '定位不可用（需 HTTPS 安全环境），可手动填写地点');
+    }, { timeout: 10000 });
+  };
+  modeRow.append(mode, autoSel, geoBtn);
+  body.appendChild(modeRow);
+  const val = document.createElement('input');
+  val.type = 'text'; val.placeholder = f.label + '内容'; val.value = f.value || '';
+  val.style.display = f.mode === 'manual' ? '' : 'none';
+  val.setAttribute('aria-label', f.label + '内容');
+  val.oninput = () => { f.value = val.value; save(); render(); };
+  body.appendChild(val);
+  mode.onchange = () => {
+    f.mode = mode.value;
+    autoSel.style.display = f.mode === 'auto' ? '' : 'none';
+    geoBtn.style.display = (f.mode === 'auto' && f.auto === '{EXIF坐标}') ? '' : 'none';
+    val.style.display = f.mode === 'manual' ? '' : 'none';
+    save(); render();
+  };
+  div.appendChild(body);
+  return div;
+}
+function syncFields(){
+  const box = $('fields');
+  box.innerHTML = '';
+  S.fields.forEach(f => box.appendChild(fieldNode(f)));
+}
+
+/* ── 导出 ── */
+function outName(p, i, ext){
+  const base = String(p.name || '').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40) || ('IMG_' + p.id);
+  return '打卡_' + base + (photos.length > 1 ? '_' + String(i + 1).padStart(2, '0') : '') + '.' + ext;
+}
+function exportCanvas(p){
+  const cv = document.createElement('canvas');
+  cv.width = p.w; cv.height = p.h;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(p.img, 0, 0, p.w, p.h);
+  const data = fieldData(p);
+  if (S.tile.on && S.tile.text.trim()){
+    WMC.paintTile(ctx, p.w, p.h, { text: WMC.resolveTokens(S.tile.text, data), size: S.tile.size || 26,
+      color: '#bfbfbf', alpha: S.tile.alpha, rotate: S.tile.rotate, tileMode: S.tile.tileMode, gapX: 260, gapY: 210, jitter: 14 });
+  }
+  const rows = S.fields.filter(f => f.on).map(f => ({ icon: f.icon, label: f.label, value: resolveField(f, p) }))
+    .filter(r => String(r.value).trim() !== '' || r.label);
+  if (rows.length){
+    WMC.paintCard(ctx, p.w, p.h, { corner: S.card.corner, bg: S.card.bg === 'light' ? '#ffffff' : (S.card.bg === 'none' ? 'none' : '#0f172a'),
+      bgAlpha: S.card.bgAlpha, fontSize: S.card.fontSize, radius: 10, rows });
+  }
+  return cv;
+}
+function saveBlob(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function exportCurrent(){
+  const p = photos[cur];
+  if (!p){ toast('先拍照或选图'); return; }
+  const blob = await new Promise(r => exportCanvas(p).toBlob(r, 'image/jpeg', .92));
+  saveBlob(blob, outName(p, cur, 'jpg'));
+  toast('已保存 JPG');
+}
+async function exportZip(){
+  if (!photos.length){ toast('先拍照或选图'); return; }
+  toast('正在打包…');
+  await new Promise((res, rej) => {
+    if (window.JSZip) return res();
+    const s = document.createElement('script');
+    s.src = '../vendor/jszip.min.js';
+    s.onload = res; s.onerror = () => rej(new Error('JSZip 加载失败'));
+    document.head.appendChild(s);
+  });
+  const zip = new JSZip();
+  for (let i = 0; i < photos.length; i++){
+    const blob = await new Promise(r => exportCanvas(photos[i]).toBlob(r, 'image/jpeg', .92));
+    zip.file(outName(photos[i], i, 'jpg'), blob);
+  }
+  const out = await zip.generateAsync({ type: 'blob' });
+  saveBlob(out, '打卡水印_' + photos.length + '张.zip');
+  toast('已打包 ' + photos.length + ' 张');
+}
+async function shareCurrent(){
+  const p = photos[cur];
+  if (!p) return;
+  const blob = await new Promise(r => exportCanvas(p).toBlob(r, 'image/jpeg', .92));
+  const file = new File([blob], outName(p, cur, 'jpg'), { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })){
+    try { await navigator.share({ files: [file], title: '打卡照片' }); } catch(e){ /* 用户取消 */ }
+  } else {
+    saveBlob(blob, outName(p, cur, 'jpg'));
+    toast('当前浏览器不支持直接分享，已改为下载');
+  }
+}
+
+/* ── 绑定 ── */
+$('shotBtn').onclick = () => $('shotInput').click();
+$('pickBtn').onclick = () => $('pickInput').click();
+$('shotInput').onchange = e => { addPhotos(e.target.files); e.target.value = ''; };
+$('pickInput').onchange = e => { addPhotos(e.target.files); e.target.value = ''; };
+$('saveBtn').onclick = exportCurrent;
+$('zipBtn').onclick = exportZip;
+$('shareBtn').onclick = shareCurrent;
+if (navigator.share && navigator.canShare) $('shareBtn').style.display = '';
+
+$('cardCorner').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('cardCorner').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); S.card.corner = b.dataset.v; save(); render();
+});
+$('cardBg').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('cardBg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); S.card.bg = b.dataset.v; save(); render();
+});
+function bindRange(id, key, valId, fmt, obj){
+  const el = $(id);
+  el.value = obj[key];
+  if (valId) $(valId).textContent = fmt ? fmt(obj[key]) : obj[key];
+  el.addEventListener('input', () => {
+    obj[key] = +el.value;
+    if (valId) $(valId).textContent = fmt ? fmt(obj[key]) : obj[key];
+    save(); render();
+  });
+}
+bindRange('cardSize', 'fontSize', 'cardSizeV', null, S.card);
+bindRange('cardAlpha', 'bgAlpha', 'cardAlphaV', v => v + '%', S.card);
+bindRange('tileAlpha', 'alpha', 'tileAlphaV', v => v + '%', S.tile);
+$('tileText').value = S.tile.text;
+$('tileText').oninput = () => { S.tile.text = $('tileText').value; save(); render(); };
+$('tileOn').checked = S.tile.on;
+$('tileWrap').style.display = S.tile.on ? '' : 'none';
+$('tileOn').onchange = () => { S.tile.on = $('tileOn').checked; $('tileWrap').style.display = S.tile.on ? '' : 'none'; save(); render(); };
+$('tileMode').querySelectorAll('button').forEach(b => {
+  b.classList.toggle('on', b.dataset.v === S.tile.tileMode);
+  b.onclick = () => {
+    $('tileMode').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); S.tile.tileMode = b.dataset.v; save(); render();
+  };
+});
+syncFields();
+
+/* ── 使用引导（docs/26 §10） ── */
+const GUIDE = [
+  { sel: '#shotBtn', t: '拍照或选图', d: '「拍照打卡」直接调起相机拍一张；「从相册选择」可一次多选。照片只在本机处理，不上传。' },
+  { sel: '#previewCard', t: '预览自动合成', d: '照片导入后立刻合成打卡水印：时间读照片 EXIF 拍摄时间，定位读照片 GPS，没有 GPS 会提示手动填。' },
+  { sel: '#fieldCard', t: '字段自动/手动两用', d: '每个字段可切「自动（照片生成）」或「手动输入」；项目、人员、备注自由开关。批量选图时每张带各自的时间定位。' },
+  { sel: '#zipBtn', t: '导出或分享', d: '单张保存 JPG，多张打包 ZIP；手机上「分享」可直接发微信。样式在下方信息卡/防盗底里调。' },
+];
+function gesc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+let gStep = -1;
+function startGuide(){ gStep = 0; gDraw(); }
+function gDraw(){
+  const mask = $('gmask'), bubble = $('gbubble');
+  if (gStep < 0 || gStep >= GUIDE.length){ mask.classList.remove('show'); bubble.classList.remove('show'); return; }
+  const st = GUIDE[gStep];
+  const el = document.querySelector(st.sel);
+  mask.classList.add('show'); bubble.classList.add('show');
+  bubble.innerHTML = '<div class="guide-spot" style="display:none"></div><h3>' + gesc(st.t) + '</h3><p>' + gesc(st.d) + '</p>'
+    + '<div class="gfoot"><button type="button" class="skip" id="gskip">跳过引导</button>'
+    + '<span>' + (gStep + 1) + ' / ' + GUIDE.length + '</span>'
+    + '<button type="button" id="gnext">' + (gStep === GUIDE.length - 1 ? '完成' : '下一步') + '</button></div>';
+  const r = el.getBoundingClientRect();
+  const bw = Math.min(300, window.innerWidth - 24);
+  let x = Math.min(Math.max(12, r.left + r.width / 2 - bw / 2), window.innerWidth - bw - 12);
+  let y = r.bottom + 10;
+  if (y + 170 > window.innerHeight) y = Math.max(12, r.top - 180);
+  bubble.style.left = x + 'px'; bubble.style.top = y + 'px';
+  $('gnext').onclick = () => { gStep = (gStep >= GUIDE.length - 1) ? -1 : gStep + 1; gDraw(); };
+  $('gskip').onclick = () => { gStep = -1; gDraw(); };
+}
+document.getElementById('guideBtn').onclick = startGuide;
+$('gmask').onclick = () => { gStep = -1; gDraw(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && gStep >= 0){ gStep = -1; gDraw(); }
+  else if (e.key === 'ArrowRight' && gStep >= 0){ gStep = Math.min(GUIDE.length - 1, gStep + 1); gDraw(); }
+  else if (e.key === 'ArrowLeft' && gStep >= 0){ gStep = Math.max(0, gStep - 1); gDraw(); }
+});
+render();
+</script>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication",
+ "name":"打卡水印相机 - AI打工人工具箱","applicationCategory":"MultimediaApplication","operatingSystem":"Web",
+ "description":"免费在线打卡水印相机：拍照或选图后自动读取照片拍摄时间与 GPS 定位生成打卡信息卡水印，时间地点支持手动编辑，项目/人员/备注自由组合，可选防盗平铺底。导出 JPG/PNG、批量 ZIP、系统分享。全部浏览器本地处理，照片不上传。",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
+ "featureList":["拍照直采（capture 调起相机）/相册多选","时间定位自动：照片 EXIF 拍摄时间 + GPS 坐标，手动编辑两用","字段开关：定位/时间/项目/人员/备注","水印相机式半透明信息卡，四角位置/深浅底板/字号可调","可选防盗平铺底（整齐/砖纹/随机）",">12MP 自动降采样，HEIC 提示走相册路径","导出 JPG / 批量 ZIP / navigator.share 直接分享","本机处理不上传"],
+ "inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"时间和定位是自动的吗？可以手改吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"两用。默认自动：时间取照片 EXIF 拍摄时间（拍照那一刻），定位取照片 EXIF GPS 坐标；照片没有 GPS 时时间退回当前时间、定位显示 --，可切手动直接输入任意时间和地点。"}},
+ {"@type":"Question","name":"为什么定位显示 --？",
+  "acceptedAnswer":{"@type":"Answer","text":"照片本身没有 GPS 信息，常见于截图、微信传输过的图或关闭相机定位权限拍摄的照片。可在系统设置允许相机使用定位后重新拍摄，或手动填写地点文字。"}},
+ {"@type":"Question","name":"会泄露我的位置或照片吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"不会上传。照片与 EXIF 解析全部在本机浏览器完成；不想显示定位时把该字段关闭或改为手动填写模糊地点即可。"}},
+ {"@type":"Question","name":"支持批量处理吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"支持。相册一次多选后逐张读取各自的 EXIF 时间定位，信息卡样式统一套用，一键打包 ZIP 下载，也可用系统分享逐张发微信。"}}
+]}
+</script>
+<!-- 百度自动推送：用户访问即向百度提交本页 URL -->
+<script>(function(){var bp=document.createElement("script");var cur=location.protocol.split(":")[0];if(cur==="https"){bp.src="https://zz.bdstatic.com/linksubmit/push.js"}else{bp.src="http://push.zhanzhang.baidu.com/push.js"}var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(bp,s)})();</script>
+</body>
+</html>

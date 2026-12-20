@@ -8,7 +8,8 @@
 
 ## 图片工具
 
-- [图片处理工作台](https://aidagongren.com/studio/)：PS 式三区编辑器（左功能、中画布、右参数），加水印（文字/Logo、平铺三样式：整齐/砖纹交错/随机抖动+旋转微差、双层叠加：文字平铺+Logo角标、场景预设、参数模板、拖拽定位）、打码马赛克、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看拍摄时间、设备、GPS 定位，导出自动抹除）、图片转 PDF（单图 1 页/多图逐页）、多图批量 ZIP 导出；深链 `?tool=watermark|mosaic|crop|rotate|resize|exif|pdf`
+- [图片处理工作台](https://aidagongren.com/studio/)：PS 式三区编辑器（左功能、中画布、右参数），多图层水印引擎（图层可增删/显隐/排序；文字/图标/图片三类；单个/平铺/角标/信息卡四种布局；保密溯源/版权防盗/打卡记录场景一键生成；动态占位符 {当前时间}/{当前日期}/{EXIF时间}/{EXIF坐标}/{文件名}/{序号}；8 个程序化图标；旧版模板自动迁移）、打码马赛克、裁剪、旋转翻转、尺寸调整、EXIF 隐私检查（查看拍摄时间、设备、GPS 定位，导出自动抹除）、图片转 PDF（单图 1 页/多图逐页）、多图批量 ZIP 导出；深链 `?tool=watermark|mosaic|crop|rotate|resize|exif|pdf`
+- [打卡水印相机](https://aidagongren.com/checkin/)：手机端打卡拍照水印——拍照（capture 直调相机）/相册多选，自动读取照片 EXIF 拍摄时间与 GPS 定位生成信息卡水印（定位/时间/项目/人员/备注字段开关，自动与手动编辑两用，无 GPS 退当前时间或显示 --），可选防盗平铺底（整齐/砖纹/随机）；>12MP 自动降采样、HEIC 提示走相册路径；导出 JPG/批量 ZIP/系统分享；本机处理不上传
 - [拼图与切图](https://aidagongren.com/collage/)：宫格拼图、长图拼接、自由拼图（拖动/缩放/旋转/图层）、九宫格切图
 - 旧独立页（[图片加水印](https://aidagongren.com/watermark/)、[图片压缩改尺寸](https://aidagongren.com/compress/)、[批量裁剪旋转](https://aidagongren.com/transform/)、[图片打码](https://aidagongren.com/mosaic/)）已并入图片处理工作台，链接自动跳转。
 
