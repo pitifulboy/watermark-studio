@@ -4,7 +4,7 @@
   ─────────────────────────────────────────────────────────
   工单:    G-043/G-060 · 版本 v2.0.0 (2026-12-17)
   职责:    付款截图 / 购买记录截图 / 发票图片 / 发票 PDF 批量导入
-           → 自动识别类型（发票 vs 截图，画布右键改判）
+           → 自动识别类型（发票 vs 截图，点图放大后按钮改判）
            → 排序（上传顺序 / 拍摄时间 EXIF / 文件名 / 类型分组 / 画布拖动）
            → A4 排版：默认「A5 分块」——每页上下两块 + 虚线裁切线，
              发票 1 张占 1 块，截图 3~5 张挤 1 块（单行并排不换行），打印后裁成 A5
@@ -16,7 +16,7 @@
           排版引擎 layoutA5()/分类/EXIF 解析/docx 构建均为 CORE 纯函数
           （scripts/test-voucher-core.js / test-voucher-docx.js 可单测）
   识别方案: ① .pdf 后缀 → 发票；② 图片宽高比 1.2~2.6（电子发票 240×140mm≈1.71）
-           → 发票；③ 其余（竖长/方图）→ 截图。画布右键一键改判
+           → 发票；③ 其余（竖长/方图）→ 截图。放大后「发票 ⇄ 截图」按钮一键改判
   隐私:    图片全部本机处理、不持久化（localStorage 仅存排版参数）
   ─────────────────────────────────────────────────────────
 -->
@@ -159,7 +159,7 @@
     color:#fff;font-size:20px;width:38px;height:38px;border-radius:8px;z-index:201}
   .lb-close:hover{background:rgba(255,255,255,.28)}
   .lb-hint{color:#94a3b8;font-size:11.5px}
-  /* 图片交互：点击录入金额，右键切换 发票/截图 */
+  /* 图片交互：点击录入金额，放大后按钮切换 发票/截图 */
   #lbWrap{position:relative;display:none;line-height:0}
   #lbImg{cursor:pointer}
   .page img[data-pi]{cursor:pointer}
@@ -204,7 +204,12 @@
     overflow:hidden;text-overflow:ellipsis}
   .fs-amt.none{color:#94a3b8;font-weight:400}
   .fs-kind{position:absolute;top:12px;right:12px;background:rgba(15,23,42,.62);color:#fff;
-    border-radius:5px;font-size:10.5px;padding:2px 6px;pointer-events:none}
+    border:none;border-radius:5px;font-size:10.5px;padding:2.5px 7px;cursor:pointer;font-family:inherit}
+  .fs-kind:hover{background:var(--primary)}
+  .fs-del{position:absolute;top:10px;left:10px;width:24px;height:24px;border:none;border-radius:50%;
+    background:rgba(15,23,42,.62);color:#fff;font-size:14px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;padding:0}
+  .fs-del:hover{background:var(--danger)}
   .fs-empty{grid-column:1/-1;color:#94a3b8;text-align:center;padding:80px 20px;font-size:14px;line-height:2}
   @media print{.lightbox{display:none!important}}
   .skip-link{position:absolute;left:8px;top:-56px;z-index:9999;background:#2563eb;color:#fff;
@@ -306,7 +311,7 @@
     <h2 id="pvTitle" style="font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)">A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
     <div class="pv" id="pages"></div>
     <div id="fsList" hidden></div>
-    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：文件、凭证包 zip 可直接拖到画布导入；微信/截图工具截完直接 Ctrl+V；画布里点图放大即录金额（Enter 连续录）、拖图调序、右键切换 发票/截图；「⛶ 全屏整理」把凭证排成图片墙，拖卡片排序、点卡片录金额更直观，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
+    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：文件、凭证包 zip 可直接拖到画布导入；微信/截图工具截完直接 Ctrl+V；画布里点图放大即录金额（Enter 连续录）、拖图调序；「⛶ 全屏整理」把凭证排成图片墙，拖卡片排序、点卡片录金额、点角标切类型、点 × 删除更直观，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
 
     <!-- 浮层放在 pvPanel 内：全屏时浏览器只渲染本面板子树，灯箱/金额弹窗/toast 必须在其中才可见；fixed 定位在非全屏下表现不变 -->
     <div class="toast" id="toast" role="status"></div>
@@ -315,8 +320,9 @@
       <button class="lb-close" id="lbClose" type="button" aria-label="关闭放大">×</button>
       <button class="lb-nav l" id="lbPrev" type="button" aria-label="上一张">‹</button>
       <button class="lb-nav r" id="lbNext" type="button" aria-label="下一张">›</button>
-      <div id="lbWrap"><img id="lbImg" src="" alt="凭证大图" title="点击输入框录金额 · 右键切换 发票/截图"></div>
+      <div id="lbWrap"><img id="lbImg" src="" alt="凭证大图" title="点击输入框录金额 · 用「发票 ⇄ 截图」按钮切换类型"></div>
       <div class="lb-bar"><span class="no" id="lbNo"></span><span id="lbSeq"></span><span class="nm" id="lbName"></span>
+        <button class="ibtn" id="lbKind" type="button" title="切换 发票/截图">发票 ⇄ 截图</button>
         <button class="ibtn" id="lbRot" type="button" title="旋转 90°">⟳ 旋转</button>
         <button class="ibtn danger" id="lbDel" type="button" title="从凭证中删除这张">删除</button></div>
       <div class="lb-amt">
@@ -326,7 +332,7 @@
         <button class="btn pri" id="lbAmtOk" type="button" title="保存并跳下一张（最后一张仅保存）">保存 ↵</button>
         <button class="ibtn danger" id="lbAmtClr" type="button">清除</button>
       </div>
-      <div class="lb-hint">Enter 保存并跳下一张（批量录金额） · 右键图片切换 发票/截图 · ← / → 切换 · Esc 关闭</div>
+      <div class="lb-hint">Enter 保存并跳下一张（批量录金额） · 「发票 ⇄ 截图」切类型 · ← / → 切换 · Esc 关闭</div>
     </div>
   </section>
 
@@ -1129,7 +1135,20 @@ function toggleKind(i){
   const im = IMGS[i]; if(!im) return;
   im.kind = im.kind === 'inv' ? 'shot' : 'inv';
   renderQueue(); renderPreview();
+  if(fsEl()) renderFsList();                /* 全屏图片墙开着时同步重绘卡片 */
   toast('已切换为「' + (im.kind === 'inv' ? '发票（单独占一块）' : '截图（拼块并排）') + '」');
+}
+function delImg(i){
+  const im = IMGS[i]; if(!im) return;
+  if(!confirm('删除这张凭证？（' + (im.name || '未命名') + '）')) return;
+  IMGS.splice(i, 1);
+  renderQueue(); renderPreview(); syncAmtSum();
+  if(LB.open){
+    if(!IMGS.length) closeLightbox();
+    else { LB.idx = Math.min(LB.idx, IMGS.length - 1); renderLightbox(); }
+  }
+  if(fsEl()) renderFsList();                /* 图片墙卡片同步移除 */
+  toast('已删除，附件编号已重排');
 }
 function renderQueue(){
   const wrap = $('queueWrap');
@@ -1139,7 +1158,7 @@ function renderQueue(){
   const amtN = IMGS.filter(x => Number(x.amt) > 0).length;
   $('qStat').textContent = IMGS.length + ' 个凭证：发票 ' + inv + ' · 截图 ' + (IMGS.length-inv)
     + ' · 已录金额 ' + amtN + ' 笔'
-    + ' · 画布：点图放大录金额，拖图调序，右键切换 发票/截图（放大后可旋转/删除）';
+    + ' · 画布：点图放大录金额（放大后可切换类型/旋转/删除），拖图调序';
 }
 function rotateImg(i){
   const im = IMGS[i]; if(!im) return;
@@ -1216,7 +1235,7 @@ pagesEl.addEventListener('drop', e => {
 pagesEl.addEventListener('dragend', pvDragClear);
 
 /* ── 全屏整理：图片墙网格——凭证卡片化（图为主体 + 编号/金额/类型角标），
-      拖卡片调序（左半=插前/右半=插后），点卡片放大录金额（灯箱内嵌金额条），右键切换 发票/截图 ── */
+      拖卡片调序（左半=插前/右半=插后），点卡片放大录金额（灯箱内嵌金额条），点角标切类型、点 × 删除 ── */
 const fsListEl = $('fsList');
 function renderFsList(){
   if(!IMGS.length){
@@ -1230,8 +1249,10 @@ function renderFsList(){
     const hasAmt = Number(im.amt) > 0;
     const amt = hasAmt ? '￥' + Number(im.amt).toFixed(2) : '未录金额';
     return '<div class="fs-item" draggable="true" data-pi="' + i + '" title="'
-      + escHtml(im.name || '未命名') + ' · 拖动卡片调序（左半插前/右半插后） · 点击放大录金额 · 右键切换 发票/截图">'
-      + '<span class="fs-kind">' + (im.kind === 'inv' ? '发票' : '截图') + '</span>'
+      + escHtml(im.name || '未命名') + ' · 拖动卡片调序（左半插前/右半插后） · 点击放大录金额">'
+      + '<button class="fs-del" data-act="del" type="button" title="删除这张凭证" aria-label="删除这张凭证">×</button>'
+      + '<button class="fs-kind" data-act="kind" type="button" title="点击切换 发票/截图" aria-label="切换 发票/截图">'
+      + (im.kind === 'inv' ? '发票' : '截图') + '</button>'
       + '<img src="' + im.url + '" draggable="false" alt="' + escHtml(im.name || '') + '">'
       + '<div class="fs-cap"><span class="no">' + no + '</span>'
       + '<span class="fs-amt' + (hasAmt ? '' : ' none') + '">' + amt + '</span></div>'
@@ -1243,12 +1264,15 @@ function renderFsList(){
 }
 fsListEl.addEventListener('click', e => {
   const row = e.target.closest('.fs-item'); if(!row) return;
+  const act = e.target.closest('[data-act]');
+  if(act){
+    e.stopPropagation();
+    const i = +row.dataset.pi;
+    if(act.dataset.act === 'del') delImg(i);
+    else toggleKind(i);
+    return;
+  }
   openLightbox(+row.dataset.pi);
-});
-fsListEl.addEventListener('contextmenu', e => {
-  const row = e.target.closest('.fs-item'); if(!row) return;
-  e.preventDefault();
-  toggleKind(+row.dataset.pi);
 });
 fsListEl.addEventListener('dragstart', e => {
   const row = e.target.closest('.fs-item'); if(!row) return;
@@ -1284,7 +1308,7 @@ function fitPages(){
   const on = !!fsEl();
   $('btnFs').textContent = on ? '⤢ 退出全屏' : '⛶ 全屏整理';
   $('pvTitle').innerHTML = on
-    ? '全屏整理 · 图片墙排序 <span style="font-weight:400;font-size:11px">拖动卡片调序 · 点卡片放大录金额（Enter 连续录） · 退出全屏后按右侧参数排版</span>'
+    ? '全屏整理 · 图片墙排序 <span style="font-weight:400;font-size:11px">拖动卡片调序 · 点卡片放大录金额（Enter 连续录） · 点角标切换 发票/截图 · 左上 × 删除 · 退出全屏后按右侧参数排版</span>'
     : 'A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span>';
   $('pages').style.display = on ? 'none' : '';
   fsListEl.hidden = !on;
@@ -1393,7 +1417,7 @@ function renderPreview(){
     pg.blocks.forEach(bl => {
       bl.cells.forEach(c => {
         const im = IMGS[c.i];
-        h += '<img src="' + im.url + '" data-pi="' + c.i + '" draggable="true" title="点击录入金额 · 右键切换 发票/截图 · 拖到其他图上可调序" style="position:absolute;left:'+c.x+'pt;top:'+c.y+'pt;width:'+c.w+'pt;height:'+c.h+'pt;object-fit:contain">';
+        h += '<img src="' + im.url + '" data-pi="' + c.i + '" draggable="true" title="点击放大查看（可切换类型/旋转/删除） · 拖到其他图上可调序" style="position:absolute;left:'+c.x+'pt;top:'+c.y+'pt;width:'+c.w+'pt;height:'+c.h+'pt;object-fit:contain">';
         if(c.label) h += '<div style="position:absolute;left:'+c.x+'pt;top:'+(bl.labelY||0)+'pt;width:'+c.w+'pt;text-align:center;font-size:7.5pt;color:#475569;overflow:hidden;white-space:nowrap">' + escHtml(c.label) + '</div>';
       });
       if(bl.label) h += '<div style="position:absolute;left:0;right:0;top:'+(bl.labelY||0)+'pt;text-align:center;font-size:9pt;color:#475569">' + escHtml(bl.label) + '</div>';
@@ -1412,7 +1436,7 @@ function pageFoot(){
     + '<span>本附件页由 AI 打工人工具箱 aidagongren.com 生成</span><span>数据仅在本机处理</span></div>';
 }
 
-/* ── 灯箱复核：画布点图放大，←/→ 切张，Esc 关闭；灯箱内点图片录金额、右键切类型 ── */
+/* ── 灯箱复核：画布点图放大，←/→ 切张，Esc 关闭；灯箱内点图片录金额、按钮切类型 ── */
 const LB = { open: false, idx: 0 };
 function openLightbox(i){
   if(!IMGS.length) return;
@@ -1459,18 +1483,9 @@ $('lbPrev').onclick = () => lbStep(-1);
 $('lbNext').onclick = () => lbStep(1);
 $('lbClose').onclick = closeLightbox;
 $('lbImg').addEventListener('click', () => { $('lbAmtInput').focus(); $('lbAmtInput').select(); });
-$('lbImg').addEventListener('contextmenu', e => { e.preventDefault(); toggleKind(LB.idx); });
+$('lbKind').onclick = () => toggleKind(LB.idx);
 $('lbRot').onclick = () => { rotateImg(LB.idx); toast('已旋转 90°'); };
-$('lbDel').onclick = () => {
-  const im = IMGS[LB.idx]; if(!im) return;
-  if(!confirm('删除这张凭证？（' + (im.name || '未命名') + '）')) return;
-  IMGS.splice(LB.idx, 1);
-  if(!IMGS.length) closeLightbox();
-  else LB.idx = Math.min(LB.idx, IMGS.length - 1);
-  renderQueue(); renderPreview(); syncAmtSum();
-  if(LB.open) renderLightbox();
-  toast('已删除，附件编号已重排');
-};
+$('lbDel').onclick = () => delImg(LB.idx);
 $('lightbox').addEventListener('click', e => { if(e.target === $('lightbox')) closeLightbox(); });
 document.addEventListener('keydown', e => {
   if(!LB.open) return;
@@ -1512,18 +1527,12 @@ $('lbAmtInput').addEventListener('keydown', e => {
   else if(e.key === 'Escape'){ e.preventDefault(); closeLightbox(); }
   e.stopPropagation();                       /* 不触发灯箱 ←/→ 全局切张 */
 });
-/* 预览画布交互：点图片放大查看（金额框自动聚焦，直接录），右键切换 发票/截图；
+/* 预览画布交互：点图片放大查看（金额框自动聚焦，直接录；放大后可用「发票 ⇄ 截图」按钮切换类型）；
    空态提示区可点击 = 直接打开文件选择 */
 $('pages').addEventListener('click', e => {
   if(e.target.closest('.empty-tip')){ $('fileInput').click(); return; }
   const pi = e.target.dataset && e.target.dataset.pi;
   if(pi !== undefined && pi !== '') openLightbox(+pi);
-});
-$('pages').addEventListener('contextmenu', e => {
-  const pi = e.target.dataset && e.target.dataset.pi;
-  if(pi === undefined || pi === '') return;
-  e.preventDefault();
-  toggleKind(+pi);
 });
 
 /* ── 打印 ── */
@@ -1664,7 +1673,7 @@ const GUIDE = [
   { sel:'#f_sort', t:'按需要的方式排序', d:'默认按上传顺序；可按「拍摄 / 文件时间」先后、「文件名称」自然序，或「凭证类型」把发票排前面、截图排后面。想手动微调：直接在预览里拖拽图片即可（会自动切成手动模式）。' },
   { sel:'#f_mode', t:'A5 分块是默认排版', d:'A4 上下两块 + 虚线裁切线，发票 1 张占 1 块、截图 3~5 张挤 1 块；纸张可选 A4 / A5 直接 / Letter。' },
   { sel:'#f_perblock', t:'调整截图拼块密度', d:'「自动」会把截图均摊成每块 3~5 张；也可固定每块 3 / 4 / 5 张。想让某几张拼一起，把它们的顺序调到相邻即可。' },
-  { sel:'#pages', t:'点图片放大即录金额', d:'预览里点任意凭证图片放大查看，金额框自动聚焦，输入后 Enter 保存并直接跳下一张（批量录金额不用鼠标点来点去）：金额显示在对应图片下方，方便财务逐笔核对；右键图片可切换 发票/截图，放大后还能旋转和删除。凭证多时点「⛶ 全屏整理」：凭证排成图片墙，拖卡片调序、点卡片放大录金额更直观，退出全屏回到排版预览。' },
+  { sel:'#pages', t:'点图片放大即录金额', d:'预览里点任意凭证图片放大查看，金额框自动聚焦，输入后 Enter 保存并直接跳下一张（批量录金额不用鼠标点来点去）：金额显示在对应图片下方，方便财务逐笔核对；放大后可用「发票 ⇄ 截图」按钮切换类型、旋转和删除。凭证多时点「⛶ 全屏整理」：凭证排成图片墙，拖卡片调序、点卡片放大录金额、点角标切类型、点 × 删除，退出全屏回到排版预览。' },
   { sel:'#btnDocx', t:'打印、导出与跨设备接续', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」；「导出 Word」生成 .docx 可再编辑；「导出凭证包」把图片、顺序、类型、金额、排版参数打成 zip，手机整理完导出、电脑「导入凭证包」原样还原，不用逐张转发。所有处理都在本机完成，凭证不上传。' },
 ];
 function startGuide(){
