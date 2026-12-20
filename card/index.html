@@ -7,7 +7,7 @@
   名片生成器（工单 G-062，docs/36 PRD）
   ─────────────────────────────────────────────────────────
   版本:    v1.0.0 (2026-12-19)
-  职责:    信息表单 → 6 模板 × 5 国际尺寸 × 正反面 canvas 实时预览
+  职责:    信息表单 → 60 款模板 × 5 国际尺寸 × 正反面 canvas 实时预览
            → 300/600 DPI PNG / 印刷 PDF（3mm 出血+裁切标记，pdf-lib）
            / A4 十联裁切打印（iframe） / vCard .vcf / 设计 JSON 导出导入
   架构:    单页零首屏依赖；pdf-lib / qrcode 惰性动态注入；
@@ -15,14 +15,14 @@
            卡片绘制 drawCard 统一供预览与导出（同函数不同 DPI）
   复用:    labels 的 QR 矩阵→canvas 用法 / certificate 三栏骨架 / 打印管线
 -->
-<meta name="description" content="免费在线名片生成器：36 款精选模板（8 大布局 × 行业分组）× 5 种国际标准尺寸（中国 90×54mm 等）正反面设计，模板缩略图墙点选即换，Logo 上传、自定义配色、vCard 二维码扫码存联系人，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，名片信息不上传，无水印无注册。">
+<meta name="description" content="免费在线名片生成器：60 款精选模板（8 大布局 × 10 行业分组）× 5 种国际标准尺寸（中国 90×54mm 等）正反面设计，模板条带点选即换，Logo 上传、自定义配色、vCard 二维码扫码存联系人，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，名片信息不上传，无水印无注册。">
 <title>名片生成器 - 免费在线设计制作 正反面/印刷PDF/vCard二维码 | AI打工人工具箱</title>
 <meta name="keywords" content="名片生成器,名片设计,名片模板,在线名片,免费名片制作,名片印刷,vCard二维码,电子名片,名片尺寸,90x54,名片PDF,正反面名片">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/card/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="名片生成器 - 免费在线设计制作 正反面/印刷PDF/vCard二维码 | AI打工人工具箱">
-<meta property="og:description" content="36 款模板 × 5 国际尺寸正反面名片设计，模板墙点选即换，印刷 PDF 出血裁切标记、A4 十联打印、300/600 DPI PNG、vCard 二维码 .vcf，全部本机处理无水印。">
+<meta property="og:description" content="60 款模板 × 5 国际尺寸正反面名片设计，模板条带点选即换，印刷 PDF 出血裁切标记、A4 十联打印、300/600 DPI PNG、vCard 二维码 .vcf，全部本机处理无水印。">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   :root{
@@ -50,7 +50,7 @@
   #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
     padding:5px 12px;font-size:12.5px;cursor:pointer;min-height:30px;flex-shrink:0}
 
-  main{display:grid;grid-template-columns:330px minmax(0,1fr) 268px;gap:16px;
+  main{display:grid;grid-template-columns:300px minmax(0,1fr) 268px;gap:16px;
     max-width:1560px;margin:0 auto;padding:0 24px 30px;align-items:start}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
   .side-l{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
@@ -72,21 +72,38 @@
   .seg .sb.grd{flex-basis:33%}
   .req::after{content:' *';color:var(--danger)}
   .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);cursor:pointer;margin:6px 0}
-  /* 模板墙（G-069） */
-  .tpl-groups{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
-  .tpl-groups button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;
+  /* 模板条带（G-069）：预览上方横向滚动，点选即换 */
+  .tpl-panel{width:100%;max-width:620px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px}
+  .tpl-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:8px}
+  .tpl-head-hint{font-size:11px;font-weight:400;color:var(--muted)}
+  .tpl-groups{display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px;
+    scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}
+  .tpl-groups button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;white-space:nowrap;
     font-size:12px;cursor:pointer;color:var(--muted);min-height:24px}
   .tpl-groups button:hover{color:var(--primary);border-color:var(--primary)}
   .tpl-groups button.on{background:var(--primary);border-color:var(--primary);color:#fff}
-  .tpl-wall{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-  .tpl-card{position:relative;border:2px solid var(--line);border-radius:8px;padding:0;background:#fff;
+  .tpl-strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;
+    scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}
+  .tpl-groups::-webkit-scrollbar,.tpl-strip::-webkit-scrollbar{height:6px}
+  .tpl-groups::-webkit-scrollbar-thumb,.tpl-strip::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+  .tpl-groups::-webkit-scrollbar-track,.tpl-strip::-webkit-scrollbar-track{background:transparent}
+  .tpl-card{position:relative;flex:0 0 auto;border:2px solid var(--line);border-radius:8px;padding:0;background:#fff;
     cursor:pointer;overflow:hidden;text-align:center;transition:border-color .12s ease}
-  .tpl-card canvas{display:block;width:100%;height:auto}
-  .tpl-card span{display:block;font-size:10.5px;color:var(--muted);padding:2px 3px;line-height:1.4}
+  .tpl-card canvas{display:block;width:auto;height:71px}
+  .tpl-card span{display:block;font-size:10.5px;color:var(--muted);padding:2px 3px;line-height:1.4;white-space:nowrap}
   .tpl-card:hover{border-color:#93c5fd}
   .tpl-card.on{border-color:var(--primary);box-shadow:0 0 0 2px rgba(37,99,235,.16)}
   .tpl-card.on span{color:var(--primary);font-weight:600}
   .chk input{width:15px;height:15px;accent-color:var(--primary)}
+  /* 折叠分组（紧凑化）：默认收起，点 summary 展开 */
+  .fold{border:1px solid var(--line);border-radius:8px;margin:10px 0 6px;background:#fff}
+  .fold summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink);padding:8px 10px;list-style:none;
+    display:flex;align-items:center;user-select:none}
+  .fold summary::-webkit-details-marker{display:none}
+  .fold summary::after{content:'▾';margin-left:auto;color:var(--muted);font-size:11px;transition:transform .15s}
+  .fold:not([open]) summary::after{transform:rotate(-90deg)}
+  .fold summary:hover{color:var(--primary)}
+  .fold .fold-body{padding:0 10px 10px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   input[type=color]{width:100%;height:34px;border:1px solid var(--line);border-radius:7px;padding:2px;background:#fff;cursor:pointer}
 
@@ -96,10 +113,10 @@
   .notice.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
   .notice.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
 
-  .mid{display:flex;flex-direction:column;gap:18px;align-items:center}
+  .mid{display:flex;flex-direction:column;gap:12px;align-items:center}
   .cardbox{position:relative}
   .cardbox canvas{display:block;border:1px solid var(--line);border-radius:8px;
-    box-shadow:0 2px 14px rgba(15,23,42,.1);max-width:100%;height:auto}
+    box-shadow:0 2px 14px rgba(15,23,42,.1);max-width:min(560px,100%);height:auto}
   .cardbox .lb{position:absolute;left:10px;top:8px;font-size:11px;color:#fff;background:rgba(15,23,42,.55);
     border-radius:999px;padding:2px 10px;pointer-events:none}
   .sidebtns{position:absolute;right:8px;top:8px;display:flex;gap:6px}
@@ -134,6 +151,7 @@
     main{grid-template-columns:1fr;padding:0 16px 30px}
     .side-l,.side-r{position:static;max-height:none}
     .mid{order:-1}
+    .tpl-panel{max-width:none}
   }
   @media (max-width:640px){
     header{padding:12px 16px}
@@ -169,28 +187,32 @@
   <a class="back" href="../">&#8592; 返回首页</a>
   <div class="logo" aria-hidden="true">AI</div>
   <h1>名片生成器</h1>
-  <div class="tagline">36 模板 · 5 国际尺寸 · 正反面 · 印刷 PDF · vCard 二维码</div>
+  <div class="tagline">60 模板 · 5 国际尺寸 · 正反面 · 印刷 PDF · vCard 二维码</div>
   <div class="privacy"><span class="dot" aria-hidden="true"></span>本机处理 · 名片信息不上传 · 无水印</div>
   <button id="guideBtn" type="button" aria-label="打开使用引导">? 使用引导</button>
 </header>
 
 <main id="main">
-  <!-- 左：信息与设计 -->
+  <!-- 左：信息与设计（紧凑化：联系方式/品牌/二维码折叠收起） -->
   <section class="panel side-l" aria-label="名片信息与设计">
     <div class="op-lb">名片信息</div>
     <div class="frow"><label class="req" for="fName">姓名</label><input type="text" id="fName" placeholder="如：王小明" autocomplete="off"></div>
     <div class="frow"><label for="fTitle">职位</label><input type="text" id="fTitle" placeholder="如：销售经理"></div>
     <div class="frow"><label for="fCo">公司</label><input type="text" id="fCo" placeholder="如：某某科技有限公司"></div>
-    <div class="row2">
-      <div class="frow"><label for="fTel">电话</label><input type="tel" id="fTel" placeholder="138 0000 0000"></div>
-      <div class="frow"><label for="fWechat">微信</label><input type="text" id="fWechat" placeholder="微信号"></div>
-    </div>
-    <div class="frow"><label for="fMail">邮箱</label><input type="email" id="fMail" placeholder="name@company.com"></div>
-    <div class="frow"><label for="fUrl">网址</label><input type="url" id="fUrl" placeholder="www.company.com"></div>
-    <div class="frow"><label for="fAddr">地址</label><input type="text" id="fAddr" placeholder="某某市某某区某某路 88 号"></div>
-    <div class="frow"><label for="fSlogan">Slogan / 业务一句话（反面）</label><input type="text" id="fSlogan" placeholder="如：让每一单都省心"></div>
+    <details class="fold">
+      <summary>联系方式 · 展开填写</summary>
+      <div class="fold-body">
+        <div class="row2">
+          <div class="frow"><label for="fTel">电话</label><input type="tel" id="fTel" placeholder="138 0000 0000"></div>
+          <div class="frow"><label for="fWechat">微信</label><input type="text" id="fWechat" placeholder="微信号"></div>
+        </div>
+        <div class="frow"><label for="fMail">邮箱</label><input type="email" id="fMail" placeholder="name@company.com"></div>
+        <div class="frow"><label for="fUrl">网址</label><input type="url" id="fUrl" placeholder="www.company.com"></div>
+        <div class="frow"><label for="fAddr">地址</label><input type="text" id="fAddr" placeholder="某某市某某区某某路 88 号"></div>
+      </div>
+    </details>
 
-    <div class="op-lb">尺寸与模板</div>
+    <div class="op-lb">尺寸与方向</div>
     <div class="row2">
       <div class="frow"><label for="sizeSel">尺寸标准</label>
         <select id="sizeSel"></select>
@@ -202,42 +224,52 @@
         </div>
       </div>
     </div>
-    <div class="frow"><label>模板（<span id="tplCount">36</span> 款 · 点选即换）</label>
-      <div class="tpl-groups" id="tplGroups" role="group" aria-label="模板分组"></div>
-      <div class="tpl-wall" id="tplWall" aria-label="模板缩略图墙"></div>
-    </div>
 
-    <div class="op-lb">品牌与 Logo</div>
-    <label class="chk"><input type="checkbox" id="cCustom">自定义配色（覆盖模板默认色）</label>
-    <div id="customColors" style="display:none">
-      <div class="row2">
-        <div class="frow"><label for="cBg">背景色</label><input type="color" id="cBg" value="#ffffff"></div>
-        <div class="frow"><label for="cAccent">强调色</label><input type="color" id="cAccent" value="#2563eb"></div>
+    <details class="fold" id="foldBrand">
+      <summary>品牌与 Logo</summary>
+      <div class="fold-body">
+        <label class="chk"><input type="checkbox" id="cCustom">自定义配色（覆盖模板默认色）</label>
+        <div id="customColors" style="display:none">
+          <div class="row2">
+            <div class="frow"><label for="cBg">背景色</label><input type="color" id="cBg" value="#ffffff"></div>
+            <div class="frow"><label for="cAccent">强调色</label><input type="color" id="cAccent" value="#2563eb"></div>
+          </div>
+          <div class="frow"><label>色板（点按套到强调色）</label><div id="palette" style="display:flex;gap:5px;flex-wrap:wrap"></div></div>
+          <label class="chk"><input type="checkbox" id="cGrad">渐变背景（强调色 → 深化）</label>
+        </div>
+        <div class="frow"><label for="logoInput">Logo / 头像（可选）</label><input type="file" id="logoInput" accept="image/*"></div>
+        <label class="chk"><input type="checkbox" id="cRoundLogo" checked>圆形裁剪 Logo</label>
       </div>
-      <div class="frow"><label>色板（点按套到强调色）</label><div id="palette" style="display:flex;gap:5px;flex-wrap:wrap"></div></div>
-      <label class="chk"><input type="checkbox" id="cGrad">渐变背景（强调色 → 深化）</label>
-    </div>
-    <div class="frow"><label for="logoInput">Logo / 头像（可选）</label><input type="file" id="logoInput" accept="image/*"></div>
-    <label class="chk"><input type="checkbox" id="cRoundLogo" checked>圆形裁剪 Logo</label>
+    </details>
 
-    <div class="op-lb">二维码</div>
-    <div class="frow"><label for="qrMode">二维码内容</label>
-      <select id="qrMode">
-        <option value="none">不显示二维码</option>
-        <option value="vcard" selected>vCard 联系人（扫码存名片）</option>
-        <option value="url">网址</option>
-        <option value="tel">电话</option>
-        <option value="mail">邮箱</option>
-        <option value="text">自定义文本</option>
-      </select>
-    </div>
-    <div class="frow" id="qrTextRow" style="display:none"><label for="qrText">自定义文本</label><input type="text" id="qrText" placeholder="任意内容"></div>
-    <label class="chk"><input type="checkbox" id="qrFront">二维码放正面角标（默认在反面）</label>
-    <div class="hint">vCard 二维码：手机扫码即可把姓名/公司/电话/邮箱存进通讯录。印刷前请用手机试扫一次确认可读。</div>
+    <details class="fold" id="foldQR">
+      <summary>二维码与 Slogan</summary>
+      <div class="fold-body">
+        <div class="frow"><label for="fSlogan">Slogan / 业务一句话（反面）</label><input type="text" id="fSlogan" placeholder="如：让每一单都省心"></div>
+        <div class="frow"><label for="qrMode">二维码内容</label>
+          <select id="qrMode">
+            <option value="none">不显示二维码</option>
+            <option value="vcard" selected>vCard 联系人（扫码存名片）</option>
+            <option value="url">网址</option>
+            <option value="tel">电话</option>
+            <option value="mail">邮箱</option>
+            <option value="text">自定义文本</option>
+          </select>
+        </div>
+        <div class="frow" id="qrTextRow" style="display:none"><label for="qrText">自定义文本</label><input type="text" id="qrText" placeholder="任意内容"></div>
+        <label class="chk"><input type="checkbox" id="qrFront">二维码放正面角标（默认在反面）</label>
+        <div class="hint">vCard 二维码：手机扫码即可把姓名/公司/电话/邮箱存进通讯录。印刷前请用手机试扫一次确认可读。</div>
+      </div>
+    </details>
   </section>
 
-  <!-- 中：正反面预览 -->
-  <section class="mid" aria-label="名片正反面预览">
+  <!-- 中：模板条带 + 正反面预览 -->
+  <section class="mid" aria-label="模板选择与名片正反面预览">
+    <div class="tpl-panel">
+      <div class="tpl-head">模板（<span id="tplCount">60</span> 款 · 点选即换）<span class="tpl-head-hint">缩略图随信息实时渲染 · 条带可左右滑动</span></div>
+      <div class="tpl-groups" id="tplGroups" role="group" aria-label="模板分组"></div>
+      <div class="tpl-strip" id="tplWall" aria-label="模板缩略图墙"></div>
+    </div>
     <div class="notice" id="noticeBox" aria-live="polite"></div>
     <div class="cardbox" id="frontBox">
       <canvas id="cvFront" aria-label="名片正面预览"></canvas>
@@ -275,8 +307,8 @@
 </main>
 
 <div class="seo-note">
-  <h2>名片生成器：36 款模板在线设计正反面名片，导出印刷 PDF 与 vCard 二维码</h2>
-  <p>做一批名片要去印厂或淘宝店排队排版？这款免费在线名片生成器填好姓名、公司、电话，右侧立刻出正反面成品预览：36 款精选模板按行业分组（通用商务、色带侧栏、居中对称、分割结构、首字徽章、中式风格、创意几何、深色系），缩略图用你填写的信息实时渲染、点选即换；再乘 5 种国际标准尺寸（中国 90×54mm、欧标 85×55mm、美标 3.5×2 英寸、日本 91×55mm、俄韩巴 90×50mm），横竖版式自动适配；勾选「自定义配色」可覆盖模板默认颜色，Logo、12 色板随手调。</p>
+  <h2>名片生成器：60 款模板在线设计正反面名片，导出印刷 PDF 与 vCard 二维码</h2>
+  <p>做一批名片要去印厂或淘宝店排队排版？这款免费在线名片生成器填好姓名、公司、电话，中部立刻出正反面成品预览：60 款精选模板按行业分组（通用商务、色带侧栏、居中对称、分割结构、首字徽章、中式风格、创意几何、深色系、淡雅素色、渐变质感），预览上方模板条带横向滑动、缩略图用你填写的信息实时渲染、点选即换；再乘 5 种国际标准尺寸（中国 90×54mm、欧标 85×55mm、美标 3.5×2 英寸、日本 91×55mm、俄韩巴 90×50mm），横竖版式自动适配；勾选「自定义配色」可覆盖模板默认颜色，Logo、12 色板随手调。</p>
   <h3>vCard 二维码：扫一扫直接存进通讯录</h3>
   <p>开启 vCard 二维码后，反面（或正面角标）出现名片码——手机相机扫码即可把姓名、公司、职位、电话、邮箱一次性存进通讯录，比纸质名片更不容易被弄丢。也可以直接导出 .vcf 电子名片文件发给对方。</p>
   <h3>印刷 PDF：3mm 出血 + 裁切标记，直接送印厂</h3>
@@ -286,7 +318,7 @@
 </div>
 
 <footer>
-  <span>名片生成器 · 36 模板 × 5 国际尺寸 · 正反面</span>
+  <span>名片生成器 · 60 模板 × 5 国际尺寸 · 正反面</span>
   <span>渲染与导出均在浏览器本地完成，名片信息不上传服务器</span>
 </footer>
 
@@ -410,7 +442,7 @@ CD.LAYOUTS = {
 CD.DECOR_TYPES = ['dots', 'rings', 'diag', 'grid', 'wave', 'block'];
 CD.DECOR_AT = ['tl', 'tr', 'bl', 'br'];
 
-/* 36 款精选模板（8 布局族 × 行业分组） */
+/* 60 款精选模板（8 布局族 × 10 分组） */
 CD.TPL = {
   /* ── 通用商务 ── */
   minimal: { name: '极简白', group: '通用商务', layout: 'left',
@@ -437,6 +469,15 @@ CD.TPL = {
   frameLine: { name: '全线框极简', group: '通用商务', layout: 'frame',
     front: { bg: '#ffffff', ink: '#27272a', accent: '#52525b', sub: '#71717a' },
     back: { bg: '#27272a' } },
+  monoTech: { name: '等宽极客', group: '通用商务', layout: 'left', font: 'mono',
+    front: { bg: '#f8fafc', ink: '#0f172a', accent: '#0369a1', sub: '#475569', rule: true },
+    back: { bg: '#0c4a6e' } },
+  serifClassic: { name: '衬线雅致', group: '通用商务', layout: 'classic', font: 'serif',
+    front: { bg: '#ffffff', ink: '#1c1917', accent: '#92400e', sub: '#57534e', frame: 'single' },
+    back: { bg: '#78350f' } },
+  frameMoss: { name: '苔原线框', group: '通用商务', layout: 'frame',
+    front: { bg: '#f7f7f0', ink: '#1a2e05', accent: '#4d7c0f', sub: '#4b5563' },
+    back: { bg: '#3f6212' } },
   /* ── 色带侧栏 ── */
   sidebandBlue: { name: '蓝带商务', group: '色带侧栏', layout: 'sideband',
     front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b' },
@@ -453,6 +494,16 @@ CD.TPL = {
   sidebandCyan: { name: '海湾青带', group: '色带侧栏', layout: 'sideband',
     front: { bg: '#ffffff', ink: '#1f2937', accent: '#0e7490', sub: '#64748b' },
     back: { bg: '#0e7490' } },
+  sidebandOlive: { name: '橄榄侧带', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#6b8e23', sub: '#64748b' },
+    back: { bg: '#556b2f' } },
+  sidebandCoral: { name: '珊瑚侧带', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#e9573f', sub: '#64748b' },
+    back: { bg: '#c0442e' } },
+  sidebandNavy: { name: '藏青侧带', group: '色带侧栏', layout: 'sideband',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#1d3557', sub: '#64748b',
+      decor: [{ type: 'dots', at: 'tr', opacity: .3 }] },
+    back: { bg: '#14213d' } },
   /* ── 居中对称 ── */
   centerPlain: { name: '居中留白', group: '居中对称', layout: 'classic',
     front: { bg: '#ffffff', ink: '#1f2937', accent: '#0f766e', sub: '#64748b' },
@@ -466,6 +517,12 @@ CD.TPL = {
   centerGold: { name: '金边黑卡', group: '居中对称', layout: 'classic',
     front: { bg: '#18181b', ink: '#fafafa', accent: '#ca8a04', sub: '#a1a1aa', frame: 'single' },
     back: { bg: '#09090b' } },
+  centerMist: { name: '雾蓝双框', group: '居中对称', layout: 'classic', font: 'serif',
+    front: { bg: '#f0f4f8', ink: '#1e293b', accent: '#3b6ea5', sub: '#4e5d6c', frame: 'double' },
+    back: { bg: '#2c5170' } },
+  centerWarm: { name: '暖灰经典', group: '居中对称', layout: 'classic', font: 'serif',
+    front: { bg: '#faf9f7', ink: '#292524', accent: '#a16207', sub: '#57534e', frame: 'single' },
+    back: { bg: '#854d0e' } },
   /* ── 分割结构 ── */
   splitSky: { name: '上蓝下白', group: '分割结构', layout: 'split', splitStyle: 'top',
     front: { bg: '#f8fafc', ink: '#1f2937', accent: '#0369a1', sub: '#64748b', topColor: '#0369a1' },
@@ -479,6 +536,12 @@ CD.TPL = {
   splitSide: { name: '右侧墨块', group: '分割结构', layout: 'split', splitStyle: 'right',
     front: { bg: '#ffffff', ink: '#1f2937', accent: '#1e293b', sub: '#64748b', topColor: '#1e293b' },
     back: { bg: '#0f172a' } },
+  splitWine: { name: '酒红切面', group: '分割结构', layout: 'split', splitStyle: 'top',
+    front: { bg: '#fdf3f4', ink: '#4c1d2d', accent: '#9f1239', sub: '#5b6472', topColor: '#9f1239' },
+    back: { bg: '#4c0519' } },
+  splitOliveArc: { name: '橄榄弧面', group: '分割结构', layout: 'split', splitStyle: 'arc',
+    front: { bg: '#f7fee7', ink: '#1a2e05', accent: '#4d7c0f', sub: '#3f6212', topColor: '#4d7c0f' },
+    back: { bg: '#3d5714' } },
   /* ── 首字徽章 ── */
   initialBlue: { name: '首字蓝章', group: '首字徽章', layout: 'initial', shape: 'square',
     front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b' },
@@ -489,6 +552,12 @@ CD.TPL = {
   initialDark: { name: '深底首字', group: '首字徽章', layout: 'initial', shape: 'circle',
     front: { bg: '#1f2937', ink: '#f9fafb', accent: '#38bdf8', sub: '#cbd5e1' },
     back: { bg: '#111827' } },
+  initialCoral: { name: '珊瑚圆章', group: '首字徽章', layout: 'initial', shape: 'circle',
+    front: { bg: '#fff1f2', ink: '#881337', accent: '#e11d48', sub: '#5b6472' },
+    back: { bg: '#ab1a3d' } },
+  initialNavySq: { name: '靛蓝方章', group: '首字徽章', layout: 'initial', shape: 'square',
+    front: { bg: '#eef2ff', ink: '#1e1b4b', accent: '#4338ca', sub: '#475569' },
+    back: { bg: '#312e81' } },
   /* ── 中式风格 ── */
   sealRed: { name: '朱砂印章', group: '中式风格', layout: 'seal', font: 'kai',
     front: { bg: '#faf6f0', ink: '#1c1917', accent: '#b91c1c', sub: '#6b6355' },
@@ -499,6 +568,12 @@ CD.TPL = {
   verticalCn: { name: '竖排雅集', group: '中式风格', layout: 'vertical', font: 'kai',
     front: { bg: '#f7f4ec', ink: '#26221c', accent: '#9a3412', sub: '#6e6759' },
     back: { bg: '#9a3412' } },
+  sealCeladon: { name: '青瓷印章', group: '中式风格', layout: 'seal', font: 'kai',
+    front: { bg: '#f0f7f4', ink: '#17342b', accent: '#0f766e', sub: '#4b5f58' },
+    back: { bg: '#0d4f4a' } },
+  verticalIndigo: { name: '黛蓝竖排', group: '中式风格', layout: 'vertical', font: 'kai',
+    front: { bg: '#f4f5f7', ink: '#1e2430', accent: '#2f4b6e', sub: '#566270' },
+    back: { bg: '#26374d' } },
   /* ── 创意几何 ── */
   geoDots: { name: '蓝点阵', group: '创意几何', layout: 'left',
     front: { bg: '#ffffff', ink: '#1f2937', accent: '#2563eb', sub: '#64748b',
@@ -520,6 +595,14 @@ CD.TPL = {
     front: { bg: '#fff7ed', ink: '#431407', accent: '#ea580c', sub: '#786e62',
       decor: [{ type: 'wave', opacity: .35 }] },
     back: { bg: '#c2410c' } },
+  geoBlock: { name: '青碧色块', group: '创意几何', layout: 'left',
+    front: { bg: '#ffffff', ink: '#1f2937', accent: '#0891b2', sub: '#64748b',
+      decor: [{ type: 'block', at: 'br', opacity: .14 }] },
+    back: { bg: '#0e5468' } },
+  geoDotRing: { name: '点环交响', group: '创意几何', layout: 'left',
+    front: { bg: '#f5f3ff', ink: '#2e1065', accent: '#6d28d9', sub: '#5b5470',
+      decor: [{ type: 'dots', at: 'tl', opacity: .32 }, { type: 'rings', at: 'br', opacity: .26 }] },
+    back: { bg: '#4c1d95' } },
   /* ── 深色系 ── */
   darkNavy: { name: '深蓝磨砂', group: '深色系', layout: 'left',
     front: { bg: '#1e3a8a', grad: ['#1e3a8a', '#0c1f4d'], ink: '#eff6ff', accent: '#60a5fa', sub: '#93c5fd', rule: true },
@@ -533,6 +616,33 @@ CD.TPL = {
   darkForest: { name: '墨绿松石', group: '深色系', layout: 'left',
     front: { bg: '#064e3b', grad: ['#064e3b', '#022c22'], ink: '#ecfdf5', accent: '#34d399', sub: '#a7f3d0', rule: true },
     back: { bg: '#022c22' } },
+  darkWine: { name: '酒红夜幕', group: '深色系', layout: 'left',
+    front: { bg: '#7f1d1d', grad: ['#7f1d1d', '#450a0a'], ink: '#fef2f2', accent: '#fb7185', sub: '#fecdd3', rule: true,
+      decor: [{ type: 'diag', at: 'br', opacity: .16 }] },
+    back: { bg: '#450a0a' } },
+  darkSlateGold: { name: '藏青鎏金', group: '深色系', layout: 'left', font: 'mono',
+    front: { bg: '#0f172a', grad: ['#0f172a', '#020617'], ink: '#f1f5f9', accent: '#d4a017', sub: '#94a3b8', rule: true },
+    back: { bg: '#020617' } },
+  /* ── 淡雅素色 ── */
+  softBlush: { name: '浅粉晨雾', group: '淡雅素色', layout: 'classic',
+    front: { bg: '#fdf2f4', ink: '#3f3f46', accent: '#db2777', sub: '#57534e' },
+    back: { bg: '#be185d' } },
+  softCream: { name: '米杏暖阳', group: '淡雅素色', layout: 'left',
+    front: { bg: '#fdf8f0', ink: '#431407', accent: '#b45309', sub: '#6b5d4f', rule: true },
+    back: { bg: '#92400e' } },
+  softMist: { name: '雾蓝素笺', group: '淡雅素色', layout: 'frame',
+    front: { bg: '#f4f7fa', ink: '#24344d', accent: '#5b7c99', sub: '#52606d' },
+    back: { bg: '#4a657f' } },
+  /* ── 渐变质感 ── */
+  gradAurora: { name: '极光青雾', group: '渐变质感', layout: 'left',
+    front: { bg: '#155e75', grad: ['#155e75', '#164e63'], ink: '#ecfeff', accent: '#67e8f9', sub: '#a5f3fc', rule: true },
+    back: { bg: '#0c3d4d' } },
+  gradPlum: { name: '暮紫霞光', group: '渐变质感', layout: 'classic',
+    front: { bg: '#5b21b6', grad: ['#5b21b6', '#2e1065'], ink: '#f5f3ff', accent: '#c4b5fd', sub: '#ddd6fe' },
+    back: { bg: '#2e1065' } },
+  gradEmber: { name: '余烬流金', group: '渐变质感', layout: 'frame',
+    front: { bg: '#9a3412', grad: ['#9a3412', '#7c2d12'], ink: '#fff7ed', accent: '#fdba74', sub: '#fed7aa' },
+    back: { bg: '#7c2d12' } },
 };
 
 /* 旧模板 id 兼容映射 */
@@ -554,7 +664,7 @@ CD.validateSpec = function (id){
   if (!s) return ['missing'];
   if (!s.name || !s.group) errs.push('name/group');
   if (!CD.LAYOUTS[s.layout]) errs.push('layout:' + s.layout);
-  if (s.font && !['sans', 'serif', 'kai'].includes(s.font)) errs.push('font:' + s.font);
+  if (s.font && !['sans', 'serif', 'kai', 'mono'].includes(s.font)) errs.push('font:' + s.font);
   const f = s.front;
   if (!f || !f.bg || !f.ink || !f.accent || !f.sub) errs.push('front fields');
   if (f && f.grad && (!Array.isArray(f.grad) || f.grad.length !== 2 || f.grad.some(c => !/^#[0-9a-fA-F]{6}$/.test(c)))) errs.push('grad');
@@ -714,10 +824,11 @@ function qrCanvas(text, px){
   return c;
 }
 
-/* ── 字体族：spec.font 决定（sans / serif 宋体感 / kai 楷体） ── */
+/* ── 字体族：spec.font 决定（sans / serif 宋体感 / kai 楷体 / mono 等宽，系统栈） ── */
 function famOf(spec){
   return spec && spec.font === 'kai' ? '"KaiTi","STKaiti","楷体","SimSun",serif'
     : spec && spec.font === 'serif' ? '"SimSun","STSong","Songti SC","Noto Serif SC",serif'
+    : spec && spec.font === 'mono' ? '"Cascadia Mono",Consolas,"Courier New",monospace'
     : '"PingFang SC","Microsoft YaHei",sans-serif';
 }
 /* ── 文字自适应：maxW 内尽量大，返回实际字号 ── */
@@ -1276,8 +1387,8 @@ async function drawCard(ctx, W, H, mm, side, f){
   }
 }
 
-/* ── 预览渲染（96 DPI） ── */
-function previewDpi(){ return 96; }
+/* ── 预览渲染（158 DPI：90×54 横版显示约 560px 宽） ── */
+function previewDpi(){ return 158; }
 async function render(){
   const f = fields();
   const { w: cw, h: ch } = CD.sizeOf(S.size, S.ori);
@@ -1494,7 +1605,8 @@ function buildTplWall(){
   const wall = $('tplWall');
   wall.innerHTML = '';
   const f = fields();
-  const TH = 54;
+  const TH = 142;                           /* 缩略图绘制高 2x（CSS 显示 71px），保清晰 */
+  const queue = [];
   Object.keys(CD.TPL).forEach(id => {
     if (tplGroup !== '全部' && CD.TPL[id].group !== tplGroup) return;
     const spec = CD.TPL[id];
@@ -1505,26 +1617,39 @@ function buildTplWall(){
     const cv = document.createElement('canvas');
     cv.width = Math.max(24, Math.round(TH * cw / ch));
     cv.height = TH;
-    const g = cv.getContext('2d');
-    try {
-      const mm0 = cv.width / cw;
-      paintFrontBg(g, cv.width, cv.height, spec.front);
-      paintDecor(g, cv.width, cv.height, mm0, spec.front.decor, spec.front);
-      (PAINT[spec.layout] || PAINT.left)(g, cv.width, cv.height, mm0, f, spec,
-        { logo: null, qr: null, t: Object.assign({}, spec.front), FF: famOf(spec) });
-    } catch(e){ /* 缩略图绘制失败不阻塞选择 */ }
-    btn.appendChild(cv);
     const sp = document.createElement('span');
     sp.textContent = spec.name;
+    btn.appendChild(cv);
     btn.appendChild(sp);
     btn.onclick = () => { S.tpl = id; buildTplWall(); render(); };
-    wall.appendChild(sp && btn);
+    wall.appendChild(btn);
+    queue.push({ cv, spec });
   });
+  $('tplCount').textContent = queue.length;
+  /* 60 缩略图分批绘制：requestAnimationFrame 每帧 8 张，避免一次性绘制卡顿 */
+  let i = 0;
+  (function drawBatch(){
+    for (const end = Math.min(i + 8, queue.length); i < end; i++){
+      const { cv, spec } = queue[i];
+      const g = cv.getContext('2d');
+      try {
+        const mm0 = cv.width / cw;
+        paintFrontBg(g, cv.width, cv.height, spec.front);
+        paintDecor(g, cv.width, cv.height, mm0, spec.front.decor, spec.front);
+        (PAINT[spec.layout] || PAINT.left)(g, cv.width, cv.height, mm0, f, spec,
+          { logo: null, qr: null, t: Object.assign({}, spec.front), FF: famOf(spec) });
+      } catch(e){ /* 缩略图绘制失败不阻塞选择 */ }
+    }
+    if (i < queue.length) requestAnimationFrame(drawBatch);
+  })();
 }
 buildTplGroups();
 /* ── 自定义配色（覆盖模板默认） ── */
 $('cCustom').checked = S.custom;
-function syncCustomUI(){ $('customColors').style.display = S.custom ? '' : 'none'; }
+function syncCustomUI(){
+  $('customColors').style.display = S.custom ? '' : 'none';
+  if (S.custom){ const fd = $('foldBrand'); if (fd) fd.open = true; }   /* 勾选配色时自动展开所在折叠块 */
+}
 $('cCustom').addEventListener('change', () => { S.custom = $('cCustom').checked; syncCustomUI(); render(); });
 syncCustomUI();
 $('cBg').value = S.cBg;
@@ -1591,7 +1716,7 @@ $('dlBackPng').onclick = () => dlPng(300, 'back');
 /* ── 使用引导（docs/26 §10）：5 步 ── */
 const GUIDE = [
   { sel: '#fName', t: '填名片信息', d: '姓名必填，其余可选；空字段自动从卡片上移除；信息自动存本机 localStorage，刷新不丢。' },
-  { sel: '#tplWall', t: '选模板与尺寸', d: '36 款精选模板按行业分组，缩略图用你的信息实时渲染，点选即换；5 种国际标准尺寸（中国 90×54mm 等）横竖自适应；勾选「自定义配色」可覆盖模板默认色。' },
+  { sel: '#tplWall', t: '选模板与尺寸', d: '60 款精选模板按行业分组，预览上方横向条带左右滑动、点选即换，缩略图用你的信息实时渲染；5 种国际标准尺寸（中国 90×54mm 等）在左栏横竖自适应；勾选「自定义配色」可覆盖模板默认色。' },
   { sel: '#cvBack', t: '正反面实时预览', d: '反面默认放 Logo/公司名 + Slogan；vCard 二维码扫一扫即可存进手机通讯录（可勾选放到正面角标）。' },
   { sel: '#pdfBtn', t: '印刷 PDF / A4 十联', d: '送印厂用「印刷 PDF」（3mm 出血+裁切标记）；家用打印用「A4 十联裁切打印」，打印时选 100% 实际大小。' },
   { sel: '#vcfBtn', t: 'PNG / vCard / 设计', d: '300/600 DPI PNG 可直接上传线上印刷；.vcf 电子名片发给对方；设计 JSON 导出导入换设备不丢。全部在本机浏览器处理、不上传服务器，导出无水印。' },
@@ -1671,9 +1796,9 @@ buildTplWall();                           /* 表单回填后首次构建模板�
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication",
  "name":"名片生成器 - AI打工人工具箱","applicationCategory":"DesignApplication","operatingSystem":"Web",
- "description":"免费在线名片生成器：36 款精选模板（8 大布局 × 行业分组）× 5 种国际标准尺寸正反面设计，Logo、自定义配色、vCard 二维码，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，信息不上传，无水印无注册。",
+ "description":"免费在线名片生成器：60 款精选模板（8 大布局 × 10 行业分组）× 5 种国际标准尺寸正反面设计，Logo、自定义配色、vCard 二维码，导出印刷 PDF（3mm 出血+裁切标记）、A4 十联裁切打印、300/600 DPI PNG、.vcf 电子名片。全部浏览器本地处理，信息不上传，无水印无注册。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
- "featureList":["36 款精选模板：通用商务/色带侧栏/居中对称/分割结构/首字徽章/中式风格/创意几何/深色系，缩略图墙点选即换","8 大布局族 + 程序化装饰图案（点阵/圆环/斜纹/网格/波纹）","5 种国际尺寸：中国90×54、欧标85×55、美标3.5×2in、日本91×55、俄韩巴90×50，横竖自适应","自定义配色覆盖模板默认色","正反面设计，反面 Logo/公司名+Slogan","vCard 二维码扫码存联系人，5 种 QR 模式","印刷 PDF：3mm 出血+四角裁切标记，毫米精确页面","A4 十联裁切打印（带裁切导轨）","300/600 DPI PNG 导出，无水印","vCard .vcf 电子名片文件","设计 JSON 导出导入，localStorage 自动保存 · 本机处理不上传"],
+ "featureList":["60 款精选模板：通用商务/色带侧栏/居中对称/分割结构/首字徽章/中式风格/创意几何/深色系/淡雅素色/渐变质感，模板条带点选即换","8 大布局族 + 程序化装饰图案（点阵/圆环/斜纹/网格/波纹/色块）","5 种国际尺寸：中国90×54、欧标85×55、美标3.5×2in、日本91×55、俄韩巴90×50，横竖自适应","自定义配色覆盖模板默认色","正反面设计，反面 Logo/公司名+Slogan","vCard 二维码扫码存联系人，5 种 QR 模式","印刷 PDF：3mm 出血+四角裁切标记，毫米精确页面","A4 十联裁切打印（带裁切导轨）","300/600 DPI PNG 导出，无水印","vCard .vcf 电子名片文件","设计 JSON 导出导入，localStorage 自动保存 · 本机处理不上传"],
  "inLanguage":"zh-CN"}
 </script>
 <script type="application/ld+json">

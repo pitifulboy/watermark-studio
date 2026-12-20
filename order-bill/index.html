@@ -82,6 +82,9 @@
   @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
 
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  /* 长面板滚动行为（docs/26 §12）：右栏超一屏时左栏/中栏钉住保持可见 */
+  .side-l,.mid{position:sticky;top:66px;max-height:calc(100vh - 82px);overflow:auto}
+  @media(max-width:1080px){.side-l,.mid{position:static;max-height:none;overflow:visible}}
   .panel-t{font-size:13.5px;font-weight:700;margin-bottom:10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
   .panel-sub{font-size:11.5px;color:var(--muted);font-weight:400}
   .op-list{display:flex;flex-direction:column;gap:8px}

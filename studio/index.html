@@ -58,7 +58,26 @@
   /* ── 三栏布局 ── */
   .layout{display:grid;grid-template-columns:200px minmax(0,1fr) 320px;gap:16px;
     max-width:1440px;margin:0 auto;padding:16px 24px 28px;align-items:start}
+  /* 长面板滚动行为（docs/26 §12）：右栏内容超一屏时，左栏/中栏钉住保持可见 */
+  .rail,.stage-wrap{position:sticky;top:66px;max-height:calc(100vh - 82px);overflow:auto}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+
+  /* PS 式折叠面板（docs/26 §12）：右栏长面板分节折叠，状态记忆 */
+  details.psec{margin-top:12px;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+  details.psec>summary{display:flex;align-items:center;gap:6px;padding:8px 10px;
+    font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;list-style:none;user-select:none}
+  details.psec>summary::-webkit-details-marker{display:none}
+  details.psec>summary::before{content:'▸';font-size:11px;color:var(--muted);transition:transform .15s;flex-shrink:0}
+  details.psec[open]>summary::before{transform:rotate(90deg)}
+  details.psec>summary:hover{color:var(--primary);background:#f8fafc}
+  details.psec>.psec-b{padding:2px 10px 10px;border-top:1px solid var(--line)}
+  details.psec>.psec-b>h2{margin-top:8px!important}
+  /* 功能分级胶囊（docs/26 §13 用户定稿）：默认=已套用外发溯源不显示场景选择；高级=展示全部场景；配置参数不分级 */
+  .tier-seg{display:flex;border:1.5px solid var(--primary);border-radius:18px;overflow:hidden;width:max-content;margin-bottom:12px;background:#fff}
+  .tier-seg button{border:none;background:none;padding:6px 18px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;transition:background-color .15s,color .15s}
+  .tier-seg button:hover{color:var(--primary)}
+  .tier-seg button.on{background:var(--primary);color:#fff}
+  .tier-seg button+button{border-left:1.5px solid var(--primary)}
 
   /* 左栏：工具列表 */
   .rail{padding:10px}
@@ -203,6 +222,7 @@
   .drawer-mask{display:none}
   @media(max-width:960px){
     .layout{grid-template-columns:1fr;padding:12px 14px 22px}
+    .rail,.stage-wrap{position:static;max-height:none;overflow:visible}
     .rail{display:flex;gap:8px;overflow-x:auto;padding:10px}
     .rail .rail-title{display:none}
     .tool-item{flex-shrink:0;width:auto;min-height:44px;border-left:none;border-bottom:3px solid transparent}
@@ -344,6 +364,7 @@
       </div>
       <div class="hint" id="modeHint">选区做高斯模糊，强度越大越看不清（基于 ctx.filter blur）</div>
       <h2 style="margin-top:18px">选区列表</h2>
+      <div class="hint" style="margin-left:0" id="selFocusHint">点击条目可在图上显示该选区边框（聚焦精修）；再点一次或按 Esc 隐藏边框，画布无框时方便直接截图使用。</div>
       <div id="selList"><div class="empty-sel">还没有选区，在画布上拖拽即可框选打码区域</div></div>
       <div class="btn-row" style="margin-top:10px">
         <button class="btn ghost" id="clearSelBtn" disabled>清空选区</button>
@@ -351,13 +372,25 @@
     </div>
 
     <div class="group" id="watermarkPanel" style="display:none">
-      <h2>应用场景</h2>
-      <div id="wmScenes"></div>
-      <div class="hint">点选场景一键生成整组图层，可继续微调；「自定义」保留当前图层组合。保密/防盗类建议在电脑端批量处理。</div>
+      <div class="tier-seg" id="wmTierSeg" role="group" aria-label="场景模式：默认 / 高级">
+        <button data-tier-mode="basic" class="on" type="button">默认</button>
+        <button data-tier-mode="advanced" type="button">高级</button>
+      </div>
+      <details class="psec" data-psec="wm-scenes" open style="display:none">
+        <summary>应用场景</summary>
+        <div class="psec-b">
+          <div id="wmScenes"></div>
+          <div class="hint">点选场景一键生成整组图层，可继续微调；「自定义」保留当前图层组合。保密/防盗类建议在电脑端批量处理。</div>
+        </div>
+      </details>
 
-      <h2 style="margin-top:18px">图层</h2>
-      <div id="wmLayerList"></div>
-      <button class="btn" id="wmLayerAdd" style="width:100%;margin-top:8px">＋ 添加图层</button>
+      <details class="psec" data-psec="wm-layers" data-tier="basic" open>
+        <summary>图层</summary>
+        <div class="psec-b">
+          <div id="wmLayerList"></div>
+          <button class="btn" id="wmLayerAdd" style="width:100%;margin-top:8px">＋ 添加图层</button>
+        </div>
+      </details>
 
       <div id="wmLayerEditor" style="margin-top:14px">
         <div class="seg" id="wmType" role="group" aria-label="图层内容类型">
@@ -400,8 +433,11 @@
         </div>
 
         <div class="row"><label for="wmAlpha">不透明度</label><input type="range" id="wmAlpha" min="5" max="100" value="60"><span class="val" id="wmAlphaV">60%</span></div>
+      </div>
 
-        <h2 style="margin-top:18px">布局</h2>
+      <details class="psec" data-psec="wm-layout" data-tier="basic" open>
+        <summary>布局</summary>
+        <div class="psec-b">
         <div class="seg" id="wmLayout" role="group" aria-label="布局模式">
           <button data-v="single">单个</button>
           <button data-v="tile" class="on">平铺满图</button>
@@ -461,15 +497,20 @@
           <button class="btn" id="wmCardRowAdd" style="width:100%;margin-top:6px">＋ 添加行</button>
           <div class="hint">行内容可手动输入，也可点 ⌄ 插入动态数据：{EXIF时间}/{EXIF坐标} 读照片生成，{当前时间} 取导出瞬间——打卡水印手动、拍照两用。</div>
         </div>
-      </div>
+        </div>
+      </details>
 
-      <h2 style="margin-top:18px">我的模板</h2>
-      <div class="row" style="display:flex;gap:6px;align-items:center">
+      <details class="psec" data-psec="wm-tpl" open>
+        <summary>我的模板</summary>
+        <div class="psec-b">
+        <div class="row" style="display:flex;gap:6px;align-items:center">
         <select id="wmTplSel" style="flex:1;min-width:0"><option value="">我的模板…</option></select>
         <button id="wmTplSave" type="button" style="flex-shrink:0">存为模板</button>
         <button id="wmTplDel" type="button" style="flex-shrink:0">删除</button>
       </div>
       <div class="hint">模板保存整组图层（含信息卡行，本机 localStorage），换图换项目一键套用；旧版模板自动迁移。</div>
+        </div>
+      </details>
     </div>
 
     <div class="group" id="cropPanel" style="display:none">
@@ -1076,7 +1117,7 @@ function dragEnd(){
   const p = currentParams();
   const sel = { id: ++selSeq, x, y, w, h, mode: p.mode, block: p.block, blur: p.blur };
   state.sels.push(sel);
-  state.selActive = sel.id;
+  state.selActive = null;              // 新选区不聚焦：画布保持无框，需要精修时在列表点击聚焦
   render(); renderSelList(); updateButtons();
 }
 canvas.addEventListener('pointerup', dragEnd);
@@ -1490,6 +1531,24 @@ const WM_SCENES = [
 function buildScenes(){
   const box = $('wmScenes');
   box.innerHTML = '';
+  /* 普通态默认动作：外发溯源（用户定稿：默认初级水印场景）——docs/26 §13 */
+  const defScene = WM_SCENES[0].items.find(i => i.label === '外发溯源');
+  const add = document.createElement('button');
+  add.type = 'button'; add.className = 'wm-chip'; add.textContent = '＋ 外发溯源水印';
+  add.onclick = () => {
+    pushHistory(); pushLayer();
+    state.wm.layers = defScene.layers();
+    state.wm.cur = 0;
+    pullLayer(); syncPanel(); render();
+    toast('已套用外发溯源水印，可在下方图层调整');
+  };
+  box.appendChild(add);
+  /* 其余场景（保密溯源/版权防盗/打卡记录/通用）收进高级折叠 */
+  const det = document.createElement('details');
+  det.className = 'psec'; det.dataset.psec = 'wm-scenes-more'; det.dataset.tier = 'advanced';
+  det.innerHTML = '<summary>更多场景 · 保密/防盗/打卡</summary><div class="psec-b" id="wmScenesMore"></div>';
+  box.appendChild(det);
+  const more = det.querySelector('#wmScenesMore');
   WM_SCENES.forEach(fam => {
     const lab = document.createElement('div');
     lab.className = 'wm-fam'; lab.textContent = fam.fam;
@@ -1507,7 +1566,7 @@ function buildScenes(){
       };
       chips.appendChild(b);
     });
-    box.append(lab, chips);
+    more.append(lab, chips);
   });
 }
 buildScenes();
@@ -1711,7 +1770,8 @@ function render(){
     else applyBlur(ctx, pic.img, s);
   }
   if (state.wmEnabled) paintWatermark(ctx, pic.w, pic.h);  // 水印层在打码之后、虚线之前
-  drawSelOutline(ctx, state.sels.filter(s => s.id !== state.selActive), false);
+  /* 聚焦/非聚焦：默认（无选中）不画任何选框，只保留打码效果，方便直接截图；
+     仅在选区列表点击聚焦后，才显示该选区边框（拖拽新选区过程中的临时框除外） */
   const act = state.sels.find(s => s.id === state.selActive);
   if (act) drawSelOutline(ctx, [act], true);
   if (state.dragging){
@@ -1762,7 +1822,7 @@ function renderSelList(){
       </div>
       <div class="coord">${['x','y','w','h'].map(k =>
         `<label>${k.toUpperCase()}<input type="number" data-k="${k}" value="${s[k]}" autocomplete="off" aria-label="选区 ${i + 1} 的 ${k.toUpperCase()}"></label>`).join('')}</div>`;
-    div.onclick = () => { state.selActive = s.id; render(); renderSelList(); };
+    div.onclick = () => { state.selActive = (state.selActive === s.id) ? null : s.id; render(); renderSelList(); };
     div.querySelector('.del').onclick = e => {
       e.stopPropagation();
       pushHistory();
@@ -1923,6 +1983,7 @@ stage.addEventListener('keydown', e => {
   if (e.key === 'Escape'){
     if (state.dragging){ state.dragging = null; dragRect = null; render(); return; }
     if (state.crop){ state.crop = null; updateCropButtons(); render(); return; }
+    if (state.selActive){ state.selActive = null; render(); renderSelList(); return; }  // Esc 取消聚焦 → 画布无框
   }
   const step = e.shiftKey ? 10 : 1;
   if (e.key.startsWith('Arrow') && state.activeTool === 'watermark' && state.wm.layout === 'single'){
@@ -2213,6 +2274,7 @@ const GUIDE = [
 ];
 function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function startGuide(){
+  document.querySelectorAll('details.psec').forEach(d => { d.open = true; });  /* 引导前展开全部折叠节 */
   const steps = GUIDE;
   let i = 0, done = false;
   const ov = document.createElement('div');
@@ -2359,6 +2421,24 @@ $('exifCleanBtn').onclick = () => {
 };
 /* EXIF 工具面板显隐由工具状态机统一接管 */
 
+/* 场景模式胶囊：默认/高级（docs/26 §13 用户定稿）——默认态整个场景节隐藏节约界面，高级态才展示；记忆 */
+(function(){
+  const seg = document.getElementById('wmTierSeg');
+  if (!seg) return;
+  const KEY = 'studio-wm-mode-v1';
+  const sec = document.querySelector('details[data-psec="wm-scenes"]');
+  function apply(mode, save){
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tierMode === mode));
+    const adv = mode === 'advanced';
+    if (sec) sec.style.display = adv ? '' : 'none';
+    if (save){ try { localStorage.setItem(KEY, mode); } catch (e) {} }
+  }
+  seg.querySelectorAll('button').forEach(b => { b.onclick = () => apply(b.dataset.tierMode, true); });
+  let saved = 'basic';
+  try { saved = localStorage.getItem(KEY) || 'basic'; } catch (e) {}
+  apply(saved === 'advanced' ? 'advanced' : 'basic', false);
+})();
+
 /* 未保存内容离开提醒 */
 window.addEventListener('beforeunload', e => {
   try {
@@ -2366,6 +2446,22 @@ window.addEventListener('beforeunload', e => {
     if (state.pic && dirty){ e.preventDefault(); e.returnValue = ''; }
   } catch(err){}
 });
+
+/* PS 式折叠面板：开合状态记忆（docs/26 §12） */
+(function(){
+  const KEY = 'studio-psec-v1';
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { st = {}; }
+  document.querySelectorAll('details.psec').forEach(d => {
+    const k = d.dataset.psec;
+    if (!k) return;
+    if (k in st) d.open = !!st[k];
+    d.addEventListener('toggle', () => {
+      st[k] = d.open;
+      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+    });
+  });
+})();
 </script>
 
 <!-- JSON-LD：WebApplication -->
