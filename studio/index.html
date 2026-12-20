@@ -164,7 +164,6 @@
   .exif-row.gps{border-color:#fecaca;background:#fef2f2}
   .exif-row.gps .v{color:var(--danger);font-weight:600}
   /* ── G-071：场景 chips 与图层列表 ── */
-  .wm-fam{margin:8px 0 2px;font-size:12px;color:var(--muted)}
   .wm-chips{display:flex;flex-wrap:wrap;gap:6px}
   .wm-chip{padding:5px 10px;border:1px solid var(--line);border-radius:14px;background:var(--bg,#fff);font-size:12.5px;cursor:pointer;color:var(--ink)}
   .wm-chip:hover{border-color:var(--accent,#2563eb);color:var(--accent,#2563eb)}
@@ -321,8 +320,8 @@
     <div class="stage" id="stage">
       <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas></div>
       <div class="empty-hint" id="emptyHint">
-        <div class="big">点击或拖拽图片到这里</div>
-        <div class="small">支持一次选择多张 · PNG / JPG / WebP · 单张 ≤100MB · 全部本地处理</div>
+        <div class="big">点击、拖拽或 Ctrl+V 粘贴图片</div>
+        <div class="small">支持截图直接粘贴 · 一次选择多张 · PNG / JPG / WebP · 单张 ≤100MB · 全部本地处理</div>
       </div>
       <div id="drop" role="button" tabindex="0" aria-label="选择或拖入图片"></div>
       <input type="file" id="fileInput" accept="image/*" multiple hidden>
@@ -380,7 +379,6 @@
         <summary>应用场景</summary>
         <div class="psec-b">
           <div id="wmScenes"></div>
-          <div class="hint">点选场景一键生成整组图层，可继续微调；「自定义」保留当前图层组合。保密/防盗类建议在电脑端批量处理。</div>
         </div>
       </details>
 
@@ -739,6 +737,33 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
 drop.ondragleave = () => drop.classList.remove('drag');
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); addFiles(e.dataTransfer.files); };
 fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+/* ── 剪贴板粘贴：微信/QQ 截图、Win+Shift+S、文件管理器复制图片、网页右键复制图片（复用报销整理能力） ── */
+let pasteSeq = 0;
+document.addEventListener('paste', e => {
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  const files = [];
+  for(const it of items){
+    if(it.kind !== 'file') continue;
+    const f = it.getAsFile();
+    if(f && /^image\//.test(f.type)) files.push(f);
+  }
+  if(!files.length) return;
+  e.preventDefault();
+  /* 无意义剪贴板命名 → 改名「粘贴_N」；文件管理器复制的真实文件名保留 */
+  const meaningless = /^(image|blob|screenshot|screen[\s_-]?capture|clipboard|img|capture|剪贴板|屏幕截图|截图|未命名|\d+)/i;
+  addFiles(files.map(f => {
+    if(!f.name || meaningless.test(f.name)){
+      pasteSeq++;
+      const ext = ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')).replace('svg+xml','png');
+      try{
+        return new File([f], '粘贴_' + String(pasteSeq).padStart(2,'0') + '.' + ext,
+          { type: f.type, lastModified: Date.now() });
+      }catch(err){ return f; } /* 老浏览器不支持 File 构造，保留原名 */
+    }
+    return f;
+  }));
+});
 
 function warn(msg, cls){
   const el = $('limitWarn');
@@ -1531,29 +1556,10 @@ const WM_SCENES = [
 function buildScenes(){
   const box = $('wmScenes');
   box.innerHTML = '';
-  /* 普通态默认动作：外发溯源（用户定稿：默认初级水印场景）——docs/26 §13 */
-  const defScene = WM_SCENES[0].items.find(i => i.label === '外发溯源');
-  const add = document.createElement('button');
-  add.type = 'button'; add.className = 'wm-chip'; add.textContent = '＋ 外发溯源水印';
-  add.onclick = () => {
-    pushHistory(); pushLayer();
-    state.wm.layers = defScene.layers();
-    state.wm.cur = 0;
-    pullLayer(); syncPanel(); render();
-    toast('已套用外发溯源水印，可在下方图层调整');
-  };
-  box.appendChild(add);
-  /* 其余场景（保密溯源/版权防盗/打卡记录/通用）收进高级折叠 */
-  const det = document.createElement('details');
-  det.className = 'psec'; det.dataset.psec = 'wm-scenes-more'; det.dataset.tier = 'advanced';
-  det.innerHTML = '<summary>更多场景 · 保密/防盗/打卡</summary><div class="psec-b" id="wmScenesMore"></div>';
-  box.appendChild(det);
-  const more = det.querySelector('#wmScenesMore');
+  /* 高级模式场景平铺（用户定稿：点击选择即可，无分类无说明）——docs/26 §13 */
+  const chips = document.createElement('div');
+  chips.className = 'wm-chips';
   WM_SCENES.forEach(fam => {
-    const lab = document.createElement('div');
-    lab.className = 'wm-fam'; lab.textContent = fam.fam;
-    const chips = document.createElement('div');
-    chips.className = 'wm-chips';
     fam.items.forEach(it => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'wm-chip'; b.textContent = it.label;
@@ -1566,8 +1572,8 @@ function buildScenes(){
       };
       chips.appendChild(b);
     });
-    more.append(lab, chips);
   });
+  box.appendChild(chips);
 }
 buildScenes();
 
