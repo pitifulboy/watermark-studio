@@ -139,16 +139,30 @@
     background:var(--ink);color:#fff;font-size:13px;padding:9px 18px;border-radius:8px;
     opacity:0;pointer-events:none;transition:all .25s;z-index:99}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  /* 灯箱复核：点击队列缩略图放大，←/→ 切张，Esc 关闭 */
+  /* 灯箱复核：点击队列缩略图放大，←/→ 切张，Esc 关闭
+     布局：手机端图片在上、信息/金额/按钮在下（单行紧凑）；
+     桌面端（≥768px）信息+按钮+金额框走右侧竖排面板，点按目标更大（见底部 media query） */
   .lightbox{position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.88);
     display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}
   .lightbox.open{display:flex}
-  .lightbox img{max-width:88vw;max-height:74vh;object-fit:contain;border-radius:6px;
+  .lightbox img{max-width:88vw;max-height:64vh;object-fit:contain;border-radius:6px;
     box-shadow:0 10px 44px rgba(0,0,0,.55);background:#fff}
-  .lb-bar{color:#e2e8f0;font-size:13px;display:flex;gap:14px;align-items:baseline;max-width:88vw}
+  /* 移动端这些容器「透明化」，子元素直接参与灯箱纵列/横排布局 */
+  .lb-side{display:contents}
+  .lb-meta{display:contents}
+  .lb-ops{display:contents}
+  .lb-amt-row{display:contents}
+  .lb-amt-btns{display:contents}
+  .lb-bar{color:#e2e8f0;font-size:13px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;max-width:88vw}
   .lb-bar .no{font-family:var(--mono);background:#2563eb;color:#fff;border-radius:4px;
     padding:1px 8px;font-size:12px;flex-shrink:0}
   .lb-bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 灯箱内按钮（暗底适配 + 手机触控目标加大）：描边浅底、文字加亮、不换行防挤压 */
+  .lightbox .ibtn{color:#93c5fd;font-size:13px;border:1px solid rgba(255,255,255,.22);
+    border-radius:8px;padding:9px 14px;min-height:36px;background:rgba(255,255,255,.06);
+    white-space:nowrap;flex-shrink:0}
+  .lightbox .ibtn.danger{color:#fca5a5;border-color:rgba(252,165,165,.4)}
+  .lightbox .ibtn:hover{text-decoration:none;background:rgba(255,255,255,.16)}
   .lb-nav{position:absolute;top:50%;transform:translateY(-50%);border:none;cursor:pointer;
     width:46px;height:64px;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;
     font-size:24px;line-height:1;z-index:201}
@@ -158,7 +172,7 @@
   .lb-close{position:absolute;top:14px;right:16px;border:none;cursor:pointer;background:rgba(255,255,255,.14);
     color:#fff;font-size:20px;width:38px;height:38px;border-radius:8px;z-index:201}
   .lb-close:hover{background:rgba(255,255,255,.28)}
-  .lb-hint{color:#94a3b8;font-size:11.5px}
+  .lb-hint{color:#94a3b8;font-size:11.5px;max-width:88vw;text-align:center}
   /* 图片交互：点击录入金额，放大后按钮切换 发票/截图 */
   #lbWrap{position:relative;display:none;line-height:0}
   #lbImg{cursor:pointer}
@@ -167,10 +181,30 @@
   .lb-amt{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.1);
     border-radius:10px;padding:8px 12px;max-width:88vw}
   .lb-amt .lb-amt-l{color:#e2e8f0;font-size:13px;font-weight:700;flex-shrink:0}
-  .lb-amt input{width:190px;padding:8px 10px;border:1px solid #334155;border-radius:7px;
+  .lb-amt input{flex:1 1 150px;min-width:0;padding:9px 10px;border:1px solid #334155;border-radius:7px;
     font-size:16px;font-family:var(--mono);background:#0f172a;color:#f8fafc}
   .lb-amt input:focus{outline:2px solid var(--primary);border-color:var(--primary)}
   .lb-amt .u{color:#94a3b8;font-size:12.5px;flex-shrink:0}
+  .lb-amt .btn.pri{padding:9px 16px;min-height:40px;font-size:14px;flex-shrink:0}
+  /* ── 桌面端：图片居左，信息/操作按钮/金额框进右侧竖排面板（320px） ── */
+  @media (min-width: 768px){
+    .lightbox{flex-direction:row;gap:24px;padding:0 40px}
+    .lightbox img{max-width:min(66vw,860px);max-height:84vh}
+    .lb-nav.r{right:calc(40px + 344px)}   /* 右箭头让位侧栏：padding40 + 栏320 + gap24 */
+    .lb-side{display:flex;flex-direction:column;gap:12px;width:320px;flex-shrink:0;
+      align-self:center;max-height:86vh;overflow:auto}
+    .lb-bar{flex-direction:column;align-items:stretch;gap:8px;max-width:none}
+    .lb-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .lb-bar .nm{white-space:normal;word-break:break-all;line-height:1.5}
+    .lb-ops{display:flex;flex-direction:column;gap:8px}
+    .lb-ops .ibtn{display:block;width:100%;min-height:44px;font-size:13.5px;padding:10px 14px;text-align:left}
+    .lb-amt{flex-direction:column;align-items:stretch;gap:10px;max-width:none;padding:14px}
+    .lb-amt-row{display:flex;gap:8px;align-items:center}
+    .lb-amt input{flex:1;font-size:17px;padding:11px 12px}
+    .lb-amt-btns{display:flex;gap:8px}
+    .lb-amt-btns .btn.pri{flex:1}
+    .lb-hint{max-width:320px;text-align:left;line-height:1.7}
+  }
   /* 金额合计（左栏展示） */
   .amt-sum{display:flex;justify-content:space-between;align-items:center;margin-top:8px;
     padding:7px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:13px}
@@ -321,18 +355,29 @@
       <button class="lb-nav l" id="lbPrev" type="button" aria-label="上一张">‹</button>
       <button class="lb-nav r" id="lbNext" type="button" aria-label="下一张">›</button>
       <div id="lbWrap"><img id="lbImg" src="" alt="凭证大图" title="点击输入框录金额 · 用「发票 ⇄ 截图」按钮切换类型"></div>
-      <div class="lb-bar"><span class="no" id="lbNo"></span><span id="lbSeq"></span><span class="nm" id="lbName"></span>
-        <button class="ibtn" id="lbKind" type="button" title="切换 发票/截图">发票 ⇄ 截图</button>
-        <button class="ibtn" id="lbRot" type="button" title="旋转 90°">⟳ 旋转</button>
-        <button class="ibtn danger" id="lbDel" type="button" title="从凭证中删除这张">删除</button></div>
-      <div class="lb-amt">
-        <span class="lb-amt-l">金额</span>
-        <input id="lbAmtInput" type="number" min="0" step="0.01" placeholder="输入金额" inputmode="decimal" aria-label="录入金额">
-        <span class="u">元</span>
-        <button class="btn pri" id="lbAmtOk" type="button" title="保存并跳下一张（最后一张仅保存）">保存 ↵</button>
-        <button class="ibtn danger" id="lbAmtClr" type="button">清除</button>
+      <div class="lb-side">
+        <div class="lb-bar">
+          <div class="lb-meta"><span class="no" id="lbNo"></span><span id="lbSeq"></span></div>
+          <div class="nm" id="lbName"></div>
+          <div class="lb-ops">
+            <button class="ibtn" id="lbKind" type="button" title="切换 发票/截图">发票 ⇄ 截图</button>
+            <button class="ibtn" id="lbRot" type="button" title="旋转 90°">⟳ 旋转</button>
+            <button class="ibtn danger" id="lbDel" type="button" title="从凭证中删除这张">删除</button>
+          </div>
+        </div>
+        <div class="lb-amt">
+          <span class="lb-amt-l">金额</span>
+          <div class="lb-amt-row">
+            <input id="lbAmtInput" type="number" min="0" step="0.01" placeholder="输入金额" inputmode="decimal" aria-label="录入金额">
+            <span class="u">元</span>
+          </div>
+          <div class="lb-amt-btns">
+            <button class="btn pri" id="lbAmtOk" type="button" title="保存并跳下一张（最后一张仅保存）">保存 ↵</button>
+            <button class="ibtn danger" id="lbAmtClr" type="button">清除</button>
+          </div>
+        </div>
+        <div class="lb-hint">Enter 保存并跳下一张（批量录金额） · 「发票 ⇄ 截图」切类型 · ← / → 切换 · Esc 关闭</div>
       </div>
-      <div class="lb-hint">Enter 保存并跳下一张（批量录金额） · 「发票 ⇄ 截图」切类型 · ← / → 切换 · Esc 关闭</div>
     </div>
   </section>
 
