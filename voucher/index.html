@@ -102,7 +102,8 @@
   .pv{zoom:.62}
   @media(max-width:1500px){.pv{zoom:.52}}
   @media(max-width:1080px){.pv{zoom:.42}}
-  .page{width:595.28pt;height:841.89pt;background:#fff;border:1px solid var(--line);
+  .page{width:595.28pt;height:841.89pt;background:#fff;border:1px solid #94a3b8;
+    box-shadow:0 1px 8px rgba(15,23,42,.08);
     margin:0 auto 14px;position:relative;color:#1e293b;overflow:hidden;
     font-family:"Microsoft YaHei","PingFang SC",sans-serif;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -128,7 +129,7 @@
     main{display:block;padding:0;max-width:none}
     .pv{zoom:1}
     #pages{display:block !important}
-    .page{border:none;margin:0;page-break-after:always}
+    .page{border:none;margin:0;page-break-after:always;box-shadow:none}
     .page:last-child{page-break-after:auto}
     .pv-fit{display:none !important}
     .cutzone{background:#fff !important}
@@ -233,6 +234,11 @@
   img[data-pi]{cursor:grab}
   img[data-pi].dragging{opacity:.35}
   img[data-pi].drag-over{outline:2.5px dashed var(--primary);outline-offset:2px}
+  /* pointer 拖拽：触屏/手写笔可用（touch-action 放行 pointermove）；禁原生图片拖拽防止抢占事件流 */
+  img[data-pi]{touch-action:none;-webkit-user-drag:none;user-select:none}
+  .fs-item{touch-action:none}
+  .pv-ghost{position:fixed;z-index:999;pointer-events:none;opacity:.85;
+    box-shadow:0 10px 30px rgba(15,23,42,.4);border-radius:6px}
   /* 全屏整理：图片墙网格——凭证卡片化，拖拽排序直观；退出恢复 A4 排版 */
   #pvPanel:fullscreen{background:#0f172a;overflow:auto;padding:14px}
   #pvPanel:fullscreen #pages{display:none}
@@ -1328,12 +1334,18 @@ $('btnClearAll').onclick = () => {
   toast('已清空');
 };
 
-/* ── 预览画布拖动调序：拖一张图放到目标图上，按落点在目标中线前/后插入；调序即转手动 ── */
+/* ── 预览画布拖动调序：拖一张图放到目标图上，按落点在目标中线前/后插入；调序即转手动 ──
+   用 Pointer Events 实现（替代 HTML5 DnD）：预览画布经 .pv 的 CSS zoom 缩放后，
+   HTML5 DnD 的命中测试在不同浏览器/系统缩放下偏差不一（表现为有的电脑能拖、有的出现🚫光标拖不动），
+   触屏设备则完全不触发 DnD；pointer 路径用 elementFromPoint 命中（不受 zoom 影响），鼠标/触屏/手写笔一致。
+   按下位移超阈值才进入拖拽，否则保持点击语义（开灯箱 / 切档 / 删除）。 */
 let pvDrag = -1;
+let pvSupClick = false;                       /* 真实拖拽后吞掉误触 click */
 const pagesEl = $('pages');
 function pvDragClear(){
   pvDrag = -1;
   pvPanel.querySelectorAll('[data-pi]').forEach(el => el.classList.remove('dragging', 'drag-over'));
+  const g = document.getElementById('pvGhost'); if(g) g.remove();
 }
 /* 落位共用（画布图片 / 全屏清单行）：drag 移到 target 前/后，落位即转手动排序 */
 function applyPvMove(drag, target, after){
@@ -1348,34 +1360,69 @@ function applyPvMove(drag, target, after){
   renderQueue(); renderPreview();
   toast('已调序，排版已重排');
 }
-pagesEl.addEventListener('dragstart', e => {
-  const img = e.target.closest('img[data-pi]');
-  if(!img) return;
-  pvDrag = +img.dataset.pi;
-  img.classList.add('dragging');
-  e.dataTransfer.effectAllowed = 'move';
-  try{ e.dataTransfer.setData('text/plain', img.dataset.pi); }catch(err){}
-});
-pagesEl.addEventListener('dragover', e => {
-  if(pvDrag < 0) return;
-  const img = e.target.closest('img[data-pi]');
-  if(!img) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-  pagesEl.querySelectorAll('img[data-pi]').forEach(el => el.classList.remove('drag-over'));
-  if(+img.dataset.pi !== pvDrag) img.classList.add('drag-over');
-});
-pagesEl.addEventListener('drop', e => {
-  const img = e.target.closest('img[data-pi]');
-  const drag = pvDrag;
-  pvDragClear();
-  if(drag < 0 || !img) return;
-  e.preventDefault();
-  const target = +img.dataset.pi;
-  const r = img.getBoundingClientRect();
-  applyPvMove(drag, target, e.clientX >= r.left + r.width / 2);
-});
-pagesEl.addEventListener('dragend', pvDragClear);
+
+const DRAG_TH = 8;                            /* 位移阈值：超过才算拖拽 */
+function makePvDrag(container, itemSel, noDragSel){
+  let st = null;                              /* { el, idx, x0, y0, engaged, ghost, gx, gy } */
+  const hitItem = (x, y) => {
+    const t = document.elementFromPoint(x, y);
+    if(!t || !t.closest) return null;
+    let it = t.closest(itemSel);
+    if(!it){                                  /* 档位角标压在图上：借角标的 pi 定位目标图 */
+      const fb = t.closest('.pv-fit');
+      if(fb) it = container.querySelector('img[data-pi="' + fb.dataset.pi + '"]');
+    }
+    return (it && container.contains(it)) ? it : null;
+  };
+  container.addEventListener('pointerdown', e => {
+    if(e.button !== undefined && e.button !== 0) return;
+    if(noDragSel && e.target.closest(noDragSel)) return;
+    const el = e.target.closest(itemSel);
+    if(!el) return;
+    st = { el, idx: +el.dataset.pi, x0: e.clientX, y0: e.clientY, engaged: false, ghost: null, gx: 0, gy: 0 };
+  });
+  container.addEventListener('pointermove', e => {
+    if(!st) return;
+    if(!st.engaged){
+      if(Math.hypot(e.clientX - st.x0, e.clientY - st.y0) < DRAG_TH) return;
+      st.engaged = true;
+      pvDrag = st.idx;
+      pvSupClick = true;
+      try{ st.el.setPointerCapture(e.pointerId); }catch(err){}
+      st.el.classList.add('dragging');
+      const r = st.el.getBoundingClientRect();       /* zoom 下 rect 即视觉像素，直接用 */
+      const gh = st.el.cloneNode(true);
+      gh.id = 'pvGhost'; gh.className = gh.className.replace('dragging','').replace('drag-over','').trim();
+      gh.classList.add('pv-ghost');
+      gh.style.cssText += ';left:0;top:0;margin:0;position:fixed;width:' + r.width + 'px;height:' + r.height + 'px';
+      (fsEl() || document.body).appendChild(gh);      /* 全屏时必须挂在全屏元素内才可见 */
+      st.ghost = gh;
+      st.gx = r.left - e.clientX; st.gy = r.top - e.clientY;
+    }
+    e.preventDefault();
+    if(st.ghost) st.ghost.style.transform = 'translate(' + (e.clientX + st.gx) + 'px,' + (e.clientY + st.gy) + 'px)';
+    pvPanel.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+    const t = hitItem(e.clientX, e.clientY);
+    if(t && +t.dataset.pi !== st.idx) t.classList.add('drag-over');
+  });
+  container.addEventListener('pointerup', e => {
+    if(!st) return;
+    const idx = st.idx, engaged = st.engaged;
+    st = null;
+    pvDragClear();
+    setTimeout(() => { pvSupClick = false; }, 0);     /* click 若有，先于本定时器触发 */
+    if(!engaged) return;                       /* 未达阈值 = 点击，交回 click 流程 */
+    const t = hitItem(e.clientX, e.clientY);
+    if(t && +t.dataset.pi !== idx){
+      const r = t.getBoundingClientRect();
+      applyPvMove(idx, +t.dataset.pi, e.clientX >= r.left + r.width / 2);
+    }
+  });
+  container.addEventListener('pointercancel', () => { st = null; pvSupClick = false; pvDragClear(); });
+  container.addEventListener('lostpointercapture', () => { if(st && st.engaged){ st = null; pvDragClear(); } });
+  container.addEventListener('dragstart', e => e.preventDefault());   /* 禁原生拖拽，防止抢占 pointer 事件流 */
+}
+makePvDrag(pagesEl, 'img[data-pi]', '.pv-fit');
 
 /* ── 全屏整理：图片墙网格——凭证卡片化（图为主体 + 编号/金额/类型角标），
       拖卡片调序（左半=插前/右半=插后），点卡片放大录金额（灯箱内嵌金额条），点角标切占位档位、点 × 删除 ── */
@@ -1406,6 +1453,7 @@ function renderFsList(){
     + amtSum().toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 fsListEl.addEventListener('click', e => {
+  if(pvSupClick) return;                      /* 真实拖拽结束后的 click，吞掉 */
   const row = e.target.closest('.fs-item'); if(!row) return;
   const act = e.target.closest('[data-act]');
   if(act){
@@ -1417,31 +1465,7 @@ fsListEl.addEventListener('click', e => {
   }
   openLightbox(+row.dataset.pi);
 });
-fsListEl.addEventListener('dragstart', e => {
-  const row = e.target.closest('.fs-item'); if(!row) return;
-  pvDrag = +row.dataset.pi;
-  row.classList.add('dragging');
-  e.dataTransfer.effectAllowed = 'move';
-  try{ e.dataTransfer.setData('text/plain', row.dataset.pi); }catch(err){}
-});
-fsListEl.addEventListener('dragover', e => {
-  if(pvDrag < 0) return;
-  const row = e.target.closest('.fs-item'); if(!row) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-  fsListEl.querySelectorAll('.fs-item').forEach(el => el.classList.remove('drag-over'));
-  if(+row.dataset.pi !== pvDrag) row.classList.add('drag-over');
-});
-fsListEl.addEventListener('drop', e => {
-  const row = e.target.closest('.fs-item');
-  const drag = pvDrag;
-  pvDragClear();
-  if(drag < 0 || !row) return;
-  e.preventDefault();
-  const r = row.getBoundingClientRect();
-  applyPvMove(drag, +row.dataset.pi, e.clientX >= r.left + r.width / 2);
-});
-fsListEl.addEventListener('dragend', pvDragClear);
+makePvDrag(fsListEl, '.fs-item', 'button');   /* 图片墙卡片走同一 pointer 拖拽引擎 */
 
 /* ── 全屏整理：pvPanel 进全屏后脱离排版预览，切换为图片墙网格（fsList），
       专注排序 / 放大 / 录金额；退出全屏恢复 A4 排版预览与右侧参数。灯箱/金额输入条/toast 均已放在本面板内 ── */
@@ -1678,6 +1702,7 @@ $('lbAmtInput').addEventListener('keydown', e => {
 /* 预览画布交互：点图片放大查看（金额框自动聚焦，直接录；放大后可用「A4 / A5 / ＜A5」分段按钮切换占位档位）；
    图上右上角档位角标：不进灯箱直接循环切档；空态提示区可点击 = 直接打开文件选择 */
 $('pages').addEventListener('click', e => {
+  if(pvSupClick) return;                      /* 真实拖拽结束后的 click，吞掉 */
   if(e.target.closest('.empty-tip')){ $('fileInput').click(); return; }
   const fitBtn = e.target.closest('.pv-fit');
   if(fitBtn){ cycleFit(+fitBtn.dataset.pi); return; }
