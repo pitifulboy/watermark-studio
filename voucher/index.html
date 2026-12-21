@@ -117,18 +117,21 @@
     display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;
     pointer-events:none;z-index:9}
   .cutline{position:absolute;left:20pt;right:20pt;border-top:1px dashed #9db2cc;pointer-events:none}
+  .cutzone{position:absolute;left:0;right:0;background:#f8fafc;pointer-events:none}
   .cutline .sc{position:absolute;left:-2pt;top:-9pt;font-size:11pt;color:#9db2cc;background:#fff;line-height:1}
   .cutline .sc.r{left:auto;right:-2pt}
   @media print{
     body{background:#fff}
-    header,.bar,.pv-t,.faq,footer,.dropzone-panel,.panel h2{display:none !important}
+    header,.bar,.pv-t,.faq,footer,#pvTitle,#fsList,.lb-amt,.toast{display:none !important}
+    main>aside.panel{display:none !important}      /* 只打画布：左右栏（导入/参数面板）整体隐藏 */
+    #pvPanel{border:none;box-shadow:none;padding:0;background:none}
     main{display:block;padding:0;max-width:none}
     .pv{zoom:1}
-    #fsList,.lb-amt,.toast{display:none !important}
-    .pv-fit{display:none !important}
     #pages{display:block !important}
     .page{border:none;margin:0;page-break-after:always}
     .page:last-child{page-break-after:auto}
+    .pv-fit{display:none !important}
+    .cutzone{background:#fff !important}
     @page{size:A4;margin:0}
   }
 
@@ -415,9 +418,13 @@
         </select></div>
       <div class="fi"><label>纸张大小</label>
         <select id="f_paper">
-          <option value="a4" selected>A4（默认）</option>
-          <option value="a5">A5 直接</option>
-          <option value="letter">Letter</option>
+          <option value="a4" selected>A4（上下两个 A5）</option>
+          <option value="a5">A5（单页直接打印）</option>
+        </select></div>
+      <div class="fi"><label>纸张方向</label>
+        <select id="f_orient">
+          <option value="portrait" selected>纵向</option>
+          <option value="landscape">横向</option>
         </select></div>
       <div class="fi" id="perBlockRow"><label>每块截图数</label>
         <select id="f_perblock">
@@ -461,18 +468,21 @@
 'use strict';
 const PG = { W:595.28, H:841.89 };   /* A4（默认纸） */
 const BLOCK_H = PG.H / 2;            /* A4 对半 = A5 块高（仅作默认值，实际按 opts.PH 计算） */
-const CUT_GAP = 6;                   /* 裁切线上下留白 */
-/* 纸张预设（pt）：w×h、Word pgSz（twips）、每页块数 */
+const CUT_GAP = 14;                  /* A4 上下 A5 之间：各留 14pt，合计 28pt≈10mm 裁切区 */
+/* 纸张预设（pt）：仅 A4/A5；w×h、Word pgSz（twips）、每页块数 */
 const PAPERS = {
-  a4:     { W:595.28, H:841.89, tw:[11906,16838], perPage:2, label:'A4（默认，上下 2 个 A5，可裁切）' },
-  a5:     { W:419.53, H:595.28, tw:[8391,11906],  perPage:1, label:'A5（直接打印，无需裁切）' },
-  letter: { W:612,    H:792,    tw:[12240,15840], perPage:2, label:'Letter（上下 2 块，可裁切）' },
+  a4:     { W:595.28, H:841.89, tw:[11906,16838], perPage:2, label:'A4（上下两个 A5，中间留裁切区）' },
+  a5:     { W:419.53, H:595.28, tw:[8391,11906],  perPage:1, label:'A5（单页直接打印，无需裁切）' },
 };
 function paperOf(key){ return PAPERS[key] || PAPERS.a4; }
 /* 从 opts 取页面尺寸（兼容旧调用：不带 PW/PH 时用 A4） */
 function pageDims(opts){
   const p = paperOf(opts.paper);
-  return { PW: opts.PW || p.W, PH: opts.PH || p.H, tw: p.tw, perPage: opts.perPage || p.perPage };
+  const landscape = opts.orient === 'landscape';
+  let PW = opts.PW || p.W, PH = opts.PH || p.H;
+  let tw = p.tw;
+  if(landscape && PW < PH){ [PW, PH] = [PH, PW]; tw = [p.tw[1], p.tw[0]]; }
+  return { PW, PH, tw, perPage: opts.perPage || p.perPage };
 }
 /* ── 等比 contain 适配：把 w×h 塞进 bw×bh ── */
 function fitBox(w, h, bw, bh){
@@ -847,11 +857,13 @@ function buildDocx(model, JSZipCtor){
   if(!Z) return Promise.reject(new Error('JSZip 未加载'));
   const PT = 12700;                       /* pt → EMU */
   const MARGIN = 567;                     /* 1cm */
-  const tw = (model.paper && model.paper.tw) || [11906, 16838];  /* 纸张（twips） */
+  const tw0 = (model.paper && model.paper.tw) || [11906, 16838];  /* 纸张（twips） */
+  const tw = model.landscape && tw0[0] < tw0[1] ? [tw0[1], tw0[0]] : tw0;
   const perPage = Math.max(1, model.perPage || 2);               /* 每页块数：A4=2，A5=1 */
   const ROW_H = Math.floor((tw[1] - MARGIN*2) / perPage);
   const CONTENT_W_PT = (tw[0] - MARGIN*2) / 20;       /* 内容宽 pt */
   const CONTENT_H_PT = ROW_H / 20;
+  const CUT_CELL = 280;                    /* A4 上下块各 14pt，中间形成 28pt≈10mm 裁切区 */
   const esc = s => String(s == null ? '' : s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   let rid = 0, did = 0;
@@ -897,10 +909,11 @@ function buildDocx(model, JSZipCtor){
     for(let r = n; r > 0; r -= 3) rows.push(Math.min(3, r));
     return rows;
   }
-  function blockContent(bl){
+  function blockContent(bl, cutPad){
     let h = '';
+    const contentH = CONTENT_H_PT - 24 - (cutPad || 0);
     if(bl.kind === 'inv' || bl.kind === 'page'){
-      const boxH = bl.kind === 'page' ? CONTENT_H_PT * perPage - 24 : CONTENT_H_PT - 24;
+      const boxH = bl.kind === 'page' ? CONTENT_H_PT * perPage - 24 : contentH;
       h += imgXml(bl.cells[0].i, CONTENT_W_PT, boxH);
     } else {
       const rows = shotRowsDocx(bl.cells.length);
@@ -916,7 +929,7 @@ function buildDocx(model, JSZipCtor){
           rowIdx.push(k);
           const im = model.imgs[bl.cells[k].i];
           const cellW = CONTENT_W_PT / c;
-          const cellH = (CONTENT_H_PT - 24) / rows.length;
+          const cellH = contentH / rows.length;
           h += '<w:tc><w:tcPr><w:tcW w:w="' + Math.round(5000/c) + '" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>'
             + imgXml(bl.cells[k].i, cellW - 6, cellH) + '</w:tc>';
         }
@@ -969,15 +982,20 @@ function buildDocx(model, JSZipCtor){
     body += '<w:p><w:pPr><w:spacing w:before="800"/></w:pPr><w:r><w:rPr><w:sz w:val="21"/></w:rPr><w:t xml:space="preserve">报销人签字：＿＿＿＿＿＿    负责人审批：＿＿＿＿＿＿    财务审核：＿＿＿＿＿＿</w:t></w:r></w:p>';
     body += '<w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
   }
-  /* 附件页：每页一个表格（2 行），insideH 虚线 = 裁切线 */  model.pages.forEach(pg => {
+  /* 附件页：每页一个表格（2 行），insideH 虚线 = 裁切线；两侧单元格留白形成裁切区 */
+  model.pages.forEach(pg => {
+    const hasCut = perPage === 2 && pg.blocks.length === 2;
     body += '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'
       + '<w:top w:val="none" w:sz="0" w:space="0"/><w:left w:val="none" w:sz="0" w:space="0"/><w:bottom w:val="none" w:sz="0" w:space="0"/><w:right w:val="none" w:sz="0" w:space="0"/>'
       + (pg.blocks.length === 2 ? '<w:insideH w:val="dashed" w:sz="6" w:space="0" w:color="9db2cc"/>' : '<w:insideH w:val="none" w:sz="0" w:space="0"/>')
       + '<w:insideV w:val="none" w:sz="0" w:space="0"/></w:tblBorders></w:tblPr>';
-    (pg.blocks.length ? pg.blocks : [{ kind:'empty' }]).forEach(bl => {
+    (pg.blocks.length ? pg.blocks : [{ kind:'empty' }]).forEach((bl, slot) => {
+      const cutTop = hasCut && slot === 1 ? CUT_CELL : 0;
+      const cutBottom = hasCut && slot === 0 ? CUT_CELL : 0;
+      const tcMar = hasCut ? '<w:tcMar><w:top w:w="' + cutTop + '" w:type="dxa"/><w:bottom w:w="' + cutBottom + '" w:type="dxa"/></w:tcMar>' : '';
       body += '<w:tr><w:trPr><w:trHeight w:val="' + (bl.kind === 'page' ? ROW_H * perPage : ROW_H) + '" w:hRule="exact"/></w:trPr>'
-        + '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>'
-        + (bl.kind === 'empty' ? '' : blockContent(bl))
+        + '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/>' + tcMar + '<w:vAlign w:val="center"/></w:tcPr>'
+        + (bl.kind === 'empty' ? '' : blockContent(bl, (cutTop + cutBottom) / 20))
         + '</w:tc></w:tr>';
     });
     body += '</w:tbl><w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
@@ -987,7 +1005,7 @@ function buildDocx(model, JSZipCtor){
   /* 上面 replace 模式不匹配实际结尾，改用安全处理：移除 body 末尾最后一个分页段落 */
   const tail = '<w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
   if(body.endsWith(tail)) body = body.slice(0, body.length - tail.length);
-  const sectPr = '<w:sectPr><w:pgSz w:w="' + tw[0] + '" w:h="' + tw[1] + '"/>'
+  const sectPr = '<w:sectPr><w:pgSz w:w="' + tw[0] + '" w:h="' + tw[1] + '"' + (model.landscape ? ' w:orient="landscape"' : '') + '/>'
     + '<w:pgMar w:top="' + MARGIN + '" w:right="' + MARGIN + '" w:bottom="' + MARGIN + '" w:left="' + MARGIN + '" w:header="0" w:footer="0" w:gutter="0"/>'
     + '</w:sectPr>';
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -1052,10 +1070,13 @@ let busy = 0;
 
 let OPT = loadOpt();
 function loadOpt(){
-  const d = { mode:'a5', paper:'a4', perBlock:'auto', sort:'order', margin:36, gap:10, labels:true, prefix:'附件', start:1 };
+  const d = { mode:'a5', paper:'a4', orient:'portrait', perBlock:'auto', sort:'order', margin:36, gap:10, labels:true, prefix:'附件', start:1 };
   try{
     const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
-    return Object.assign(d, s && typeof s === 'object' ? s : {});
+    const out = Object.assign(d, s && typeof s === 'object' ? s : {});
+    if(!PAPERS[out.paper]) out.paper = 'a4';       /* 旧 Letter 设置自动迁移到 A4 */
+    if(out.orient !== 'landscape') out.orient = 'portrait';
+    return out;
   }catch(e){ return d; }
 }
 function saveOpt(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(OPT)); }catch(e){} }
@@ -1105,6 +1126,17 @@ $('fileInput').onchange = e => { addFiles(e.target.files); e.target.value = ''; 
     if(!fileDrag(e)) return;                   /* 画布内部调序拖拽：走原有落位逻辑 */
     e.preventDefault();
     pvEl.classList.remove('file-drag');
+    const fs = Array.from(e.dataTransfer.files || []);
+    if(fs.length === 1 && /\.zip$/i.test(fs[0].name)){ importPack(fs[0]); return; }
+    if(fs.length) addFiles(fs);
+  });
+  /* ── 整页兜底：拖文件（含凭证包 zip）到页面任意位置都能导入。
+     已处理区域（dropZone / pvPanel）preventDefault 后 e.defaultPrevented=true，这里跳过避免重复导入；
+     空白处则接管，避免浏览器默认打开/跳转文件 ── */
+  document.addEventListener('dragover', e => { if(fileDrag(e)) e.preventDefault(); });
+  document.addEventListener('drop', e => {
+    if(!fileDrag(e) || e.defaultPrevented) return;
+    e.preventDefault();
     const fs = Array.from(e.dataTransfer.files || []);
     if(fs.length === 1 && /\.zip$/i.test(fs[0].name)){ importPack(fs[0]); return; }
     if(fs.length) addFiles(fs);
@@ -1445,6 +1477,7 @@ window.addEventListener('resize', () => { if(fsEl()) fitPages(); });
 function syncOptForm(){
   $('f_mode').value = OPT.mode;
   $('f_paper').value = OPT.paper;
+  $('f_orient').value = OPT.orient || 'portrait';
   $('f_perblock').value = OPT.perBlock;
   $('f_sort').value = OPT.sort;
   $('f_margin').value = OPT.margin;
@@ -1467,12 +1500,12 @@ function bindOpt(id, key, num){
 }
 function afterOptChange(id){
   if(id === 'f_mode') $('perBlockRow').style.visibility = OPT.mode === 'a5' ? 'visible' : 'hidden';
-  if(id === 'f_paper') applyPrintPaper();
+  if(id === 'f_paper' || id === 'f_orient') applyPrintPaper();
   if(id === 'f_sort') applySort();
   if(id === 'f_sort' || id === 'f_mode') renderQueue();
   renderPreview();
 }
-bindOpt('f_mode','mode'); bindOpt('f_paper','paper'); bindOpt('f_perblock','perBlock'); bindOpt('f_sort','sort');
+bindOpt('f_mode','mode'); bindOpt('f_paper','paper'); bindOpt('f_orient','orient'); bindOpt('f_perblock','perBlock'); bindOpt('f_sort','sort');
 bindOpt('f_margin','margin',1); bindOpt('f_gap','gap',1);
 bindOpt('f_labels','labels'); bindOpt('f_prefix','prefix'); bindOpt('f_start','start',1);
 
@@ -1485,22 +1518,22 @@ function previewOpts(){
   return { margin:Math.max(10, OPT.margin||36), gap:Math.max(0, OPT.gap||0),
     labelH:16, labels:!!OPT.labels, prefix:OPT.prefix||'附件', start:Math.max(1, OPT.start||1),
     perBlock: OPT.perBlock === 'auto' ? 0 : Number(OPT.perBlock)||0,
-    paper: OPT.paper || 'a4' };
+    paper: OPT.paper || 'a4', orient: OPT.orient || 'portrait' };
 }
 /* 打印纸张：@page 跟随所选纸张（预览 .page 尺寸同源） */
 function applyPrintPaper(){
-  const p = paperOf(OPT.paper || 'a4');
+  const d = pageDims({ paper:OPT.paper || 'a4', orient:OPT.orient || 'portrait' });
   let st = document.getElementById('pageSizeStyle');
   if(!st){
     st = document.createElement('style');
     st.id = 'pageSizeStyle';
     document.head.appendChild(st);
   }
-  st.textContent = '@page{size:' + p.W + 'pt ' + p.H + 'pt;margin:0}';
+  st.textContent = '@page{size:' + d.PW + 'pt ' + d.PH + 'pt;margin:0}';
 }
 function pageSizeAttr(){
-  const p = paperOf(OPT.paper || 'a4');
-  return 'width:' + p.W + 'pt;height:' + p.H + 'pt';
+  const d = pageDims({ paper:OPT.paper || 'a4', orient:OPT.orient || 'portrait' });
+  return 'width:' + d.PW + 'pt;height:' + d.PH + 'pt';
 }
 function renderPreview(){
   const opts = previewOpts();
@@ -1525,6 +1558,7 @@ function renderPreview(){
   let pi = 0;
   html += pages.map(pg => {
     let h = '<div class="page" style="' + sz + '">';
+    if(pg.cutY != null) h += '<div class="cutzone" style="top:' + (pg.cutY - CUT_GAP) + 'pt;height:' + (CUT_GAP * 2) + 'pt"></div>';
     pg.blocks.forEach(bl => {
       bl.cells.forEach(c => {
         const im = IMGS[c.i];
@@ -1677,6 +1711,7 @@ $('btnDocx').onclick = async () => {
       labels: !!OPT.labels,
       paper: paper,
       perPage: paper.perPage,
+      landscape: OPT.orient === 'landscape',
       cover: null,
     };
     const bytes = await buildDocx(model, JSZip);
@@ -1789,7 +1824,7 @@ $('packInput').onchange = e => { if(e.target.files[0]) importPack(e.target.files
 const GUIDE = [
   { sel:'#dropZone', t:'这里是本页要干的事', d:'把付款截图、购买记录、发票图片或发票 PDF 批量导入——支持点击选择、拖拽，或直接 Ctrl+V 粘贴截图。' },
   { sel:'#f_sort', t:'按需要的方式排序', d:'默认按上传顺序；可按「拍摄 / 文件时间」先后、「文件名称」自然序，或「凭证类型」把发票排前面、截图排后面。想手动微调：直接在预览里拖拽图片即可（会自动切成手动模式）。' },
-  { sel:'#f_mode', t:'A5 分块是默认排版', d:'A4 上下两块 + 虚线裁切线，发票 1 张占 1 块、截图 3~5 张挤 1 块；纸张可选 A4 / A5 直接 / Letter。' },
+  { sel:'#f_mode', t:'A5 分块是默认排版', d:'A4 上下两块，中间留约 10mm 裁切区 + 虚线，发票 1 张占 1 块、截图 3~5 张挤 1 块；纸张只保留 A4 / A5，方向可切纵向/横向（A5 横向更适合横版发票）。' },
   { sel:'#f_perblock', t:'调整截图拼块密度', d:'「自动」会把截图均摊成每块 3~5 张；也可固定每块 3 / 4 / 5 张。想让某几张拼一起，把它们的顺序调到相邻即可。' },
   { sel:'#pages', t:'点图片放大即录金额', d:'预览里点任意凭证图片放大查看，金额框自动聚焦，输入后 Enter 保存并直接跳下一张（批量录金额不用鼠标点来点去）：金额显示在对应图片下方，方便财务逐笔核对；放大后可用「A4 / A5 / ＜A5」分段按钮切换占位档位（一页一张 / 一块一张 / 拼块并排）、旋转和删除。凭证多时点「⛶ 全屏整理」：凭证排成图片墙，拖卡片调序、点卡片放大录金额、点角标切占位档位、点 × 删除，退出全屏回到排版预览。' },
   { sel:'#btnDocx', t:'打印、导出与跨设备接续', d:'「打印 / 存 PDF」在打印对话框选「另存为 PDF」；「导出 Word」生成 .docx 可再编辑；「导出凭证包」把图片、顺序、类型、金额、排版参数打成 zip，手机整理完导出、电脑「导入凭证包」原样还原，不用逐张转发。所有处理都在本机完成，凭证不上传。' },
