@@ -94,6 +94,11 @@
   .file-chip .fn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .file-chip .fc{font-family:var(--mono);font-size:10px;color:var(--muted);flex-shrink:0}
   .file-chip .fx{border:none;background:none;color:var(--danger);cursor:pointer;font-size:12px;padding:2px 4px;min-height:22px}
+  .file-chip .fm{font-size:9.5px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 5px;flex-shrink:0;line-height:1.4}
+  .file-chip .fr{border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer;font-size:11px;padding:1px 6px;min-height:22px;border-radius:5px;flex-shrink:0}
+  .file-chip .fr:hover{color:var(--primary);border-color:var(--primary)}
+  /* 水印 / 页码实时叠加层：与画布同尺寸、透明背景，随视图缩放 */
+  #ovCanvas{position:absolute;left:0;top:0;pointer-events:none;max-width:none}
   .file-empty{font-size:11px;color:var(--muted);padding:2px 0 8px;line-height:1.6}
   .rail-sep{height:1px;background:var(--line);margin:10px 0 10px}
   /* 中栏画布下方：文件 / 页面横条 */
@@ -334,7 +339,7 @@
       <button class="mini-btn" id="undoBtn" disabled>↶ 撤销</button>
     </div>
     <div class="stage" id="stage" tabindex="0" aria-label="预览区：滚轮缩放，拖动平移，←/→ 翻页">
-      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="涂黑遮挡层" hidden></div></div>
+      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><canvas id="ovCanvas" hidden aria-hidden="true"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="涂黑遮挡层" hidden></div></div>
       <div class="empty-hint" id="emptyHint">
         <div class="big" id="emptyBig">添加 PDF 文件</div>
         <div class="small" id="emptySmall">点击上传 或 拖拽 PDF 到虚线区域 · 支持多选 · 单个 ≤100MB<br>文件只在浏览器本地解析</div>
@@ -351,7 +356,7 @@
         <div class="page-list" id="pageList"></div>
       </div>
     </div>
-    <div class="stage-foot" id="stageFoot">提示：预览显示原始页面，水印 / 页码 / 签名在导出时叠加；下方页面卡片可拖拽排序。</div>
+    <div class="stage-foot" id="stageFoot">提示：去水印 / 涂黑 / 压缩点「执行」后即时应用到预览（文件列表可一键还原原始）；水印、页码勾选后在预览上实时叠加；签名盖章直接预览；导出时按当前预览内容输出。</div>
   </section>
 
   <!-- 右：参数设置 -->
@@ -388,7 +393,7 @@
         <h3>拆分导出</h3>
         <div class="row"><label for="splitRange">页码范围</label>
           <input type="text" id="splitRange" placeholder="如 1-3,4,5-8" value="1-3" autocomplete="off"></div>
-        <div class="hint">按导出顺序编号，逗号分隔多段；输出为 ZIP 压缩包（原始页面，不含水印/页码）。</div>
+        <div class="hint">按导出顺序编号，逗号分隔多段；输出为 ZIP 压缩包（按当前预览内容导出：已去水印 / 涂黑的文件输出处理后的页面）。</div>
         <button class="btn ghost" id="splitBtn" disabled style="width:100%">⬇ 拆分并导出 ZIP</button>
         <button class="btn ghost" id="splitAllBtn" disabled style="width:100%;margin-top:7px">⬇ 全部拆为单页 ZIP</button>
         <div class="hint flush" style="margin-top:8px">只想拆出其中一页？也可以在「合并 PDF」里删掉其他页后直接导出。</div>
@@ -398,7 +403,7 @@
     <!-- 水印 -->
     <div id="panelWatermark" hidden>
       <div class="group">
-        <label class="switch"><input type="checkbox" id="wmOn"> 导出时叠加水印</label>
+        <label class="switch"><input type="checkbox" id="wmOn"> 叠加水印（预览即时可见）</label>
         <div class="seg" id="wmType">
           <button data-v="text" class="on">文字水印</button>
           <button data-v="image">图片水印</button>
@@ -466,7 +471,7 @@
       <div class="group" id="unwmGoGroup" hidden>
         <h3>第二步 · 去除</h3>
         <button class="btn ghost" id="unwmGoBtn" style="width:100%">🧹 去除水印</button>
-        <div class="hint flush" style="margin-left:0">只删除勾选的水印指令与水印注释，其余内容原样保留；去除完成后到第三步保存。</div>
+        <div class="hint flush" style="margin-left:0">只删除勾选的水印指令与水印注释，其余内容原样保留；去除后<b>立即应用到预览</b>，看得见效果再保存，文件列表「↺」可随时还原原始。</div>
       </div>
       <div class="group" id="unwmSaveGroup" hidden>
         <h3>第三步 · 保存</h3>
@@ -504,7 +509,7 @@
           </select>
         </div>
         <button class="btn" id="rdGoBtn" style="width:100%">⬇ 涂黑并导出</button>
-        <div class="hint flush" style="margin-left:0">被涂黑的页会整页重新渲染，遮盖处文字<b>彻底删除</b>（不可复制、不可搜索）；未涂黑的页原样保留文字层。结果另存为新文件。</div>
+        <div class="hint flush" style="margin-left:0">被涂黑的页会整页重新渲染，遮盖处文字<b>彻底删除</b>（不可复制、不可搜索）；未涂黑的页原样保留文字层。涂黑后<b>立即应用到预览</b>并下载结果；文件列表「↺」可还原原始文件。</div>
       </div>
     </div>
 
@@ -560,7 +565,7 @@
     <!-- 页码 -->
     <div id="panelNumber" hidden>
       <div class="group">
-        <label class="switch"><input type="checkbox" id="numOn"> 导出时叠加页码</label>
+        <label class="switch"><input type="checkbox" id="numOn"> 叠加页码（预览即时可见）</label>
         <div class="seg" id="numStyle">
           <button data-v="p1" class="on">第 X 页</button>
           <button data-v="pn">X / Y</button>
@@ -1361,7 +1366,9 @@ function renderFiles(){
       d.className = 'file-chip';
       const pages = state.pages.filter(p => p.fileId === f.id).length;
       d.innerHTML = `<span class="fn" title="${esc(f.name)}">${esc(f.name)}</span>
+        ${f.modified ? `<span class="fm" title="已应用：${esc((f.ops || []).join('、'))}">已改</span><button class="fr" title="还原为原始文件">↺</button>` : ''}
         <span class="fc">${pages}页</span><button class="fx" title="移除此文件" aria-label="移除 ${esc(f.name)}">×</button>`;
+      if (f.modified) d.querySelector('.fr').onclick = () => restoreFile(f.id);
       d.querySelector('.fx').onclick = () => removeFile(f.id);
       box.appendChild(d);
     });
@@ -1377,6 +1384,52 @@ function removeFile(fid){
   refreshAll();
   renderPreview();
   notice('已移除文件（可撤销）', 'ok');
+}
+
+/* ── 即时应用引擎（v2.15.1）：内容级操作（去水印 / 涂黑 / 压缩）产出新字节后，
+   替换该文件的工作副本并重建 pdfjs 文档 → 画布与缩略图立即反映最新效果。
+   首次改动自动留底 origBytes，文件列表出现「↺ 还原」按钮 ── */
+async function applyBytes(f, newBytes, label){
+  if (!f.origBytes) f.origBytes = f.bytes;          /* 留底，支持一键还原 */
+  const keep = new Uint8Array(newBytes);            /* 独立副本：pdfjs 会转移传入缓冲 */
+  const doc = await pdfjsLib.getDocument({ data: keep.slice() }).promise;
+  f.bytes = keep; f.doc = doc; f.pageCount = doc.numPages;
+  /* 页数一致则保留页面 uid（选中态 / 旋转 / 手动涂黑框不丢），仅失效缩略图 */
+  const olds = state.pages.filter(p => p.fileId === f.id);
+  if (olds.length === f.pageCount){
+    olds.forEach(p => { p.thumb = null; p.w = p.h = 0; });
+  } else {
+    state.pages = state.pages.filter(p => p.fileId !== f.id);
+    for (let i = 0; i < f.pageCount; i++)
+      state.pages.push({ uid: ++uidSeq, fileId: f.id, no: i, rot: 0, thumb: null, w: 0, h: 0 });
+    if (!pageByUid(state.cur)) state.cur = state.pages.length ? state.pages[0].uid : null;
+  }
+  f.modified = true;
+  f.ops = f.ops || [];
+  if (label && f.ops[f.ops.length - 1] !== label) f.ops.push(label);
+  thumbToken++;                                     /* 打断进行中的旧缩略图批次 */
+  refreshAll(); scheduleThumbs(); renderPreview();
+  return f;
+}
+async function restoreFile(fid){
+  const f = fileById(fid);
+  if (!f || !f.origBytes) return;
+  const keep = new Uint8Array(f.origBytes);
+  const doc = await pdfjsLib.getDocument({ data: keep.slice() }).promise;
+  f.bytes = keep; f.doc = doc; f.pageCount = doc.numPages;
+  f.modified = false; f.ops = []; f.origBytes = null;
+  const olds = state.pages.filter(p => p.fileId === f.id);
+  if (olds.length === f.pageCount) olds.forEach(p => { p.thumb = null; p.w = p.h = 0; });
+  delete state.unwm[f.id];
+  if (state.redact){
+    delete state.redact.hits[f.id];
+    state.pages.filter(p => p.fileId === f.id).forEach(p => delete state.redact.manual[p.uid]);
+  }
+  thumbToken++;
+  refreshAll(); scheduleThumbs(); renderPreview();
+  if (typeof renderUnwm === 'function') renderUnwm();
+  refreshOverlay();
+  notice('已还原为原始文件，预览已同步', 'ok');
 }
 
 /* ── 页面列表 ── */
@@ -1587,6 +1640,7 @@ function fitCanvas(){
   syncSignLayer();
   refreshStamps();
   refreshRedactLayer();
+  refreshOverlay();
 }
 window.addEventListener('resize', fitCanvas);
 
@@ -1712,18 +1766,19 @@ function activateTool(name){
 $('toolTabs').querySelectorAll('button').forEach(b => b.onclick = () => activateTool(b.dataset.tool));
 
 /* ── 水印控件 ── */
-$('wmOn').onchange = () => {};
 $('wmType').querySelectorAll('button').forEach(b => b.onclick = () => {
   state.wmType = b.dataset.v;
   $('wmType').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   $('wmTextGroup').hidden = state.wmType !== 'text';
   $('wmImgGroup').hidden = state.wmType !== 'image';
+  refreshOverlay();
 });
 $('wmLayout').querySelectorAll('button').forEach(b => b.onclick = () => {
   state.wmLayout = b.dataset.v;
   $('wmLayout').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   $('wmSingleGroup').hidden = state.wmLayout !== 'single';
   $('wmTileGroup').hidden = state.wmLayout !== 'tile';
+  refreshOverlay();
 });
 $('wmSize').oninput = () => { $('wmSizeV').textContent = $('wmSize').value; };
 $('wmAlpha').oninput = () => { $('wmAlphaV').textContent = $('wmAlpha').value + '%'; };
@@ -1736,7 +1791,9 @@ $('wmFile').onchange = async () => {
   if (!f) return;
   if (!/^image\/(png|jpeg)$/.test(f.type)){ notice('请选择 PNG 或 JPG 图片', 'warn'); return; }
   state.wmImgFile = { name: f.name, type: f.type, bytes: new Uint8Array(await f.arrayBuffer()) };
+  wmImgObj = null; wmImgKey = '';
   notice('已载入水印图片：' + f.name, 'ok');
+  refreshOverlay();
 };
 
 /* ── 去水印：检测 → 勾选 → 去除下载 ── */
@@ -1791,10 +1848,11 @@ function renderUnwm(){
       if(r.cands.length || r.annots) canGo = true;
       if(r.out) nSaved++;
       return '<div class="group"><h3>' + esc(f.name) + '</h3>' + (has
-        ? r.cands.map(c =>
+        ? (r.applied ? '<div class="hint flush" style="margin-left:0;color:#16a34a">✓ ' + esc(r.appliedInfo || '已去除') + '，已即时应用到预览。可重新「检测」复核；文件列表「↺」可还原原始。</div>' : '')
+          + r.cands.map(c =>
             '<label class="switch" style="margin:4px 0;display:flex;align-items:center;gap:6px"><input type="checkbox" data-uk="' + f.id + '" data-k="' + esc(c.key) + '"' + (r.checked.has(c.key) ? ' checked' : '') + '>「' + esc(c.disp) + '」 · ' + c.pages + ' 页 · ' + (c.rotated ? '斜排' : '平排') + (c.size ? ' · ' + Math.round(c.size) + 'pt' : '') + (c.light ? ' · 浅色' : '') + '</label>').join('')
           + (r.annots ? '<label class="switch" style="margin:4px 0;display:flex;align-items:center;gap:6px"><input type="checkbox" data-ua="' + f.id + '"' + (r.pickAnnots ? ' checked' : '') + '>水印 / 图章注释 ×' + r.annots + '</label>' : '')
-          + (r.out ? '<div class="hint flush" style="margin-left:0;color:var(--ok,#16a34a)">✓ 已去除，可到第三步保存。</div>' : '')
+          + (r.out && !r.applied ? '<div class="hint flush" style="margin-left:0;color:var(--ok,#16a34a)">✓ 已去除，可到第三步保存。</div>' : '')
           + (r.cands.length ? '<div class="hint flush" style="margin-left:0">已默认全选，误判项（如页眉页脚）可取消勾选。</div>' : '')
         : '<div class="hint flush" style="margin-left:0">仅发现注释，无可去除的文字指令。</div>') + '</div>';
     }
@@ -1852,15 +1910,18 @@ $('unwmGoBtn').onclick = async () => {
       try{
         const res = await WM.removeWatermarks(f.bytes, [...r.checked]);
         r.out = res.bytes;                    /* 结果暂存，到第三步统一保存 */
-        done.push(f.name + '：去除 ' + res.removed + ' 处文字水印' + (res.removedAnnots ? '、' + res.removedAnnots + ' 个注释' : ''));
+        await applyBytes(f, res.bytes, '去水印');   /* 即时替换工作副本 → 画布立即可见 */
+        r.applied = true;
+        r.appliedInfo = '去除 ' + res.removed + ' 处文字水印' + (res.removedAnnots ? '、' + res.removedAnnots + ' 个注释' : '');
+        done.push(f.name + '：' + r.appliedInfo + '，已即时应用到预览');
         await sleep(60);
       }catch(e){
         failed.push(f.name + '：' + (e.message || '处理失败'));
       }
     }
-    let msg = done.length ? '已去除：' + done.join('；') : '';
+    let msg = done.length ? '已去除并应用到预览：' + done.join('；') : '';
     if(failed.length) msg += (msg ? '；' : '') + '失败：' + failed.join('；');
-    if(done.length) msg += '。请到「第三步 · 保存」下载结果';
+    if(done.length) msg += '。确认效果后到「第三步 · 保存」下载；文件列表「↺」可还原原始';
     notice(msg || '未处理', failed.length ? 'warn' : 'ok');
     if(failed.length && !done.length){
       btn.disabled = false; btn.textContent = '🧹 去除水印';
@@ -2137,13 +2198,17 @@ async function exportRedacted(){
       try {
         const bytes = await buildRedacted(job.f, job.marksByPage, dpi);
         saveBlob(new Blob([bytes], { type: 'application/pdf' }), baseName(job.f.name) + '_涂黑.pdf');
-        done.push(job.f.name + '：' + job.total + ' 处');
+        await applyBytes(job.f, bytes, '涂黑');     /* 即时替换工作副本 → 画布显示真实涂黑效果 */
+        delete state.redact.hits[job.f.id];         /* 涂黑已消耗，清空命中与框选 */
+        state.pages.filter(p => p.fileId === job.f.id).forEach(p => delete state.redact.manual[p.uid]);
+        refreshRedactLayer();
+        done.push(job.f.name + '：' + job.total + ' 处，已即时应用到预览');
         await sleep(80);
       } catch (e){
         failed.push(job.f.name + '：' + (e.message || '处理失败'));
       }
     }
-    let msg = done.length ? '已涂黑导出：' + done.join('；') : '';
+    let msg = done.length ? '已涂黑并应用到预览：' + done.join('；') : '';
     if (failed.length) msg += (msg ? '；' : '') + '失败：' + failed.join('；');
     notice(msg || '未处理', failed.length ? 'warn' : 'ok');
   } finally {
@@ -2156,6 +2221,7 @@ $('numStyle').querySelectorAll('button').forEach(b => b.onclick = () => {
   state.numStyle = b.dataset.v;
   $('numStyle').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   $('batesGroup').hidden = state.numStyle !== 'bates';
+  refreshOverlay();
 });
 $('numSize').oninput = () => { $('numSizeV').textContent = $('numSize').value; };
 $('numMargin').oninput = () => { $('numMarginV').textContent = $('numMargin').value; };
@@ -2679,6 +2745,70 @@ function numberPng(W, H, i, total){
   return g.canvas;
 }
 
+/* ── 水印 / 页码实时叠加预览（v2.15.1）：复用导出用的 watermarkPng / numberPng，
+   按页面 pt 尺寸绘制透明叠加层，缩放到画布显示尺寸盖在页面上 ── */
+const ovCanvas = $('ovCanvas');
+let ovToken = 0, wmImgObj = null, wmImgKey = '';
+async function refreshOverlay(){
+  const p = pageByUid(state.cur);
+  const wmOn = $('wmOn').checked, numOn = $('numOn').checked;
+  const show = !!p && p.fileId != null && canvas.style.display !== 'none' && canvas.width > 0
+    && (wmOn || numOn) && state.tool !== 'redact';
+  ovCanvas.hidden = !show;
+  if (!show) return;
+  const token = ++ovToken;
+  const W = canvas.width, H = canvas.height;
+  const k = W / (p.w || W);                          /* 画布像素 / 页面 pt 的缩放系数 */
+  ovCanvas.width = W; ovCanvas.height = H;
+  const g = ovCanvas.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  const idx = curIndex(), total = state.pages.length;
+  const wmScope = $('wmScope').value === 'range' ? scopeSet($('wmRange').value, total) : null;
+  const numScope = $('numScope').value === 'range' ? scopeSet($('numRange').value, total) : null;
+  if (wmOn && (!wmScope || wmScope.has(idx))){
+    if (state.wmType === 'text'){
+      const ov = watermarkPng(p.w || W, p.h || H);   /* pt 空间绘制，保证与导出比例一致 */
+      if (ov) g.drawImage(ov.canvas, 0, 0, W, H);
+    } else if (state.wmImgFile){
+      if (wmImgKey !== state.wmImgFile.name + ':' + state.wmImgFile.bytes.length){
+        const img = await new Promise(res => {
+          const im = new Image();
+          im.onload = () => res(im);
+          im.onerror = () => res(null);
+          im.src = URL.createObjectURL(new Blob([state.wmImgFile.bytes], { type: state.wmImgFile.type }));
+        });
+        if (token !== ovToken) return;
+        wmImgObj = img; wmImgKey = state.wmImgFile.name + ':' + state.wmImgFile.bytes.length;
+      }
+      if (wmImgObj){
+        const alpha = (+$('wmAlpha').value) / 100;
+        const w = p.w * ((+$('wmSize').value) / 100) * k;
+        const h = w * (wmImgObj.height / wmImgObj.width);
+        const pos = anchorPos($('wmPos').value, W, H, (+$('wmMargin').value) * k);
+        let x = pos.x, y = pos.y;
+        if (pos.align === 'center') x -= w / 2; else if (pos.align === 'right') x -= w;
+        if (pos.base === 'middle') y -= h / 2; else if (pos.base === 'bottom') y -= h;
+        g.save(); g.globalAlpha = alpha; g.drawImage(wmImgObj, x, y, w, h); g.restore();
+      }
+    }
+  }
+  if (numOn && (!numScope || numScope.has(idx))){
+    const nv = numberPng(p.w || W, p.h || H, idx, total);
+    if (nv) g.drawImage(nv, 0, 0, W, H);
+  }
+  if (token !== ovToken) return;
+  ovCanvas.style.width = canvas.style.width;
+  ovCanvas.style.height = canvas.style.height;
+}
+/* 控件联动：水印 / 页码任一参数变化即重绘叠加层 */
+['wmOn','numOn','wmText','wmAlpha','wmColor','wmSize','wmRot','wmGap','wmMargin','wmPos','wmScope','wmRange',
+ 'numSize','numStart','numSkipFirst','numMargin','numPos','numScope','numRange','batesPrefix','batesDigits']
+ .forEach(id => {
+   const el = $(id);
+   if (el){ el.addEventListener('input', refreshOverlay); el.addEventListener('change', refreshOverlay); }
+ });
+$('wmOn').onchange = () => refreshOverlay();
+
 /* ── 导出：重建 PDF + 叠加 ── */
 function metaApply(doc){
   const t = $('metaTitle').value.trim();
@@ -2965,7 +3095,15 @@ $('compressBtn').onclick = async () => {
     const bytes = await out.save();
     const name = baseName(state.files.length ? state.files[0].name : 'document') + '_压缩.pdf';
     saveBlob(new Blob([bytes], { type: 'application/pdf' }), name);
-    notice('压缩版已导出（文字层已转为图片）', 'ok');
+    /* 单文件且页面保持原始顺序时，压缩结果即时应用到预览（可「↺」还原）；多文件合并场景仅下载 */
+    const sf = state.files.length === 1 ? state.files[0] : null;
+    const ordered = sf && state.pages.every((p, i) => p.fileId === sf.id && p.no === i);
+    if (ordered){
+      await applyBytes(sf, bytes, '压缩');
+      notice('压缩版已导出并应用到预览（文字层已转为图片，↺ 可还原原始）', 'ok');
+    } else {
+      notice('压缩版已导出（文字层已转为图片；多文件 / 重排页场景不改动预览）', 'ok');
+    }
   } catch (e){
     notice('压缩失败：' + (e.message || '未知错误'), 'err');
   } finally {
@@ -3377,8 +3515,8 @@ function updateButtons(){
     ? `共 <b>${state.pages.length}</b> 页 · <b>${state.files.length}</b> 个文件 · 当前第 <b>${idx + 1}</b> 页`
     : '尚未导入文件';
   $('stageFoot').textContent = has
-    ? `当前第 ${idx + 1} / ${state.pages.length} 页 · 预览为原始页面，水印 / 页码 / 签名在导出时叠加`
-    : '提示：预览显示原始页面，水印 / 页码 / 签名在导出时叠加；页面可拖拽排序。';
+    ? `当前第 ${idx + 1} / ${state.pages.length} 页 · 预览即最新效果（去水印 / 涂黑 / 压缩即时应用，水印 / 页码实时叠加，文件列表 ↺ 可还原原始）`
+    : '提示：预览即最新效果；页面可拖拽排序。';
 }
 function refreshAll(){
   renderFiles();
