@@ -140,6 +140,8 @@
     display:flex;align-items:center;justify-content:center;touch-action:none}
   .view{position:relative;transform-origin:center center;will-change:transform;line-height:0}
   .view canvas{background:#fff;box-shadow:0 3px 16px rgba(15,23,42,.2);border-radius:2px;display:block;max-width:none}
+  /* 叠加层画布：透明底、无投影，只叠加内容不遮挡 PDF（不得命中上面的白底规则） */
+  #view canvas#ovCanvas{background:none;box-shadow:none;border-radius:0}
   .empty-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:8px;padding:30px;text-align:center;pointer-events:none}
   .empty-hint .big{font-size:15px;font-weight:600;color:var(--primary)}
