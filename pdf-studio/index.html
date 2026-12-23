@@ -421,7 +421,7 @@
     <!-- 水印 -->
     <div id="panelWatermark" hidden>
       <div class="group">
-        <label class="switch"><input type="checkbox" id="wmOn"> 叠加水印（预览即时可见）</label>
+        <label class="switch"><input type="checkbox" id="wmOn"> 叠加水印（进入本工具自动开启，预览实时显示，导出时应用）</label>
         <div class="seg" id="wmType">
           <button data-v="text" class="on">文字水印</button>
           <button data-v="image">图片水印</button>
@@ -583,7 +583,7 @@
     <!-- 页码 -->
     <div id="panelNumber" hidden>
       <div class="group">
-        <label class="switch"><input type="checkbox" id="numOn"> 叠加页码（预览即时可见）</label>
+        <label class="switch"><input type="checkbox" id="numOn"> 叠加页码（进入本工具自动开启，预览实时显示，导出时应用）</label>
         <div class="seg" id="numStyle">
           <button data-v="p1" class="on">第 X 页</button>
           <button data-v="pn">X / Y</button>
@@ -1762,9 +1762,12 @@ const TOOL_HINTS = {
   form: ['添加含表单的 PDF', '导入后可填写的表单域会列在右侧参数面板，填完可压平导出（只导出所选文件）'],
   nup: ['添加 PDF 开始拼版', '一页印 2/4/6/9 张，等比缩放居中，保留文字层，打印省纸'],
 };
+/* 叠加开关是否被用户手动改过（程序自动勾选不计入） */
+let wmTouched = false, numTouched = false;
 function activateTool(name){
   if (toolAlias[name]) name = toolAlias[name];
   if (!panels[name]) name = 'merge';
+  const prevTool = state.tool;
   state.tool = name;
   $('toolTabs').querySelectorAll('button').forEach(x => {
     const on = x.dataset.tool === name;
@@ -1779,8 +1782,16 @@ function activateTool(name){
   if (name !== 'redact') setRedactDraw(false);
   if (name === 'form') syncFormPanel();
   if (name === 'nup') updateNupStat();
+  /* 进入水印/页码工具自动开启叠加预览（用户手动关过则尊重其选择）；
+     离开时自动恢复关闭，避免只是路过就被导出叠加 */
+  if (name === 'watermark'){ if (!wmTouched){ $('wmOn').checked = true; } }
+  else if (prevTool === 'watermark' && !wmTouched){ $('wmOn').checked = false; }
+  if (name === 'number'){ if (!numTouched){ $('numOn').checked = true; } }
+  else if (prevTool === 'number' && !numTouched){ $('numOn').checked = false; }
   fitCanvas();
 }
+$('wmOn').addEventListener('change', () => { wmTouched = true; });
+$('numOn').addEventListener('change', () => { numTouched = true; });
 $('toolTabs').querySelectorAll('button').forEach(b => b.onclick = () => activateTool(b.dataset.tool));
 
 /* ── 水印控件 ── */
