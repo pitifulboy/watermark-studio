@@ -451,15 +451,27 @@
       <div class="group">
         <h3>第一步 · 检测</h3>
         <button class="btn ghost" id="unwmScanBtn" style="width:100%">🔍 检测文字水印</button>
-        <div class="hint flush" style="margin-left:0">分析每页内容流里的「文字指令」：跨页重复、斜排、大字号、浅色的短文本会被识别为候选水印，勾选后去除。图片水印与扫描件（水印印在图像里）无法去除，会如实提示。</div>
+        <div class="hint flush" style="margin-left:0">分析每页内容流里的「文字指令」：跨页重复、斜排、大字号、浅色的短文本会被识别为候选水印，默认全选后去除。图片水印与扫描件（水印印在图像里）无法去除，会如实提示。</div>
       </div>
       <div id="unwmResult" hidden>
+        <div class="group" id="unwmSelGroup" hidden>
+          <div style="display:flex;gap:8px">
+            <button class="btn ghost" id="unwmAllBtn" style="flex:1">✓ 全选水印</button>
+            <button class="btn ghost" id="unwmNoneBtn" style="flex:1">✗ 全不选</button>
+          </div>
+          <div class="hint flush" style="margin-left:0">检测完成已默认全选；如个别候选误判（如页眉页脚），可取消勾选。</div>
+        </div>
         <div id="unwmList"></div>
       </div>
       <div class="group" id="unwmGoGroup" hidden>
         <h3>第二步 · 去除</h3>
-        <button class="btn ghost" id="unwmGoBtn" style="width:100%">⬇ 去除并下载</button>
-        <div class="hint flush" style="margin-left:0">只删除命中的文字指令与水印注释，其余内容原样保留；结果另存为新文件，不影响原文件。</div>
+        <button class="btn ghost" id="unwmGoBtn" style="width:100%">🧹 去除水印</button>
+        <div class="hint flush" style="margin-left:0">只删除勾选的水印指令与水印注释，其余内容原样保留；去除完成后到第三步保存。</div>
+      </div>
+      <div class="group" id="unwmSaveGroup" hidden>
+        <h3>第三步 · 保存</h3>
+        <button class="btn ghost" id="unwmSaveBtn" style="width:100%">⬇ 保存下载</button>
+        <div class="hint flush" style="margin-left:0">去除结果另存为新文件（文件名加「_去水印」），不影响原文件。</div>
       </div>
     </div>
 
@@ -1742,8 +1754,8 @@ async function scanUnwm(){
         const a = await WM.analyzeDoc(f.bytes);
         if(a.candidates.length || a.annots){
           state.unwm[f.id] = { status:'text', cands:a.candidates, annots:a.annots,
-            /* 自动勾选：评分≥4 且带视觉特征（斜排/浅色/大字号），纯重复文本（如页眉）不自动勾选 */
-            checked:new Set(a.candidates.filter(c => c.score >= 4 && (c.rotated || c.light || c.size >= 24)).map(c => c.key)), pickAnnots:true };
+            /* 默认全选：检测到的候选全部勾选，误判项可手动取消 */
+            checked:new Set(a.candidates.map(c => c.key)), pickAnnots:!!a.annots, out:null };
         } else if(a.scannedHint){
           state.unwm[f.id] = { status:'scan' };
         } else {
@@ -1771,17 +1783,19 @@ async function scanUnwm(){
 function renderUnwm(){
   const ids = state.files.filter(f => state.unwm[f.id]);
   $('unwmResult').hidden = !ids.length;
-  let canGo = false;
+  let canGo = false, nSaved = 0;
   $('unwmList').innerHTML = ids.map(f => {
     const r = state.unwm[f.id];
     if(r.status === 'text'){
       const has = r.cands.length > 0 || r.annots > 0;
       if(r.cands.length || r.annots) canGo = true;
+      if(r.out) nSaved++;
       return '<div class="group"><h3>' + esc(f.name) + '</h3>' + (has
         ? r.cands.map(c =>
             '<label class="switch" style="margin:4px 0;display:flex;align-items:center;gap:6px"><input type="checkbox" data-uk="' + f.id + '" data-k="' + esc(c.key) + '"' + (r.checked.has(c.key) ? ' checked' : '') + '>「' + esc(c.disp) + '」 · ' + c.pages + ' 页 · ' + (c.rotated ? '斜排' : '平排') + (c.size ? ' · ' + Math.round(c.size) + 'pt' : '') + (c.light ? ' · 浅色' : '') + '</label>').join('')
           + (r.annots ? '<label class="switch" style="margin:4px 0;display:flex;align-items:center;gap:6px"><input type="checkbox" data-ua="' + f.id + '"' + (r.pickAnnots ? ' checked' : '') + '>水印 / 图章注释 ×' + r.annots + '</label>' : '')
-          + (r.cands.length ? '<div class="hint flush" style="margin-left:0">灰色低置信度项默认未勾选，请确认是水印再勾选。</div>' : '')
+          + (r.out ? '<div class="hint flush" style="margin-left:0;color:var(--ok,#16a34a)">✓ 已去除，可到第三步保存。</div>' : '')
+          + (r.cands.length ? '<div class="hint flush" style="margin-left:0">已默认全选，误判项（如页眉页脚）可取消勾选。</div>' : '')
         : '<div class="hint flush" style="margin-left:0">仅发现注释，无可去除的文字指令。</div>') + '</div>';
     }
     if(r.status === 'scan') return '<div class="group"><h3>' + esc(f.name) + '</h3><div class="hint flush" style="margin-left:0">⚠ 未发现文字指令水印：页面由图片构成，水印印在图像里（扫描件或图片水印），<b>去不掉</b>。可尝试「压缩 PDF」重新采样，或用图片编辑处理。</div></div>';
@@ -1789,6 +1803,9 @@ function renderUnwm(){
     return '<div class="group"><h3>' + esc(f.name) + '</h3><div class="hint flush" style="margin-left:0">✗ 无法解析（' + esc(r.msg || '文件可能已加密') + '），去不掉。</div></div>';
   }).join('');
   $('unwmGoGroup').hidden = !canGo;
+  $('unwmSelGroup').hidden = !(ids.some(f => state.unwm[f.id].status === 'text' && state.unwm[f.id].cands.length));
+  $('unwmSaveGroup').hidden = !nSaved;
+  if(nSaved) $('unwmSaveBtn').textContent = '⬇ 保存下载（' + nSaved + ' 个文件）';
 }
 $('unwmList').addEventListener('change', e => {
   const uk = e.target.dataset.uk;
@@ -1801,6 +1818,25 @@ $('unwmList').addEventListener('change', e => {
   }
   if(e.target.dataset.ua !== undefined) r.pickAnnots = e.target.checked;
 });
+/* 全选 / 全不选：作用于所有文件的全部候选 + 水印注释 */
+$('unwmAllBtn').onclick = () => {
+  Object.values(state.unwm).forEach(r => {
+    if(r.status !== 'text') return;
+    r.checked = new Set(r.cands.map(c => c.key));
+    r.pickAnnots = !!r.annots;
+  });
+  renderUnwm();
+  notice('已全选检测到的水印');
+};
+$('unwmNoneBtn').onclick = () => {
+  Object.values(state.unwm).forEach(r => {
+    if(r.status !== 'text') return;
+    r.checked.clear();
+    r.pickAnnots = false;
+  });
+  renderUnwm();
+  notice('已取消全部勾选');
+};
 $('unwmGoBtn').onclick = async () => {
   const targets = state.files.filter(f => {
     const r = state.unwm[f.id];
@@ -1815,20 +1851,38 @@ $('unwmGoBtn').onclick = async () => {
       const r = state.unwm[f.id];
       try{
         const res = await WM.removeWatermarks(f.bytes, [...r.checked]);
-        saveBlob(new Blob([res.bytes], { type: 'application/pdf' }), baseName(f.name) + '_去水印.pdf');
+        r.out = res.bytes;                    /* 结果暂存，到第三步统一保存 */
         done.push(f.name + '：去除 ' + res.removed + ' 处文字水印' + (res.removedAnnots ? '、' + res.removedAnnots + ' 个注释' : ''));
         await sleep(60);
       }catch(e){
         failed.push(f.name + '：' + (e.message || '处理失败'));
       }
     }
-    const skip = state.files.filter(f => state.unwm[f.id] && state.unwm[f.id].status !== 'text').length;
     let msg = done.length ? '已去除：' + done.join('；') : '';
     if(failed.length) msg += (msg ? '；' : '') + '失败：' + failed.join('；');
-    if(skip) msg += (msg ? '；' : '') + skip + ' 个文件无可去除水印，已跳过';
+    if(done.length) msg += '。请到「第三步 · 保存」下载结果';
     notice(msg || '未处理', failed.length ? 'warn' : 'ok');
+    if(failed.length && !done.length){
+      btn.disabled = false; btn.textContent = '🧹 去除水印';
+    }
+    renderUnwm();
   } finally {
-    btn.disabled = false; btn.textContent = '⬇ 去除并下载';
+    if(done.length){ btn.disabled = false; btn.textContent = '🧹 重新去除'; }
+  }
+};
+$('unwmSaveBtn').onclick = async () => {
+  const outs = state.files.filter(f => state.unwm[f.id] && state.unwm[f.id].out);
+  if(!outs.length){ notice('请先在第二步执行去除', 'warn'); return; }
+  const btn = $('unwmSaveBtn');
+  btn.disabled = true;
+  try{
+    for(let i = 0; i < outs.length; i++){
+      saveBlob(new Blob([state.unwm[outs[i].id].out], { type: 'application/pdf' }), baseName(outs[i].name) + '_去水印.pdf');
+      if(i < outs.length - 1) await sleep(120);   /* 多文件错峰下载 */
+    }
+    notice('已保存 ' + outs.length + ' 个文件（文件名加「_去水印」）', 'ok');
+  } finally {
+    btn.disabled = false;
   }
 };
 
