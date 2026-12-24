@@ -20,6 +20,10 @@
            v1.4.0：新增「表单填写」（G-046，文本/复选/单选/下拉，可压平，
                    中文走 NeedAppearances 保真）与「拼版打印」（G-048，
                    2/4/6/9 张一页，等比居中、裁切边框、保留文字层）
+           v2.16.1：「涂黑遮挡」重做为「打码遮挡」（参考「图片处理」打码）：
+                   进入工具即可拖拽框选，马赛克/模糊/纯黑三方式实时预览
+                   （复用 #ovCanvas 叠加层），强度按 pt 换算导出一致；
+                   框选残留虚线选框，导出按所选方式栅格化
   架构:    单文件零依赖；pdf-lib（写）+ pdf.js（读/渲染）+ JSZip（打包），
            库自托管于本目录；规格见 docs/25-pdf-p1-plan.md（方向 A）
   深链:    ?tool=merge|split|watermark|unwm|redact|form|number|toimg|extract|compress|nup|sign|meta
@@ -32,14 +36,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f1f4f9">
-<meta name="description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息涂黑（手机号/身份证/银行卡涂黑删除）、表单填写（填写表单域并压平）、加页码、PDF 转图片、提取文字图片、压缩 PDF、拼版打印（一页印 2/4/6/9 张）、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器，无需注册。">
-<title>PDF 工具 - 合并 拆分 加/去水印 涂黑 表单填写 页码 转图片 压缩 拼版 签名 · 本地处理不上传 | AI打工人工具箱</title>
-<meta name="keywords" content="PDF合并,PDF拆分,PDF加水印,PDF去水印,PDF水印去除,PDF涂黑,PDF敏感信息涂抹,身份证打码,PDF表单填写,PDF表单压平,PDF页码,PDF转图片,PDF压缩,PDF拼版,PDF打印排版,PDF提取文字,PDF签名,PDF工具">
+<meta name="description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息打码（马赛克/模糊/纯黑，手机号/身份证/银行卡打码删除）、表单填写（填写表单域并压平）、加页码、PDF 转图片、提取文字图片、压缩 PDF、拼版打印（一页印 2/4/6/9 张）、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器，无需注册。">
+<title>PDF 工具 - 合并 拆分 加/去水印 打码 表单填写 页码 转图片 压缩 拼版 签名 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="keywords" content="PDF合并,PDF拆分,PDF加水印,PDF去水印,PDF水印去除,PDF打码,PDF涂黑,PDF马赛克,PDF敏感信息涂抹,身份证打码,PDF表单填写,PDF表单压平,PDF页码,PDF转图片,PDF压缩,PDF拼版,PDF打印排版,PDF提取文字,PDF签名,PDF工具">
 <meta name="applicable-device" content="pc,mobile">
 <link rel="canonical" href="https://aidagongren.com/pdf-studio/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="PDF 工具 - 合并 拆分 水印 涂黑 表单填写 页码 转图片 压缩 拼版 签名 · 本地处理不上传 | AI打工人工具箱">
-<meta property="og:description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息涂黑、表单填写并压平、加页码、PDF 转图片、提取文字图片、压缩 PDF、拼版打印、电子签名。全部浏览器本地处理，文件不上传服务器。">
+<meta property="og:title" content="PDF 工具 - 合并 拆分 水印 打码 表单填写 页码 转图片 压缩 拼版 签名 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息打码（马赛克/模糊/纯黑）、表单填写并压平、加页码、PDF 转图片、提取文字图片、压缩 PDF、拼版打印、电子签名。全部浏览器本地处理，文件不上传服务器。">
 <meta property="og:url" content="https://aidagongren.com/pdf-studio/">
 <meta property="og:site_name" content="AI 打工人工具箱">
 <meta property="og:locale" content="zh_CN">
@@ -225,9 +229,9 @@
   /* 预览上的涂黑遮挡层（G-045）：命中项预览 + 手动框选 */
   #redactLayer{position:absolute;left:0;top:0;pointer-events:none}
   #redactLayer.draw{pointer-events:auto;cursor:crosshair}
-  #redactLayer .rk{position:absolute;background:rgba(15,23,42,.86);pointer-events:none;border-radius:1px}
-  #redactLayer .rk.auto{background:rgba(220,38,38,.42);outline:1px dashed var(--danger);outline-offset:0}
-  #redactLayer .rk.drawing{background:rgba(37,99,235,.28);outline:1px solid var(--primary)}
+  #redactLayer .rk{position:absolute;background:rgba(37,99,235,.10);outline:1.5px dashed var(--primary);pointer-events:none}
+  #redactLayer .rk.auto{background:rgba(220,38,38,.10);outline-color:var(--danger)}
+  #redactLayer .rk.drawing{background:rgba(37,99,235,.18);outline:1.5px solid var(--primary)}
   .sig-list{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
   .sig-item{position:relative;border:1px solid var(--line);border-radius:6px;padding:3px;cursor:pointer;
     background:#fff;width:64px;height:40px;display:flex;align-items:center;justify-content:center}
@@ -313,12 +317,12 @@
   <!-- 左：功能 -->
   <aside class="card rail" aria-label="功能选择">
     <h2>功能</h2>
-    <div class="tool-list" id="toolTabs" role="tablist" aria-label="选择功能：合并、拆分、水印、去水印、涂黑、表单、页码、转图片、提取、压缩、拼版、签名">
+    <div class="tool-list" id="toolTabs" role="tablist" aria-label="选择功能：合并、拆分、水印、去水印、打码、表单、页码、转图片、提取、压缩、拼版、签名">
       <button data-tool="merge" class="on" role="tab" aria-selected="true"><b>合并 PDF</b><span>多个文件按顺序合成一个</span></button>
       <button data-tool="split" role="tab"><b>拆分 PDF</b><span>按页码范围拆开或全部拆为单页</span></button>
       <button data-tool="watermark" role="tab"><b>加水印</b><span>文字 / 图片水印，平铺或单个</span></button>
       <button data-tool="unwm" role="tab"><b>去水印</b><span>检测并去除文字型水印</span></button>
-      <button data-tool="redact" role="tab"><b>涂黑遮挡</b><span>遮盖手机号身份证等敏感信息</span></button>
+      <button data-tool="redact" role="tab"><b>打码遮挡</b><span>马赛克/模糊遮盖手机号身份证等</span></button>
       <button data-tool="form" role="tab"><b>表单填写</b><span>填写表单域并压平后导出</span></button>
       <button data-tool="number" role="tab"><b>加页码</b><span>页码与贝茨编号</span></button>
       <button data-tool="toimg" role="tab"><b>PDF 转图片</b><span>导出 PNG / JPG，可选清晰度</span></button>
@@ -346,7 +350,7 @@
       <button class="mini-btn" id="undoBtn" disabled>↶ 撤销</button>
     </div>
     <div class="stage" id="stage" tabindex="0" aria-label="预览区：滚轮缩放，拖动平移，←/→ 翻页">
-      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><canvas id="ovCanvas" hidden aria-hidden="true"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="涂黑遮挡层" hidden></div></div>
+      <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><canvas id="ovCanvas" hidden aria-hidden="true"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="打码遮挡层" hidden></div></div>
       <div class="empty-hint" id="emptyHint">
         <div class="big" id="emptyBig">添加 PDF 文件</div>
         <div class="small" id="emptySmall">点击上传 或 拖拽 PDF 到虚线区域 · 支持多选 · 单个 ≤100MB<br>文件只在浏览器本地解析</div>
@@ -363,7 +367,7 @@
         <div class="page-list" id="pageList"></div>
       </div>
     </div>
-    <div class="stage-foot" id="stageFoot">提示：去水印 / 涂黑 / 压缩点「执行」后即时应用到预览（文件列表可一键还原原始）；水印、页码勾选后在预览上实时叠加；签名盖章直接预览；导出时按当前预览内容输出。</div>
+    <div class="stage-foot" id="stageFoot">提示：去水印 / 压缩点「执行」后即时应用到预览（文件列表可一键还原原始）；打码在预览上直接拖拽框选、实时看到效果；水印、页码勾选后在预览上实时叠加；签名盖章直接预览；导出时按当前预览内容输出。</div>
   </section>
 
   <!-- 右：参数设置 -->
@@ -405,7 +409,7 @@
         <div id="splitRangeGroup" hidden style="margin-top:10px">
           <div class="row"><label for="splitRange">页码范围</label>
             <input type="text" id="splitRange" placeholder="如 1-3,4,5-8" value="1-3" autocomplete="off"></div>
-          <div class="hint">逗号分隔多段，每段导出一个文件；输出为 ZIP 压缩包（按当前预览内容导出：已去水印 / 涂黑的文件输出处理后的页面）。</div>
+          <div class="hint">逗号分隔多段，每段导出一个文件；输出为 ZIP 压缩包（按当前预览内容导出：已去水印 / 打码的文件输出处理后的页面）。</div>
           <div class="hint flush" style="margin-top:8px">示例（点击直接填入）：</div>
           <div id="splitExamples" style="display:flex;flex-direction:column;gap:5px;margin-top:5px">
             <button type="button" class="split-eg" data-eg="1-3,4,5-8"><code>1-3,4,5-8</code><span>拆成 3 个文件：第 1-3 页、第 4 页、第 5-8 页各一个</span></button>
@@ -498,19 +502,21 @@
       </div>
     </div>
 
-    <!-- 涂黑遮挡（G-045） -->
+    <!-- 打码遮挡（G-045 · v2.16.1 参考「图片处理」打码重做） -->
     <div id="panelRedact" hidden>
       <div class="group">
-        <h3>第一步 · 扫描敏感信息</h3>
-        <div class="row"><label for="rdKw">自定义词</label>
-          <input type="text" id="rdKw" placeholder="逗号分隔，如 张三,某某公司" autocomplete="off"></div>
-        <button class="btn ghost" id="rdScanBtn" style="width:100%">🔍 扫描敏感信息</button>
-        <div class="hint flush" style="margin-left:0">识别手机号、身份证号、银行卡号、统一社会信用代码、邮箱、¥ 金额与日期，命中项默认勾选；扫描件无文字层，请用下方框选。</div>
+        <h3>打码方式</h3>
+        <div class="seg" id="rdModeSeg" role="group" aria-label="打码方式">
+          <button data-v="mosaic" class="on">马赛克</button>
+          <button data-v="blur">模糊</button>
+          <button data-v="black">纯黑</button>
+        </div>
+        <div class="row" id="rdStrengthRow"><label for="rdStrength" id="rdStrengthLabel">马赛克强度</label>
+          <input type="range" id="rdStrength" min="4" max="40" value="14"><span class="val" id="rdStrengthVal">14</span></div>
+        <div class="hint flush" style="margin-left:0">进入本工具后直接在预览上<b>拖拽框选</b>，松手即见真实打码效果；可叠加多个区域，强度即时可调。</div>
       </div>
-      <div id="rdResult" hidden><div id="rdList"></div></div>
       <div class="group">
-        <h3>框选涂黑</h3>
-        <label class="switch"><input type="checkbox" id="rdDraw"> 在预览上拖拽框选</label>
+        <h3>框选管理</h3>
         <div class="btn-row">
           <button class="btn ghost" id="rdUndoBtn">撤销框选</button>
           <button class="btn ghost" id="rdClearBtn">清空框选</button>
@@ -518,7 +524,15 @@
         <div class="hint flush" style="margin-left:0" id="rdManualStat">当前页框选 0 处</div>
       </div>
       <div class="group">
-        <h3>第二步 · 涂黑导出</h3>
+        <h3>扫描敏感信息（可选）</h3>
+        <div class="row"><label for="rdKw">自定义词</label>
+          <input type="text" id="rdKw" placeholder="逗号分隔，如 张三,某某公司" autocomplete="off"></div>
+        <button class="btn ghost" id="rdScanBtn" style="width:100%">🔍 扫描敏感信息</button>
+        <div class="hint flush" style="margin-left:0">识别手机号、身份证号、银行卡号、邮箱等，命中项在预览上标红框（默认全选）；扫描件无文字层，直接框选即可。</div>
+      </div>
+      <div id="rdResult" hidden><div id="rdList"></div></div>
+      <div class="group">
+        <h3>第二步 · 打码导出</h3>
         <div class="row"><label for="rdDpi">清晰度</label>
           <select id="rdDpi">
             <option value="150">150 DPI（体积小）</option>
@@ -526,8 +540,8 @@
             <option value="300">300 DPI（印刷）</option>
           </select>
         </div>
-        <button class="btn" id="rdGoBtn" style="width:100%">⬇ 涂黑并导出</button>
-        <div class="hint flush" style="margin-left:0">被涂黑的页会整页重新渲染，遮盖处文字<b>彻底删除</b>（不可复制、不可搜索）；未涂黑的页原样保留文字层。涂黑后<b>立即应用到预览</b>并下载结果；文件列表「↺」可还原原始文件。</div>
+        <button class="btn" id="rdGoBtn" style="width:100%">⬇ 打码并导出</button>
+        <div class="hint flush" style="margin-left:0">被打码的页会整页重新渲染（与预览效果一致），该页文字<b>彻底删除</b>（不可复制、不可搜索）；未打码的页原样保留文字层。导出后<b>立即应用到预览</b>并下载；文件列表「↺」可还原原始文件。纯黑防还原最彻底，马赛克 / 模糊适合保留版面观感。</div>
       </div>
     </div>
 
@@ -751,8 +765,8 @@
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不会。水印与页码以半透明图层叠加在页面上，原始页面内容不变；导出后可用任意 PDF 阅读器打开。</p>
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">去水印能去掉所有水印吗？</h3>
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">不能，也不该假装能。本功能先分析每页内容流：如果水印是「文字指令」（跨页重复、斜排、大字号、浅色的文字），会列出候选让你勾选后整段删除；如果水印印在图片里或页面本身就是扫描件（水印已烧进像素），工具会如实提示「去不掉」，不会破坏原文件。</p>
-<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">怎么把身份证号、手机号涂黑？</h3>
-<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">点「涂黑遮挡」→「扫描敏感信息」，工具会识别文字层里的手机号、身份证号、银行卡号、统一社会信用代码、邮箱、¥ 金额与日期（也可填自定义词，如姓名、公司名），命中项默认勾选；扫描件没有文字层，勾上「在预览上拖拽框选」手动画黑框即可。导出时被涂黑的页会整页重新渲染并填黑，遮盖处的文字彻底删除，无法复制或搜索；未涂黑的页原样保留文字层，体积与清晰度不受影响。</p>
+<h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">怎么给身份证号、手机号打码？</h3>
+<p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">点「打码遮挡」，直接在预览上拖拽框选要遮盖的位置，松手立即看到真实效果（马赛克 / 模糊 / 纯黑三选，强度可调，与「图片处理」打码同款体验）；也可以点「扫描敏感信息」自动识别文字层里的手机号、身份证号、银行卡号、邮箱等并标红框。导出时被打码的页会整页重新渲染，遮盖处的文字彻底删除，无法复制或搜索；未打码的页原样保留文字层，体积与清晰度不受影响。</p>
 <h3 style="font-size:15px;font-weight:600;color:var(--ink,#1e293b);margin:18px 0 6px">压缩后为什么文字不能选中了？</h3>
 <p style="font-size:14px;line-height:1.7;color:var(--muted,#64748b);margin:0">压缩档位会把每页重新渲染成图片再封装，体积显著下降，但文字层会丢失。需要文字可选时请使用原始导出。</p>
 </section>
@@ -761,9 +775,9 @@
 {"@context":"https://schema.org","@type":"WebApplication",
  "name":"PDF 工具（PDF 处理）","url":"https://aidagongren.com/pdf-studio/",
  "applicationCategory":"UtilityApplication","operatingSystem":"Any",
- "description":"免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息涂黑（手机号/身份证/银行卡等自动识别并彻底删除）、加页码、PDF 转图片、提取文字图片、压缩 PDF、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器。",
+ "description":"免费在线 PDF 工具：合并 PDF、拆分 PDF、加水印、去水印（检测文字型水印并去除）、敏感信息打码（马赛克/模糊/纯黑，手机号/身份证/银行卡等自动识别并彻底删除）、加页码、PDF 转图片、提取文字图片、压缩 PDF、电子签名，功能一目了然。全部浏览器本地处理，文件不上传服务器。",
  "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},
- "featureList":["合并 PDF（多文件按顺序合成一个）","拆分 PDF（按页码范围拆分或全部拆为单页 ZIP）","文字与图片水印（平铺/单个/页码范围/边距）","去水印（检测内容流文字指令型水印并整段去除，图片/扫描型如实提示去不掉）","敏感信息涂黑（识别手机号/身份证/银行卡/信用代码/邮箱/金额/日期，支持自定义词与手动框选，遮盖处文字彻底删除）","页码与贝茨编号（页码范围/边距）","PDF 转图片（72/96/150/300 DPI、页码范围、逐张下载）","提取文字与内嵌图片","PDF 压缩档位（DPI/画质自定义）","手写签名（拖放定位、缩放、透明度、多枚盖章）","PDF 元数据编辑"],
+ "featureList":["合并 PDF（多文件按顺序合成一个）","拆分 PDF（按页码范围拆分或全部拆为单页 ZIP）","文字与图片水印（平铺/单个/页码范围/边距）","去水印（检测内容流文字指令型水印并整段去除，图片/扫描型如实提示去不掉）","敏感信息打码（马赛克/模糊/纯黑三种方式，实时预览，识别手机号/身份证/银行卡/邮箱，支持手动框选，遮盖处文字彻底删除）","页码与贝茨编号（页码范围/边距）","PDF 转图片（72/96/150/300 DPI、页码范围、逐张下载）","提取文字与内嵌图片","PDF 压缩档位（DPI/画质自定义）","手写签名（拖放定位、缩放、透明度、多枚盖章）","PDF 元数据编辑"],
  "inLanguage":"zh-CN"}
 </script>
 <script type="application/ld+json">
@@ -778,15 +792,15 @@
   "acceptedAnswer":{"@type":"Answer","text":"不会。水印与页码以半透明图层叠加在页面上，原始页面内容不变；导出后可用任意 PDF 阅读器打开。"}},
  {"@type":"Question","name":"去水印能去掉所有水印吗？",
   "acceptedAnswer":{"@type":"Answer","text":"不能。本功能先分析每页内容流：水印是「文字指令」（跨页重复、斜排、大字号、浅色文字）时可勾选整段删除；水印印在图片里或页面本身是扫描件时，工具会如实提示去不掉，不会破坏原文件。"}},
- {"@type":"Question","name":"怎么把身份证号、手机号涂黑？",
-  "acceptedAnswer":{"@type":"Answer","text":"点「涂黑遮挡」→「扫描敏感信息」，工具会识别文字层里的手机号、身份证号、银行卡号、统一社会信用代码、邮箱、¥ 金额与日期（也可填自定义词），命中项默认勾选；扫描件没有文字层，勾上「在预览上拖拽框选」手动画黑框即可。导出时被涂黑的页会整页重新渲染并填黑，遮盖处文字彻底删除，无法复制或搜索；未涂黑的页原样保留文字层。"}},
+ {"@type":"Question","name":"怎么给身份证号、手机号打码？",
+  "acceptedAnswer":{"@type":"Answer","text":"点「打码遮挡」，直接在预览上拖拽框选，松手立即看到真实打码效果（马赛克/模糊/纯黑三选，强度可调）；也可点「扫描敏感信息」自动识别手机号、身份证号、银行卡号、邮箱等并标红框。导出时被打码的页整页重新渲染，遮盖处文字彻底删除，无法复制或搜索；未打码的页原样保留文字层。"}},
  {"@type":"Question","name":"压缩后为什么文字不能选中了？",
   "acceptedAnswer":{"@type":"Answer","text":"压缩档位会把每页重新渲染成图片再封装，体积显著下降，但文字层会丢失。需要文字可选时请使用原始导出。"}}]}
 </script>
 
 <section class="seo-note">
-  <h2>PDF 工具 · 合并 拆分 加/去水印 涂黑 页码 转图片 压缩 签名</h2>
-  <p>这是一款免费在线 PDF 处理工具，把合并、拆分、加水印、去水印、涂黑遮挡、加页码、PDF 转图片、提取文字图片、压缩与电子签名按单一功能入口排列，进来就能找到要用的功能。多个文件导入后进入统一队列，可拖拽重排、删页、旋转、复制页与插入空白页，处理完一次导出。「去水印」会先检测水印是否为内容流中的文字指令：是则勾选去除，否则如实提示去不掉。「涂黑遮挡」自动识别手机号、身份证号、银行卡号、信用代码、邮箱、金额与日期，也可手动框选，涂黑页整页重渲染，遮盖处文字被彻底删除而不仅是盖一个可复制的黑块。图片转 PDF 请使用<a href="../studio/?tool=pdf">图片处理工作台</a>。全部处理在浏览器本地完成，文件不上传服务器，打开即用无需注册。</p>
+  <h2>PDF 工具 · 合并 拆分 加/去水印 打码 页码 转图片 压缩 签名</h2>
+  <p>这是一款免费在线 PDF 处理工具，把合并、拆分、加水印、去水印、打码遮挡、加页码、PDF 转图片、提取文字图片、压缩与电子签名按单一功能入口排列，进来就能找到要用的功能。多个文件导入后进入统一队列，可拖拽重排、删页、旋转、复制页与插入空白页，处理完一次导出。「去水印」会先检测水印是否为内容流中的文字指令：是则勾选去除，否则如实提示去不掉。「打码遮挡」支持马赛克、模糊、纯黑三种方式实时预览，自动识别手机号、身份证号、银行卡号、邮箱，也可手动框选，打码页整页重渲染，遮盖处文字被彻底删除而不仅是盖一个可复制的黑块。图片转 PDF 请使用<a href="../studio/?tool=pdf">图片处理工作台</a>。全部处理在浏览器本地完成，文件不上传服务器，打开即用无需注册。</p>
 </section>
 
 <script>
@@ -1758,7 +1772,7 @@ const toolAlias = { organize: 'merge', convert: 'toimg' };
 const TOOL_HINTS = {
   merge: ['添加 PDF 开始合并', '点击上传 或 拖拽 PDF 到虚线区域，可一次选择多个文件，按列表顺序合并导出'],
   split: ['添加 PDF 开始拆分', '点击上传 或 拖拽 PDF 到虚线区域，默认全部拆为单页导出 ZIP，也可切换按页码范围拆分'],
-  redact: ['添加 PDF 开始涂黑', '导入后自动扫描手机号/身份证/银行卡等敏感信息，或在预览上拖拽框选，涂黑处文字会被彻底删除'],
+  redact: ['添加 PDF 开始打码', '在预览上直接拖拽框选要遮盖的位置（马赛克/模糊/纯黑实时可见），或扫描敏感信息自动识别手机号/身份证/银行卡；导出后遮盖处文字彻底删除'],
   form: ['添加含表单的 PDF', '导入后可填写的表单域会列在右侧参数面板，填完可压平导出（只导出所选文件）'],
   nup: ['添加 PDF 开始拼版', '一页印 2/4/6/9 张，等比缩放居中，保留文字层，打印省纸'],
 };
@@ -1779,7 +1793,7 @@ function activateTool(name){
   $('emptyBig').textContent = h[0];
   $('emptySmall').textContent = h[1];
   if (name === 'sign') sizeSignPad();
-  if (name !== 'redact') setRedactDraw(false);
+  setRedactDraw(name === 'redact');   /* 进入打码工具即可直接拖拽框选 */
   if (name === 'form') syncFormPanel();
   if (name === 'nup') updateNupStat();
   /* 进入水印/页码工具自动开启叠加预览（用户手动关过则尊重其选择）；
@@ -1992,11 +2006,31 @@ function setRedactDraw(on){
   if (layer) layer.classList.toggle('draw', state.redact.draw);
   stage.style.cursor = state.redact.draw ? 'crosshair' : '';
 }
-$('rdDraw').onchange = () => {
-  setRedactDraw($('rdDraw').checked);
-  if (state.redact.draw && state.tool !== 'redact') activateTool('redact');
+/* 打码方式与强度（参考「图片处理」打码）：马赛克 / 模糊 / 纯黑 */
+state.redact.mode = 'mosaic';
+state.redact.strength = 14;        /* 单位 pt：马赛克块大小 / 模糊半径，预览与导出按比例换算 */
+function syncRdStrength(){
+  const m = state.redact.mode;
+  $('rdStrengthRow').hidden = m === 'black';
+  $('rdStrengthLabel').textContent = m === 'blur' ? '模糊半径' : '马赛克强度';
+  $('rdStrength').min = m === 'blur' ? 2 : 4;
+  $('rdStrength').max = m === 'blur' ? 20 : 40;
+  if (+$('rdStrength').value > +$('rdStrength').max) $('rdStrength').value = $('rdStrength').max;
+  state.redact.strength = +$('rdStrength').value;
+  $('rdStrengthVal').textContent = $('rdStrength').value;
+}
+$('rdModeSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+  state.redact.mode = b.dataset.v;
+  $('rdModeSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  syncRdStrength();
   refreshRedactLayer();
-};
+});
+$('rdStrength').addEventListener('input', () => {
+  state.redact.strength = +$('rdStrength').value;
+  $('rdStrengthVal').textContent = $('rdStrength').value;
+  refreshRedactLayer();
+});
+syncRdStrength();
 /* 当前页要涂黑的内容：自动命中（已勾选）+ 手动画框 */
 function redactMarksForPage(p){
   const out = [];
@@ -2030,6 +2064,7 @@ function refreshRedactLayer(){
     layer.appendChild(d);
   });
   $('rdManualStat').textContent = '当前页框选 ' + ((state.redact.manual[p.uid] || []).length) + ' 处';
+  refreshOverlay();   /* 框选 / 勾选变化 → 重绘实时打码效果 */
 }
 /* 框选拖拽 */
 let rdDrag = null;
@@ -2190,10 +2225,32 @@ async function buildRedacted(f, marksByPage, dpi){
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: g, viewport: vp }).promise;
-    g.fillStyle = '#000';
+    /* 按所选打码方式处理（与预览一致）：纯黑填实 / 模糊 / 马赛克 */
+    const mode = state.redact.mode, st = state.redact.strength, dk = scale;   /* 导出像素 / pt */
     marks.forEach(m => {
-      g.fillRect(Math.floor(m.nx * c.width) - 1, Math.floor(m.ny * c.height) - 1,
-        Math.ceil(m.nw * c.width) + 2, Math.ceil(m.nh * c.height) + 2);
+      const x = Math.floor(m.nx * c.width) - 1, y = Math.floor(m.ny * c.height) - 1;
+      const w = Math.ceil(m.nw * c.width) + 2, h = Math.ceil(m.nh * c.height) + 2;
+      if (mode === 'black'){
+        g.fillStyle = '#000';
+        g.fillRect(x, y, w, h);
+      } else if (mode === 'blur'){
+        g.save();
+        g.beginPath(); g.rect(x, y, w, h); g.clip();
+        g.filter = 'blur(' + Math.max(1, st * dk) + 'px)';
+        g.drawImage(c, 0, 0);
+        g.filter = 'none';
+        g.restore();
+      } else {
+        const block = Math.max(2, Math.round(st * dk));
+        const bw = Math.max(1, Math.ceil(w / block)), bh = Math.max(1, Math.ceil(h / block));
+        const tmp = document.createElement('canvas');
+        tmp.width = bw; tmp.height = bh;
+        const tctx = tmp.getContext('2d');
+        tctx.drawImage(c, x, y, w, h, 0, 0, bw, bh);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(tmp, 0, 0, bw, bh, x, y, w, h);
+        g.imageSmoothingEnabled = true;
+      }
     });
     page.cleanup();
     const blob = await canvasToBlob(c, 'image/jpeg', .92);
@@ -2218,17 +2275,17 @@ async function exportRedacted(){
     }
     return { f, marksByPage, total };
   }).filter(j => j.total > 0);
-  if (!jobs.length){ notice('还没有涂黑内容：请先扫描勾选，或在预览上框选', 'warn'); return; }
+  if (!jobs.length){ notice('还没有打码内容：请在预览上拖拽框选，或先扫描敏感信息', 'warn'); return; }
   const btn = $('rdGoBtn');
-  btn.disabled = true; btn.textContent = '涂黑中…';
+  btn.disabled = true; btn.textContent = '打码中…';
   const done = [], failed = [];
   try {
     for (const job of jobs){
       try {
         const bytes = await buildRedacted(job.f, job.marksByPage, dpi);
-        saveBlob(new Blob([bytes], { type: 'application/pdf' }), baseName(job.f.name) + '_涂黑.pdf');
-        await applyBytes(job.f, bytes, '涂黑');     /* 即时替换工作副本 → 画布显示真实涂黑效果 */
-        delete state.redact.hits[job.f.id];         /* 涂黑已消耗，清空命中与框选 */
+        saveBlob(new Blob([bytes], { type: 'application/pdf' }), baseName(job.f.name) + '_打码.pdf');
+        await applyBytes(job.f, bytes, '打码');     /* 即时替换工作副本 → 画布显示真实打码效果 */
+        delete state.redact.hits[job.f.id];         /* 打码已消耗，清空命中与框选 */
         state.pages.filter(p => p.fileId === job.f.id).forEach(p => delete state.redact.manual[p.uid]);
         refreshRedactLayer();
         done.push(job.f.name + '：' + job.total + ' 处，已即时应用到预览');
@@ -2237,11 +2294,11 @@ async function exportRedacted(){
         failed.push(job.f.name + '：' + (e.message || '处理失败'));
       }
     }
-    let msg = done.length ? '已涂黑并应用到预览：' + done.join('；') : '';
+    let msg = done.length ? '已打码并应用到预览：' + done.join('；') : '';
     if (failed.length) msg += (msg ? '；' : '') + '失败：' + failed.join('；');
     notice(msg || '未处理', failed.length ? 'warn' : 'ok');
   } finally {
-    btn.disabled = false; btn.textContent = '⬇ 涂黑并导出';
+    btn.disabled = false; btn.textContent = '⬇ 打码并导出';
   }
 }
 
@@ -2781,8 +2838,9 @@ let ovToken = 0, wmImgObj = null, wmImgKey = '';
 async function refreshOverlay(){
   const p = pageByUid(state.cur);
   const wmOn = $('wmOn').checked, numOn = $('numOn').checked;
+  const rdMarks = (state.tool === 'redact' && state.redact) ? redactMarksForPage(p) : [];
   const show = !!p && p.fileId != null && canvas.style.display !== 'none' && canvas.width > 0
-    && (wmOn || numOn) && state.tool !== 'redact';
+    && ((((wmOn || numOn) && state.tool !== 'redact')) || rdMarks.length > 0);
   ovCanvas.hidden = !show;
   if (!show) return;
   const token = ++ovToken;
@@ -2794,7 +2852,7 @@ async function refreshOverlay(){
   const idx = curIndex(), total = state.pages.length;
   const wmScope = $('wmScope').value === 'range' ? scopeSet($('wmRange').value, total) : null;
   const numScope = $('numScope').value === 'range' ? scopeSet($('numRange').value, total) : null;
-  if (wmOn && (!wmScope || wmScope.has(idx))){
+  if (state.tool !== 'redact' && wmOn && (!wmScope || wmScope.has(idx))){
     if (state.wmType === 'text'){
       const ov = watermarkPng(p.w || W, p.h || H);   /* pt 空间绘制，保证与导出比例一致 */
       if (ov) g.drawImage(ov.canvas, 0, 0, W, H);
@@ -2821,16 +2879,51 @@ async function refreshOverlay(){
       }
     }
   }
-  if (numOn && (!numScope || numScope.has(idx))){
+  if (state.tool !== 'redact' && numOn && (!numScope || numScope.has(idx))){
     const nv = numberPng(p.w || W, p.h || H, idx, total);
     if (nv) g.drawImage(nv, 0, 0, W, H);
   }
+  /* 打码实时效果（v2.16.1）：马赛克 / 模糊 / 纯黑，直接按预览像素绘制 */
+  if (state.tool === 'redact' && rdMarks.length) drawRedactEffect(g, W, H, p);
   if (token !== ovToken) return;
   ovCanvas.style.width = canvas.style.width;
   ovCanvas.style.height = canvas.style.height;
 }
-/* 控件联动：水印 / 页码任一参数变化即重绘叠加层 */
-['wmOn','numOn','wmText','wmAlpha','wmColor','wmSize','wmRot','wmGap','wmMargin','wmPos','wmScope','wmRange',
+/* 打码实时效果（v2.16.1，参考「图片处理」打码算法）：马赛克取块平均色 / 高斯模糊 / 纯黑 */
+function drawRedactEffect(g, W, H, p){
+  const k = W / (p.w || W);            /* 画布像素 / pt */
+  const mode = state.redact.mode, st = state.redact.strength;
+  redactMarksForPage(p).forEach(m => {
+    const x = m.nx * W, y = m.ny * H, w = m.nw * W, h = m.nh * H;
+    if (w <= 0 || h <= 0) return;
+    if (mode === 'black'){
+      g.fillStyle = '#000';
+      g.fillRect(x - 1, y - 1, w + 2, h + 2);
+      return;
+    }
+    if (mode === 'blur'){
+      g.save();
+      g.beginPath(); g.rect(x, y, w, h); g.clip();
+      g.filter = 'blur(' + Math.max(1, st * k) + 'px)';
+      g.drawImage(canvas, 0, 0, W, H);
+      g.filter = 'none';
+      g.restore();
+      return;
+    }
+    /* mosaic：选区内像素按小块取平均色重绘 */
+    const block = Math.max(2, Math.round(st * k));
+    const bw = Math.max(1, Math.ceil(w / block)), bh = Math.max(1, Math.ceil(h / block));
+    const tmp = document.createElement('canvas');
+    tmp.width = bw; tmp.height = bh;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(canvas, x, y, w, h, 0, 0, bw, bh);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(tmp, 0, 0, bw, bh, x, y, w, h);
+    g.imageSmoothingEnabled = true;
+  });
+}
+
+/* 控件联动：水印 / 页码任一参数变化即重绘叠加层 */['wmOn','numOn','wmText','wmAlpha','wmColor','wmSize','wmRot','wmGap','wmMargin','wmPos','wmScope','wmRange',
  'numSize','numStart','numSkipFirst','numMargin','numPos','numScope','numRange','batesPrefix','batesDigits']
  .forEach(id => {
    const el = $(id);
@@ -3287,7 +3380,7 @@ async function loadFormFields(fileId){
   let fields = [];
   try { fields = form.getFields(); } catch (e){ fields = []; }
   if (!fields.length){
-    $('fmStat').textContent = '这个 PDF 没有可填写的表单域。扫描件或普通排版文件请用「电子签名」「拼版打印」或「涂黑遮挡」。';
+    $('fmStat').textContent = '这个 PDF 没有可填写的表单域。扫描件或普通排版文件请用「电子签名」「拼版打印」或「打码遮挡」。';
     return;
   }
   const frag = document.createDocumentFragment();
@@ -3556,7 +3649,7 @@ function updateButtons(){
     ? `共 <b>${state.pages.length}</b> 页 · <b>${state.files.length}</b> 个文件 · 当前第 <b>${idx + 1}</b> 页`
     : '尚未导入文件';
   $('stageFoot').textContent = has
-    ? `当前第 ${idx + 1} / ${state.pages.length} 页 · 预览即最新效果（去水印 / 涂黑 / 压缩即时应用，水印 / 页码实时叠加，文件列表 ↺ 可还原原始）`
+    ? `当前第 ${idx + 1} / ${state.pages.length} 页 · 预览即最新效果（打码拖拽框选实时可见，去水印 / 压缩即时应用，水印 / 页码实时叠加，文件列表 ↺ 可还原原始）`
     : '提示：预览即最新效果；页面可拖拽排序。';
 }
 function refreshAll(){
@@ -3601,11 +3694,11 @@ $('sheetToggle').onclick = () => {
 /* ── 使用引导（docs/26 §10）：默认不打开，点「? 使用引导」启动 ── */
 const GUIDE = [
   { sel:'#drop', t:'先导入 PDF', d:'点击虚线区上传或直接拖进来，支持一次多个文件（单个 ≤100MB）；画布下方是文件与页面队列，实时预览。' },
-  { sel:'#toolTabs', t:'左侧功能清单一目了然，点哪个用哪个', d:'合并、拆分、加水印、去水印、涂黑、表单填写、页码、转图片、提取、压缩、拼版、签名、信息共 13 个功能按名字排好，点一个就切到右侧对应参数面板。' },
+  { sel:'#toolTabs', t:'左侧功能清单一目了然，点哪个用哪个', d:'合并、拆分、加水印、去水印、打码、表单填写、页码、转图片、提取、压缩、拼版、签名、信息共 13 个功能按名字排好，点一个就切到右侧对应参数面板。' },
   { sel:'#pageList', t:'页面队列随意整理', d:'画布下方页面卡片可拖拽排序，每张卡片能旋转、复制、删除；删错了点「撤销」或按 Ctrl+Z 都能恢复。' },
-  { sel:'#toolTabs', t:'新面板「涂黑遮挡」：手机号身份证打码', d:'点左侧「涂黑遮挡」→「扫描敏感信息」，自动识别手机号、身份证、银行卡等并默认勾选；扫描件没文字层就勾「在预览上拖拽框选」手动画黑框。导出时涂黑处文字彻底删除，不可复制、不可搜索。' },
+  { sel:'#toolTabs', t:'「打码遮挡」：马赛克/模糊/纯黑实时打码', d:'点左侧「打码遮挡」，直接在预览上拖拽框选要遮盖的位置，松手立即看到真实效果，强度即时可调；也可以「扫描敏感信息」自动识别手机号、身份证、银行卡并标红框。导出时打码处文字彻底删除，不可复制、不可搜索。' },
   { sel:'#toolTabs', t:'新面板「表单填写」：直接填 PDF 表单', d:'申请表这类含表单域的 PDF 点「表单填写」，可填字段会逐行列出（文本、勾选、下拉都支持），填完可勾「压平」让内容变成固定文字再导出。' },
-  { sel:'#exportBtn', t:'改完一次导出', d:'水印、页码、签名都在点「导出 PDF」时叠加；拆分、转图片、压缩、涂黑等有各自的导出按钮。所有处理都在本机完成，文件不上传。' },
+  { sel:'#exportBtn', t:'改完一次导出', d:'水印、页码、签名都在点「导出 PDF」时叠加；拆分、转图片、压缩、打码等有各自的导出按钮。所有处理都在本机完成，文件不上传。' },
 ];
 function gesc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function startGuide(){
