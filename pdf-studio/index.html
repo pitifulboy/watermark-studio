@@ -146,18 +146,25 @@
   .view canvas{background:#fff;box-shadow:0 3px 16px rgba(15,23,42,.2);border-radius:2px;display:block;max-width:none}
   /* 叠加层画布：透明底、无投影，只叠加内容不遮挡 PDF（不得命中上面的白底规则） */
   #view canvas#ovCanvas{background:none;box-shadow:none;border-radius:0}
-  /* ── 全屏预览（v2.16.2）：框架隐藏、面板变右侧抽屉、底部浮动控制条 ── */
-  body.fs header,body.fs .rail,body.fs .strip,body.fs .stage-foot,body.fs .stage-bar{display:none}
+  /* ── 全屏预览（v2.16.3）：隐藏页头/工具导航/提示语等无关信息；
+       文件列表、页面缩略图、参数面板保留——全屏 = 聚焦业务处理 ── */
+  body.fs header,body.fs .rail,body.fs .stage-foot,body.fs .stage-bar{display:none}
   body.fs .layout{max-width:none;padding:0;gap:0;grid-template-columns:0 minmax(0,1fr) 0;align-items:stretch}
-  body.fs .stage-wrap{position:fixed;inset:0;z-index:60;border-radius:0;border:none}
-  body.fs .stage{height:100vh;min-height:0;background:#111827}
-  body.fs .panel{position:fixed;top:12px;right:12px;bottom:76px;width:352px;max-width:calc(100vw - 24px);
+  body.fs .stage-wrap{position:fixed;inset:0;z-index:60;border-radius:0;border:none;
+    display:flex;flex-direction:column;background:#111827}
+  body.fs .stage{flex:1;min-height:0;height:auto;background:#111827}
+  body.fs .panel{position:fixed;top:12px;right:12px;bottom:12px;width:352px;max-width:calc(100vw - 24px);
     z-index:70;display:none;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.45)}
   body.fs .panel.open{display:block}
   #fsBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:75;display:none;
     align-items:center;gap:5px;background:rgba(15,23,42,.9);border-radius:11px;padding:7px 9px;
     box-shadow:0 10px 28px rgba(0,0,0,.4);max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
-  body.fs #fsBar{display:flex}
+  body.fs #fsBar{order:1;display:flex;position:static;transform:none;max-width:none;border-radius:0;
+    background:#0b1220;border-top:1px solid rgba(255,255,255,.08);padding:7px 10px;box-shadow:none}
+  body.fs .strip{order:2;display:flex;flex-direction:column;background:#0b1220;
+    border-top:1px solid rgba(255,255,255,.08);padding:7px 12px 8px}
+  body.fs .strip-label{color:#8fa3bd}
+  body.fs .strip .cnt{color:#dbe6f3}
   #fsBar .mini-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#e2e8f0;flex-shrink:0}
   #fsBar .mini-btn:hover:not(:disabled){border-color:#fff;color:#fff}
   #fsBar .mini-btn:disabled{opacity:.4;cursor:not-allowed}
@@ -1806,6 +1813,8 @@ document.addEventListener('keydown', e => {
 function enterFs(){
   if (!state.pages.length) return;
   document.body.classList.add('fs');
+  /* 全屏 = 聚焦业务处理：参数面板默认展开（用户手动关过则尊重当前状态） */
+  if (!$('panel').classList.contains('open')) toggleFsPanel();
   requestAnimationFrame(() => { fitCanvas(); resetView(false); });
   stage.focus({ preventScroll: true });
 }
