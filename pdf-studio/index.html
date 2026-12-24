@@ -151,20 +151,36 @@
   body.fs header,body.fs .rail,body.fs .stage-foot,body.fs .stage-bar{display:none}
   body.fs .layout{max-width:none;padding:0;gap:0;grid-template-columns:0 minmax(0,1fr) 0;align-items:stretch}
   body.fs .stage-wrap{position:fixed;inset:0;z-index:60;border-radius:0;border:none;
-    display:grid;grid-template-columns:176px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;background:#111827}
+    display:grid;grid-template-columns:212px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;background:#111827}
   body.fs .stage{grid-row:1;grid-column:2;min-height:0;height:auto;background:#111827}
-  /* 左侧竖栏：文件列表 + 页面缩略图（v2.16.4，从底部移到左侧让画布更大） */
+  /* 左侧竖栏：文件列表 + 页面缩略图，条目 2 列网格（v2.16.5） */
   body.fs .strip{grid-row:1/3;grid-column:1;display:flex;flex-direction:column;overflow:hidden;
-    background:#0b1220;border-top:none;border-right:1px solid rgba(255,255,255,.08);padding:10px 9px;gap:10px}
+    background:#0b1220;border-top:none;border-right:1px solid rgba(255,255,255,.08);padding:10px 8px;gap:10px}
   body.fs .strip-row{flex-direction:column;align-items:stretch;gap:6px;min-height:0;flex:1;overflow:hidden}
-  body.fs .file-strip{flex-direction:column;overflow-y:auto;overflow-x:hidden;min-height:0}
-  body.fs .page-list{flex-direction:column;overflow-y:auto;overflow-x:hidden;min-height:0;align-items:stretch}
+  body.fs .file-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;
+    overflow-y:auto;overflow-x:hidden;min-height:0}
+  body.fs .page-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;
+    overflow-y:auto;overflow-x:hidden;min-height:0}
+  /* 2 列下页面卡片改竖排：缩略图居中在上、页码在下 */
+  body.fs .pg-card{flex-direction:column;align-items:center;gap:5px;padding:6px 4px 5px;text-align:center}
+  body.fs .pg-thumb{width:82px;height:108px}
+  body.fs .pg-info{width:100%;min-width:0}
+  body.fs .pg-info .n{font-size:11px}
+  body.fs .pg-info .s{display:none}
+  body.fs .pg-ops{flex-direction:row;justify-content:center;gap:1px}
+  /* 2 列下文件卡片：文件名占整行、按钮换行排布 */
+  body.fs .file-chip{flex-wrap:wrap;padding:6px 5px;gap:4px 2px}
+  body.fs .file-chip .fn{flex:1 1 100%;white-space:normal;word-break:break-all;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.35}
+  body.fs .file-chip .fc{font-size:9.5px}
+  body.fs .page-empty{grid-column:1/-1}
   body.fs .file-chip{background:#1b2537;border-color:rgba(255,255,255,.14);color:#e2e8f0}
   body.fs .file-chip .fc{color:#8fa3bd}
   body.fs .file-chip .fx{color:#f87171}
   body.fs .file-chip .fr{border-color:rgba(255,255,255,.2);color:#9fb0c8}
   body.fs .pg-card{background:#1b2537;border-color:rgba(255,255,255,.14)}
   body.fs .pg-card:hover{border-color:#64748b}
+  body.fs .pg-ops button:hover{background:#0b1220;border-color:rgba(255,255,255,.2)}
   body.fs .pg-card.on{border-color:#60a5fa;background:rgba(37,99,235,.22);box-shadow:0 0 0 2px rgba(37,99,235,.28)}
   body.fs .pg-info .n{color:#e2e8f0}
   body.fs .pg-info .s{color:#8fa3bd}
@@ -185,7 +201,7 @@
   .fs-sep{width:1px;height:18px;background:rgba(255,255,255,.22);margin:0 2px;flex-shrink:0}
   #fsPageInd{font-family:var(--mono);font-size:12px;color:#f1f5f9;min-width:58px;text-align:center;flex-shrink:0}
   #fsZoom{font-family:var(--mono);font-size:12px;color:#94a3b8;min-width:44px;text-align:center;flex-shrink:0}
-  #fsToggle{position:fixed;top:12px;left:188px;z-index:75;display:none}
+  #fsToggle{position:fixed;top:12px;left:224px;z-index:75;display:none}
   body.fs #fsToggle{display:inline-flex}
   body.fs #fsToggle[hidden]{display:none}
   .empty-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
@@ -316,9 +332,15 @@
     .stage{height:420px}
     .stage-wrap{order:2}
     .notice{padding:0 12px}
-    /* 全屏：小屏时左侧竖栏收窄、缩略图缩小 */
+    /* 全屏：小屏时左侧竖栏收窄、条目回退单列横向卡片 */
     body.fs .stage-wrap{grid-template-columns:124px minmax(0,1fr)}
+    body.fs .file-strip,body.fs .page-list{grid-template-columns:1fr}
+    body.fs .pg-card{flex-direction:row;align-items:center;gap:8px;text-align:left}
     body.fs .pg-thumb{width:32px;height:44px}
+    body.fs .pg-info .s{display:block}
+    body.fs .pg-ops{flex-direction:column;gap:2px}
+    body.fs .file-chip{flex-wrap:nowrap;padding:4px 6px;gap:6px}
+    body.fs .file-chip .fn{flex:1;white-space:nowrap;-webkit-line-clamp:unset;display:block}
     #fsToggle{left:136px}
   }
   /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
