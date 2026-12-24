@@ -146,6 +146,27 @@
   .view canvas{background:#fff;box-shadow:0 3px 16px rgba(15,23,42,.2);border-radius:2px;display:block;max-width:none}
   /* 叠加层画布：透明底、无投影，只叠加内容不遮挡 PDF（不得命中上面的白底规则） */
   #view canvas#ovCanvas{background:none;box-shadow:none;border-radius:0}
+  /* ── 全屏预览（v2.16.2）：框架隐藏、面板变右侧抽屉、底部浮动控制条 ── */
+  body.fs header,body.fs .rail,body.fs .strip,body.fs .stage-foot,body.fs .stage-bar{display:none}
+  body.fs .layout{max-width:none;padding:0;gap:0;grid-template-columns:0 minmax(0,1fr) 0;align-items:stretch}
+  body.fs .stage-wrap{position:fixed;inset:0;z-index:60;border-radius:0;border:none}
+  body.fs .stage{height:100vh;min-height:0;background:#111827}
+  body.fs .panel{position:fixed;top:12px;right:12px;bottom:76px;width:352px;max-width:calc(100vw - 24px);
+    z-index:70;display:none;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+  body.fs .panel.open{display:block}
+  #fsBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:75;display:none;
+    align-items:center;gap:5px;background:rgba(15,23,42,.9);border-radius:11px;padding:7px 9px;
+    box-shadow:0 10px 28px rgba(0,0,0,.4);max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
+  body.fs #fsBar{display:flex}
+  #fsBar .mini-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#e2e8f0;flex-shrink:0}
+  #fsBar .mini-btn:hover:not(:disabled){border-color:#fff;color:#fff}
+  #fsBar .mini-btn:disabled{opacity:.4;cursor:not-allowed}
+  .fs-sep{width:1px;height:18px;background:rgba(255,255,255,.22);margin:0 2px;flex-shrink:0}
+  #fsPageInd{font-family:var(--mono);font-size:12px;color:#f1f5f9;min-width:58px;text-align:center;flex-shrink:0}
+  #fsZoom{font-family:var(--mono);font-size:12px;color:#94a3b8;min-width:44px;text-align:center;flex-shrink:0}
+  #fsToggle{position:fixed;top:12px;left:12px;z-index:75;display:none}
+  body.fs #fsToggle{display:inline-flex}
+  body.fs #fsToggle[hidden]{display:none}
   .empty-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:8px;padding:30px;text-align:center;pointer-events:none}
   .empty-hint .big{font-size:15px;font-weight:600;color:var(--primary)}
@@ -348,6 +369,7 @@
       <button class="mini-btn" id="zoomInBtn" aria-label="放大">＋</button>
       <span class="zoom" id="zoomLabel">100%</span>
       <button class="mini-btn" id="undoBtn" disabled>↶ 撤销</button>
+      <button class="mini-btn" id="fsBtn" disabled title="全屏预览（Esc 退出）">⛶ 全屏</button>
     </div>
     <div class="stage" id="stage" tabindex="0" aria-label="预览区：滚轮缩放，拖动平移，←/→ 翻页">
       <div class="view" id="view"><canvas id="canvas" style="display:none"></canvas><canvas id="ovCanvas" hidden aria-hidden="true"></canvas><div id="signLayer" aria-label="签名图层"></div><div id="redactLayer" aria-label="打码遮挡层" hidden></div></div>
@@ -368,6 +390,21 @@
       </div>
     </div>
     <div class="stage-foot" id="stageFoot">提示：去水印 / 压缩点「执行」后即时应用到预览（文件列表可一键还原原始）；打码在预览上直接拖拽框选、实时看到效果；水印、页码勾选后在预览上实时叠加；签名盖章直接预览；导出时按当前预览内容输出。</div>
+    <!-- 全屏预览浮层（v2.16.2）：仅 body.fs 时显示 -->
+    <div id="fsBar" aria-label="全屏控制条">
+      <button class="mini-btn" id="fsPrevBtn" aria-label="上一页（←）">‹</button>
+      <span id="fsPageInd">— / —</span>
+      <button class="mini-btn" id="fsNextBtn" aria-label="下一页（→）">›</button>
+      <span class="fs-sep" aria-hidden="true"></span>
+      <button class="mini-btn" id="fsZoomOut" aria-label="缩小">−</button>
+      <button class="mini-btn" id="fsFit">适应</button>
+      <button class="mini-btn" id="fsZoomIn" aria-label="放大">＋</button>
+      <span id="fsZoom">100%</span>
+      <span class="fs-sep" aria-hidden="true"></span>
+      <button class="mini-btn" id="fsPanelBtn" aria-expanded="false">☰ 参数</button>
+      <button class="mini-btn" id="fsExit" aria-label="退出全屏（Esc）">✕ 退出全屏</button>
+    </div>
+    <button class="mini-btn" id="fsToggle" hidden aria-label="打开参数面板">☰ 参数面板</button>
   </section>
 
   <!-- 右：参数设置 -->
@@ -1626,6 +1663,7 @@ async function renderPreview(){
     $('emptyHint').style.display = '';
     $('drop').hidden = false;
     $('pageInd').textContent = '— / —';
+    $('fsPageInd').textContent = '— / —';
     return;
   }
   $('emptyHint').style.display = 'none';
@@ -1633,6 +1671,7 @@ async function renderPreview(){
   canvas.style.display = '';
   const idx = curIndex();
   $('pageInd').textContent = (idx + 1) + ' / ' + state.pages.length;
+  $('fsPageInd').textContent = $('pageInd').textContent;
   const token = ++previewToken;
 
   if (p.fileId == null){
@@ -1681,6 +1720,8 @@ function applyView(){
   const v = state.view;
   view.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.scale})`;
   $('zoomLabel').textContent = Math.round(v.scale * 100) + '%';
+  const fz = $('fsZoom');
+  if (fz) fz.textContent = Math.round(v.scale * 100) + '%';
 }
 function animateView(target, animate){
   if (!animate || reducedMotion){ state.view = { ...target }; applyView(); return; }
@@ -1751,6 +1792,7 @@ document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (typing) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); return; }
+  if (e.key === 'Escape' && document.body.classList.contains('fs')){ e.preventDefault(); exitFs(); return; }
   if (e.key === 'ArrowLeft'){ e.preventDefault(); goPage(-1); }
   else if (e.key === 'ArrowRight'){ e.preventDefault(); goPage(1); }
   else if (e.key === 'Delete'){
@@ -1758,6 +1800,43 @@ document.addEventListener('keydown', e => {
     else if (state.cur){ e.preventDefault(); deletePage(state.cur); }
   }
 });
+
+/* ── 全屏预览（v2.16.2）：框架隐藏 + 参数面板变右侧抽屉 + 底部浮动控制条。
+   全屏时所有功能面板（打码框选 / 水印 / 去水印 / 签名等）照常可用 ── */
+function enterFs(){
+  if (!state.pages.length) return;
+  document.body.classList.add('fs');
+  requestAnimationFrame(() => { fitCanvas(); resetView(false); });
+  stage.focus({ preventScroll: true });
+}
+function exitFs(){
+  if (!document.body.classList.contains('fs')) return;
+  document.body.classList.remove('fs');
+  closeFsPanel();
+  requestAnimationFrame(() => { fitCanvas(); resetView(false); });
+}
+function toggleFs(){
+  if (document.body.classList.contains('fs')) exitFs(); else enterFs();
+}
+function toggleFsPanel(){
+  const open = $('panel').classList.toggle('open');
+  $('fsToggle').hidden = open;
+  $('fsPanelBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function closeFsPanel(){
+  $('panel').classList.remove('open');
+  $('fsToggle').hidden = false;
+  $('fsPanelBtn').setAttribute('aria-expanded', 'false');
+}
+$('fsBtn').onclick = toggleFs;
+$('fsExit').onclick = exitFs;
+$('fsPrevBtn').onclick = () => goPage(-1);
+$('fsNextBtn').onclick = () => goPage(1);
+$('fsZoomOut').onclick = () => zoomStep(1 / 1.25);
+$('fsZoomIn').onclick = () => zoomStep(1.25);
+$('fsFit').onclick = () => resetView();
+$('fsPanelBtn').onclick = toggleFsPanel;
+$('fsToggle').onclick = toggleFsPanel;
 
 /* ── 工具面板切换 ── */
 const panels = {
@@ -3626,6 +3705,10 @@ function updateButtons(){
   $('prevBtn').disabled = idx <= 0;
   $('nextBtn').disabled = idx < 0 || idx >= state.pages.length - 1;
   $('undoBtn').disabled = !state.history.length;
+  $('fsBtn').disabled = !has;
+  $('fsPrevBtn').disabled = idx <= 0;
+  $('fsNextBtn').disabled = idx < 0 || idx >= state.pages.length - 1;
+  if (!has && document.body.classList.contains('fs')) exitFs();
   $('rotBtn').disabled = idx < 0;
   $('rotAllBtn').disabled = !has;
   $('dupBtn').disabled = idx < 0;
