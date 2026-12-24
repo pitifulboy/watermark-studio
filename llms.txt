@@ -56,3 +56,4 @@
 ## 其他工具
 
 - [二维码生成与识别](https://aidagongren.com/qrcode/)：文本/网址生成、图片批量解码
+- [批量改文件名](https://aidagongren.com/rename/)：批量重命名——查找替换（正则）、插入前后缀、序号补零、按修改时间/EXIF 拍摄时间加日期、清理字符、大小写、改扩展名、整体模板；Excel/CSV 对照改名；实时预览 + 重名/非法字符冲突检测；Chrome/Edge 原地改名（File System Access API），其他浏览器导出 .bat/.sh 改名脚本；本地处理不上传

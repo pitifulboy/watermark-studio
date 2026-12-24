@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<!--
+  批量改文件名工具（G-021）
+  ─────────────────────────────────────────────────────────
+  版本:    v1.0.0 (2026-12-23)
+  职责:    浏览器本地批量重命名：规则栈（查找替换/正则、插入、序号、日期/EXIF 拍摄时间、
+           清理、大小写、改扩展名、整体模板）+ 实时预览 + 冲突检测 + 撤销；
+           Chrome/Edge 原地改名（File System Access API），其他浏览器导出 .bat/.sh 脚本；
+           Excel/CSV 对照改名；3 个内置预设 + 自定义预设（localStorage）
+  架构:    单文件零依赖；规格见 docs/40-rename-plan.md（用户已确认 4 项决策）
+  发布:    本文件为源代码唯一真源，部署副本同步至 gh-pages（scripts/sync-dist.sh）
+  ─────────────────────────────────────────────────────────
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f1f4f9">
+<title>批量重命名文件工具 - 批量修改文件名/改后缀 · 本地处理不上传 | AI打工人工具箱</title>
+<meta name="description" content="免费在线批量重命名工具：查找替换（支持正则）、加前后缀、序号编号、按日期或照片拍摄时间命名、清理多余字符、批量改扩展名、Excel 对照表改名。Chrome/Edge 支持原地改名，其他浏览器导出改名脚本。全部浏览器本地处理，文件不上传服务器，无需注册。">
+<meta name="keywords" content="批量重命名,批量修改文件名,文件改名工具,批量改后缀,文件批量编号,照片按日期重命名,Excel对照改名,batch rename">
+<meta name="applicable-device" content="pc,mobile">
+<link rel="canonical" href="https://aidagongren.com/rename/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="批量重命名文件工具 - 批量修改文件名/改后缀 · 本地处理不上传 | AI打工人工具箱">
+<meta property="og:description" content="免费在线批量重命名工具：查找替换、序号编号、日期命名、Excel 对照改名、批量改后缀。Chrome/Edge 原地改名，其他浏览器导出改名脚本。浏览器本地处理，文件不上传。">
+<meta property="og:url" content="https://aidagongren.com/rename/">
+<meta property="og:site_name" content="AI 打工人工具箱">
+<meta property="og.locale" content="zh_CN">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='700'%3EAI%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f1f4f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --primary-soft:#eff6ff; --radius:10px;
+    --mono:ui-monospace,Consolas,"Courier New","Microsoft YaHei Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh}
+
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 32px;
+    display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header .back{font-size:13px;color:var(--muted);text-decoration:none;border:1px solid var(--line);
+    border-radius:6px;padding:5px 12px;background:#fff;transition:opacity .15s,transform .15s,color .15s;flex-shrink:0}
+  header .back:hover{color:var(--primary);border-color:var(--primary)}
+  header .logo{width:34px;height:34px;border-radius:8px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+  header .tagline{font-size:13px;color:var(--muted)}
+  header .privacy{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  header .privacy .dot{width:7px;height:7px;border-radius:50%;background:#16a34a}
+
+  .banner{display:none;max-width:1360px;margin:14px auto -6px;padding:0 24px}
+  .banner.show{display:block}
+  .banner .in{background:#fefce8;color:#a16207;border:1px solid #fde68a;border-radius:8px;padding:9px 14px;font-size:13px}
+
+  main{max-width:1360px;margin:20px auto 0;padding:0 24px 36px;display:grid;
+    grid-template-columns:400px minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:960px){main{grid-template-columns:1fr;padding:0 14px 28px}}
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 3px rgba(15,23,42,.06);padding:16px 18px}
+  .card h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.8px;margin-bottom:10px;
+    display:flex;align-items:center;gap:6px}
+  .card h3::before{content:"";width:3px;height:13px;background:var(--primary);border-radius:2px;display:inline-block}
+  .card h3 .aux{margin-left:auto;font-size:11px;font-weight:600;letter-spacing:0;color:var(--primary);cursor:pointer;
+    background:var(--primary-soft);border:1px solid #bfdbfe;border-radius:5px;padding:2px 8px}
+  .card h3 .aux:hover{background:#dbeafe}
+
+  /* 导入 */
+  .drop{border:1.5px dashed var(--line);border-radius:8px;padding:16px 12px;text-align:center;
+    color:var(--muted);font-size:13px;transition:border-color .15s,background-color .15s;cursor:pointer}
+  .drop:hover,.drop.drag{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
+  .drop b{display:block;font-size:14px;color:var(--ink);margin-bottom:4px}
+  .drop.drag b{color:var(--primary)}
+  .import-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .filecap{font-size:12px;color:var(--muted);margin-top:8px}
+  .filecap.warn{color:#a16207}
+
+  /* 按钮 */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--primary);
+    border-radius:7px;background:var(--primary);color:#fff;font-size:13px;font-weight:600;padding:8px 14px;
+    cursor:pointer;transition:opacity .15s,color .15s,background-color .15s,border-color .15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line);font-size:12.5px;padding:7px 12px}
+  .btn.ghost:hover{border-color:#cbd5e1;background:#f8fafc}
+  .btn.danger{background:#fff;color:#b91c1c;border-color:#fecaca}
+  .btn.danger:hover{background:#fef2f2}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{background:var(--primary)}
+  .btn.ghost:disabled:hover{background:#fff}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px}
+
+  /* 规则栈 */
+  .rule-add{display:flex;flex-wrap:wrap;gap:6px}
+  .rule-add button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;
+    font-size:12px;color:var(--muted);cursor:pointer;transition:color .15s,border-color .15s,background-color .15s}
+  .rule-add button:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+  .rule-empty{font-size:12.5px;color:var(--muted);background:#f8fafc;border:1px dashed var(--line);
+    border-radius:6px;padding:12px;text-align:center}
+  .rule{border:1px solid var(--line);border-radius:8px;margin-top:10px;background:#fff}
+  .rule.off{opacity:.55}
+  .rule-hd{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:#f8fafc;border-radius:8px 8px 0 0}
+  .rule-hd .nm{font-size:12.5px;font-weight:700}
+  .rule-hd .hit{margin-left:auto;font-size:11px;color:var(--muted);font-family:var(--mono)}
+  .rule-hd .hit.chg{color:var(--primary);font-weight:600}
+  .rule-hd .ic{border:none;background:none;cursor:pointer;color:var(--muted);font-size:13px;padding:2px 4px;line-height:1}
+  .rule-hd .ic:hover{color:var(--primary)}
+  .rule-hd .ic.del:hover{color:#b91c1c}
+  .rule-hd input[type=checkbox]{accent-color:var(--primary);width:14px;height:14px;cursor:pointer}
+  .rule-bd{padding:10px;display:flex;flex-direction:column;gap:8px}
+  .rule-bd label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .rule-bd input[type=text],.rule-bd input[type=number],.rule-bd select{
+    border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12.5px;color:var(--ink);background:#fff}
+  .rule-bd input[type=text]{width:150px}
+  .rule-bd input.tpl-in{width:100%;font-family:var(--mono)}
+  .rule-bd input[type=number]{width:64px}
+  .rule-bd input[type=checkbox]{accent-color:var(--primary);width:14px;height:14px}
+  .rule-bd .hint{font-size:11px;color:var(--muted)}
+  .rule-bd code{font-family:var(--mono);font-size:11px;background:#f1f5f9;border-radius:3px;padding:1px 4px;color:#475569}
+  .seg{display:inline-flex;gap:4px;flex-wrap:wrap}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:5px;padding:4px 9px;font-size:11.5px;color:var(--muted);cursor:pointer}
+  .seg button:hover{border-color:var(--primary);color:var(--primary)}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  /* 预设 / 对照表 */
+  .preset-row{display:flex;flex-wrap:wrap;gap:6px}
+  .custom-preset{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px}
+  .custom-preset .nm{color:var(--ink)}
+  .save-row{display:flex;gap:6px;margin-top:10px}
+  .save-row input{flex:1;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12.5px}
+  textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+    font-size:12px;line-height:1.5;background:#fff;color:var(--ink);outline:none;resize:vertical;
+    font-family:var(--mono)}
+  textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .mini-status{font-size:12px;color:var(--muted);margin-top:6px}
+  .mini-status.ok{color:#15803d}
+
+  /* 预览 */
+  .stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .stats .badge{font-size:12.5px;font-weight:600;border-radius:6px;padding:4px 10px;border:1px solid var(--line);background:#f8fafc;color:var(--muted)}
+  .stats .badge.chg{background:var(--primary-soft);color:var(--primary);border-color:#bfdbfe}
+  .stats .badge.err{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+  .stats .chk{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);cursor:pointer}
+  .stats .chk input{accent-color:var(--primary);width:14px;height:14px;cursor:pointer}
+  .pv-wrap{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:calc(100vh - 260px);background:#fff}
+  table.pv{width:100%;border-collapse:collapse;table-layout:fixed}
+  table.pv th{position:sticky;top:0;background:#f8fafc;border-bottom:1px solid var(--line);z-index:1;
+    font-size:12px;color:var(--muted);padding:7px 10px;text-align:left;font-weight:600}
+  table.pv td{padding:7px 10px;font-size:12.5px;border-bottom:1px solid #f1f5f9;word-break:break-all;vertical-align:top}
+  table.pv td.no{width:34px;color:#94a3b8;font-family:var(--mono);font-size:11.5px}
+  table.pv td.old{width:38%;color:var(--muted)}
+  table.pv td.old .sz{display:block;font-size:10.5px;color:#94a3b8;font-family:var(--mono);margin-top:2px}
+  table.pv td.arr{width:26px;color:#cbd5e1;text-align:center}
+  table.pv td.new{font-weight:600}
+  table.pv tr.err td.new{color:#b91c1c}
+  table.pv tr.same td.new{color:#94a3b8;font-weight:400}
+  table.pv tr.err td{background:#fff7f7}
+  table.pv tr.same td{background:#fafcfe}
+  .chip{display:inline-block;font-size:10.5px;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+  .chip.err{background:#fee2e2;color:#b91c1c}
+  .chip.same{background:#e2e8f0;color:#64748b}
+  .chip.src{background:#ecfdf5;color:#047857}
+  .pv-empty{text-align:center;color:var(--muted);font-size:13px;padding:36px 12px}
+
+  /* 执行区 */
+  .exec-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .exec-out{font-size:12.5px;color:var(--muted);margin-top:8px;font-family:var(--mono)}
+  .exec-out.ok{color:#15803d}
+  .exec-out.bad{color:#b91c1c}
+  .notice{font-size:12.5px;border-radius:6px;padding:8px 12px;margin-top:8px;display:none}
+  .notice.err{display:block;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .notice.warn{display:block;background:#fefce8;color:#a16207;border:1px solid #fde68a}
+  .notice.ok{display:block;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
+
+  /* SEO / FAQ */
+  .seo-note{max-width:1360px;margin:0 auto;padding:0 24px 28px}
+  .seo-note h2{font-size:16px;margin-bottom:8px}
+  .seo-note h3{font-size:14px;margin:16px 0 6px}
+  .seo-note p{font-size:13.5px;line-height:1.8;color:var(--muted)}
+
+  footer{border-top:1px solid var(--line);background:var(--card);padding:16px 32px;
+    display:flex;gap:18px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/">← 返回首页</a>
+  <div class="logo">AI</div>
+  <h1>批量改文件名</h1>
+  <span class="tagline">规则组合 · 实时预览 · 原地改名 · 冲突检测</span>
+  <span class="privacy"><span class="dot"></span>本地处理，文件不上传</span>
+</header>
+
+<div class="banner" id="banner"><div class="in" id="bannerIn"></div></div>
+
+<main>
+  <!-- 左栏：导入 / 规则 / 预设 / 对照表 / 执行 -->
+  <div class="col">
+    <div class="card">
+      <h3>1 · 导入文件</h3>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="拖拽或点击添加文件">
+        <b>拖拽文件 / 文件夹到这里</b>
+        或点击选择文件（可多选）
+      </div>
+      <div class="import-row">
+        <button class="btn" id="pickDir" type="button" hidden>📁 选择文件夹（原地改名）</button>
+        <button class="btn ghost" id="pickFiles" type="button">添加文件</button>
+        <button class="btn ghost" id="pickFolder" type="button">添加文件夹（仅预览）</button>
+        <button class="btn ghost danger" id="clearAll" type="button" disabled>清空</button>
+      </div>
+      <div class="filecap" id="fileCap">未添加文件</div>
+      <input type="file" id="fileInput" multiple hidden>
+      <input type="file" id="dirInput" webkitdirectory hidden>
+    </div>
+
+    <div class="card">
+      <h3>2 · 改名规则（自上而下依次执行）</h3>
+      <div class="rule-add" id="ruleAdd">
+        <button type="button" data-t="replace">＋查找替换</button>
+        <button type="button" data-t="insert">＋插入</button>
+        <button type="button" data-t="number">＋序号</button>
+        <button type="button" data-t="date">＋日期</button>
+        <button type="button" data-t="clean">＋清理</button>
+        <button type="button" data-t="case">＋大小写</button>
+        <button type="button" data-t="ext">＋改扩展名</button>
+        <button type="button" data-t="template">＋整体模板</button>
+      </div>
+      <div id="ruleStack"><div class="rule-empty">还没有规则——点上面按钮添加，或先用下方预设</div></div>
+    </div>
+
+    <div class="card">
+      <h3>3 · 一键预设</h3>
+      <div class="preset-row" id="presetRow"></div>
+      <div id="customPresets"></div>
+      <div class="save-row">
+        <input type="text" id="presetName" placeholder="当前规则存为自定义预设，起个名字" maxlength="20">
+        <button class="btn ghost" id="presetSave" type="button" disabled>保存</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>4 · Excel / CSV 对照改名（可选）</h3>
+      <textarea id="csvIn" placeholder="每行一个：原名,新名&#10;也支持 Tab 分隔（直接从 Excel 复制粘贴两列）&#10;例如：&#10;IMG_0001.jpg,1203-餐饮-01.jpg&#10;IMG_0002.jpg,1203-交通-02.jpg"></textarea>
+      <div class="save-row">
+        <button class="btn ghost" id="csvApply" type="button">启用对照表</button>
+        <button class="btn ghost" id="csvClear" type="button" disabled>清除对照表</button>
+      </div>
+      <div class="mini-status" id="csvStatus">未启用——启用后，匹配到原名的文件按对照表命名（优先于左侧规则），未匹配的仍走规则</div>
+    </div>
+
+    <div class="card">
+      <h3>5 · 执行</h3>
+      <div class="exec-row">
+        <button class="btn" id="execBtn" type="button" disabled>⚡ 原地改名（覆盖所选文件夹）</button>
+        <button class="btn ghost" id="batBtn" type="button" disabled>⬇ Windows 脚本 .bat</button>
+        <button class="btn ghost" id="shBtn" type="button" disabled>⬇ Mac/Linux 脚本 .sh</button>
+        <button class="btn ghost danger" id="undoBtn" type="button" hidden>↺ 撤销本次改名</button>
+      </div>
+      <div class="exec-out" id="execOut"></div>
+      <div class="notice" id="notice"></div>
+      <div class="mini-status" id="execHint"></div>
+    </div>
+  </div>
+
+  <!-- 右栏：实时预览 -->
+  <div class="col">
+    <div class="card">
+      <h3>实时预览<span class="aux" id="sortBtn">按名称排序</span></h3>
+      <div class="stats">
+        <span class="badge" id="bTotal">0 个文件</span>
+        <span class="badge chg" id="bChg">0 个将变更</span>
+        <span class="badge err" id="bErr">0 个冲突</span>
+        <label class="chk"><input type="checkbox" id="onlyChg"> 只看将变更的</label>
+      </div>
+      <div class="pv-wrap">
+        <table class="pv" id="pvTable">
+          <thead><tr><th style="width:34px">#</th><th style="width:38%">原文件名</th><th style="width:26px"></th><th>新文件名</th></tr></thead>
+          <tbody id="pvBody"></tbody>
+        </table>
+        <div class="pv-empty" id="pvEmpty">添加文件后，这里会实时显示改名结果</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<section class="seo-note">
+  <h2>批量重命名文件怎么用？</h2>
+  <p>把文件或文件夹拖进页面（Chrome / Edge 电脑版支持「原地改名」，改完在资源管理器里直接生效），左侧按需添加改名规则——查找替换、插入前后缀、序号编号、按日期或照片拍摄时间命名、清理乱字符、批量改扩展名、整体模板——右侧实时预览每个文件的新名字，确认无误后一键执行。所有处理都在浏览器本地完成，文件不上传服务器。</p>
+  <h3>支持哪些改名规则？</h3>
+  <p>查找替换（含正则表达式与 $1 捕获组）、在开头/结尾/指定位置插入文本、按起始值和步长批量编号（自动补零）、按文件修改时间或照片 EXIF 拍摄时间加日期、折叠空格/删除括号内容/替换非法字符、大小写转换、批量改扩展名，以及「{日期}_{原文件名}_{序号}」式整体模板。多条规则按顺序组合执行。</p>
+  <h3>Excel 表里的对照表能直接用吗？</h3>
+  <p>能。在 Excel 里准备好「原名、新名」两列，直接复制粘贴到对照表输入框（Tab 分隔自动识别），点「启用对照表」即可——匹配到的文件按表改名，没匹配到的继续走左侧规则，匹配结果在预览里一目了然。</p>
+  <h3> Safari / Firefox / 手机能用吗？</h3>
+  <p>规则编辑与实时预览在任何浏览器都可用。因浏览器安全限制，只有 Chrome / Edge 电脑版能直接原地改名；其他环境可一键导出 Windows .bat 或 Mac/Linux .sh 改名脚本，双击运行即可按预览结果完成改名。手机端建议用电脑操作。</p>
+</section>
+
+<footer>
+  <span>所有处理均在浏览器本地运行，文件不出设备 · G-021</span>
+  <span>© 2026 aidagongren.com</span>
+</footer>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"批量重命名文件工具","url":"https://aidagongren.com/rename/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},"description":"免费在线批量重命名工具：查找替换（正则）、序号编号、日期/EXIF 拍摄时间命名、清理字符、改扩展名、Excel 对照改名，实时预览与冲突检测。Chrome/Edge 原地改名，其他浏览器导出改名脚本。本地处理不上传。","inLanguage":"zh-CN"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+ {"@type":"Question","name":"批量重命名文件怎么用？",
+  "acceptedAnswer":{"@type":"Answer","text":"把文件或文件夹拖进页面（Chrome / Edge 电脑版支持原地改名），左侧添加改名规则，右侧实时预览每个文件的新名字，确认后一键执行。所有处理在浏览器本地完成，文件不上传。"}},
+ {"@type":"Question","name":"支持哪些改名规则？",
+  "acceptedAnswer":{"@type":"Answer","text":"查找替换（含正则）、插入前后缀、批量编号补零、按修改时间或 EXIF 拍摄时间加日期、清理空格括号特殊字符、大小写转换、批量改扩展名、整体模板，多条规则按顺序组合执行。"}},
+ {"@type":"Question","name":"Excel 对照表能直接用吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"能。把 Excel 里「原名、新名」两列直接复制粘贴到对照表输入框，点启用即可；匹配到的文件按表改名，未匹配的继续走规则，结果实时预览。"}},
+ {"@type":"Question","name":"Safari / Firefox / 手机能用吗？",
+  "acceptedAnswer":{"@type":"Answer","text":"规则编辑与实时预览任何浏览器可用；原地改名仅 Chrome / Edge 电脑版支持，其他环境可导出 Windows .bat 或 Mac/Linux .sh 改名脚本，双击运行即可。"}}]}
+</script>
+
+<script>
+/*CORE-BEGIN*/
+/* ── 纯函数改名引擎（单测经 CORE 块提取） ── */
+var INVALID_RE = /[\\/:*?"<>|\u0000-\u001f]/;
+var RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.[^.]*)?$/i;
+function escRegex(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function splitName(name){
+  var s = String(name);
+  var i = s.lastIndexOf('.');
+  if (i <= 0 || i === s.length - 1) return { main: s, ext: '' };
+  return { main: s.slice(0, i), ext: s.slice(i + 1) };
+}
+function fmtDate(d, fmt){
+  if (!(d instanceof Date) || isNaN(d)) return '';
+  function p(n){ return String(n).padStart(2, '0'); }
+  var Y = d.getFullYear(), M = p(d.getMonth()+1), D = p(d.getDate()), h = p(d.getHours()), m = p(d.getMinutes()), s = p(d.getSeconds());
+  if (fmt === 'ymd') return Y + M + D;
+  if (fmt === 'ymd-dash') return Y + '-' + M + '-' + D;
+  if (fmt === 'ymd_hm') return Y + M + D + '-' + h + m;
+  if (fmt === 'ymd-dash_hm') return Y + '-' + M + '-' + D + '_' + h + '-' + m;
+  if (fmt === 'full') return Y + M + D + '_' + h + m + s;
+  return '';
+}
+function padNum(n, digits){
+  var s = String(n);
+  while (s.length < digits) s = '0' + s;
+  return s;
+}
+/* 单条规则作用于主名（ext 由 ext 类规则单独处理） */
+function applyRuleMain(main, rule, ctx){
+  var p = rule.params || {};
+  var t, re, i;
+  switch (rule.type){
+    case 'replace':
+      if (!p.find) return main;
+      if (p.regex){
+        try { re = new RegExp(p.find, (p.cs ? '' : 'i') + (p.all ? 'g' : '')); }
+        catch (e) { return main; }
+        return main.replace(re, p.repl || '');
+      }
+      if (p.all){
+        if (!p.cs){ re = new RegExp(escRegex(p.find), 'gi'); return main.replace(re, p.repl || ''); }
+        return main.split(p.find).join(p.repl || '');
+      }
+      if (!p.cs){ re = new RegExp(escRegex(p.find), 'i'); return main.replace(re, p.repl || ''); }
+      i = main.indexOf(p.find);
+      if (i < 0) return main;
+      return main.slice(0, i) + (p.repl || '') + main.slice(i + p.find.length);
+    case 'insert':
+      t = p.text || '';
+      if (p.pos === 'end') return main + t;
+      if (p.pos === 'at'){
+        var at = Math.max(0, Math.min(parseInt(p.at, 10) || 0, main.length));
+        return main.slice(0, at) + t + main.slice(at);
+      }
+      return t + main;
+    case 'number':
+      var n = padNum((p.start || 1) + (ctx.i || 0) * (p.step || 1), Math.max(0, parseInt(p.pad, 10) || 0));
+      var sep = p.sep || '';
+      if (p.mode === 'suffix') return main + sep + n;
+      if (p.mode === 'replace'){
+        t = (p.text || '').indexOf('{n}') >= 0 ? p.text.split('{n}').join(n) : (p.text || '') + n;
+        return t;
+      }
+      return n + sep + main;
+    case 'date':
+      var d = (p.src === 'exif' && ctx.exifDate) ? ctx.exifDate : ctx.date;
+      if (typeof d === 'string') d = new Date(d.replace(' ', 'T'));
+      var ds = fmtDate(d, p.fmt || 'ymd');
+      if (!ds) return main;
+      var sep2 = p.sep || '';
+      if (p.mode === 'suffix') return main + sep2 + ds;
+      if (p.mode === 'replace'){
+        t = (p.text || '').indexOf('{日期}') >= 0 ? p.text.split('{日期}').join(ds) : ds;
+        return t;
+      }
+      return ds + sep2 + main;
+    case 'clean':
+      var o = p.ops || {};
+      var out = main;
+      if (o.custom){ out = out.split(o.custom).join(''); }
+      if (o.brackets){ out = out.replace(/[（(][^（）()]*[）)]/g, '').replace(/[【\[][^\]】]*[\]】]/g, ''); }
+      if (o.special){ out = out.replace(/[\\/:*?"<>|]/g, '-'); }
+      if (o.space){ out = out.replace(/\s+/g, ' ').trim(); }
+      return out;
+    case 'case':
+      if (p.mode === 'upper') return main.toUpperCase();
+      if (p.mode === 'lower') return main.toLowerCase();
+      if (p.mode === 'title'){
+        return main.toLowerCase().replace(/(^|[\s\-_.])([\p{L}\p{N}])/gu, function(_, a, b){ return a + b.toUpperCase(); });
+      }
+      return main;
+    case 'template':
+      var d2 = (p.src === 'exif' && ctx.exifDate) ? ctx.exifDate : ctx.date;
+      if (typeof d2 === 'string') d2 = new Date(d2.replace(' ', 'T'));
+      var rep = {
+        '{原文件名}': main,
+        '{序号}': padNum((ctx.i || 0) + 1, Math.max(0, parseInt(p.pad, 10) || 3)),
+        '{日期}': fmtDate(d2, 'ymd'),
+        '{时间}': fmtDate(d2, 'full').split('_')[1] || '',
+        '{年}': d2 ? String(d2.getFullYear()) : '',
+        '{月}': d2 ? padNum(d2.getMonth()+1, 2) : '',
+        '{日}': d2 ? padNum(d2.getDate(), 2) : '',
+        '{时}': d2 ? padNum(d2.getHours(), 2) : '',
+        '{分}': d2 ? padNum(d2.getMinutes(), 2) : ''
+      };
+      var out2 = p.tpl || '{原文件名}';
+      for (var k in rep) out2 = out2.split(k).join(rep[k]);
+      return out2;
+  }
+  return main;
+}
+/* 全列表改名：files [{name, mtime(Date), exifDate?}]，rules [{type,params,en}] */
+function computeAll(files, rules){
+  var act = (rules || []).filter(function(r){ return r.en !== false; });
+  var out = [];
+  for (var i = 0; i < files.length; i++){
+    var f = files[i];
+    var sp = splitName(f.name);
+    var ctx = { i: i, total: files.length,
+      date: f.mtime instanceof Date ? f.mtime : null,
+      exifDate: f.exifDate ? new Date(String(f.exifDate).replace(' ', 'T')) : null };
+    var main = sp.main, ext = sp.ext;
+    for (var j = 0; j < act.length; j++){
+      if (act[j].type === 'ext'){
+        var p = act[j].params || {};
+        if (p.mode === 'lower') ext = ext.toLowerCase();
+        else if (p.mode === 'upper') ext = ext.toUpperCase();
+        else if (p.mode === 'set') ext = String(p.to || '').replace(/^\.+/, '');
+      } else {
+        main = applyRuleMain(main, act[j], ctx);
+      }
+    }
+    var nn = ext ? main + '.' + ext : main;
+    out.push({ old: f.name, new: nn, ctx: ctx });
+  }
+  return out;
+}
+/* 冲突检测：返回每行 flags 数组（'invalid'|'reserved'|'dup'|'unchanged'|'long'|'empty'） */
+function validatePairs(pairs){
+  var seen = {};
+  var dupIdx = {};
+  for (var i = 0; i < pairs.length; i++){
+    var k = pairs[i].new;
+    if (seen[k] === undefined) seen[k] = i;
+    else { dupIdx[i] = true; dupIdx[seen[k]] = true; }
+  }
+  return pairs.map(function(p){
+    var flags = [];
+    if (!p.new || !p.new.trim()) flags.push('empty');
+    if (p.new.length > 200) flags.push('long');
+    if (INVALID_RE.test(p.new)) flags.push('invalid');
+    if (RESERVED_RE.test(splitName(p.new).main)) flags.push('reserved');
+    if (p.new === p.old) flags.push('unchanged');
+    if (dupIdx[pairs.indexOf(p)]) flags.push('dup');
+    return flags;
+  });
+}
+/* 大小写-only 改名在 Windows 上需两步走 */
+function movePlan(oldName, newName){
+  if (oldName === newName) return [];
+  if (oldName.toLowerCase() === newName.toLowerCase())
+    return [oldName + '~renaming~', newName];
+  return [newName];
+}
+function qBat(s){ return '"' + String(s).replace(/"/g, '') + '"'; }
+function qSh(s){ return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+function buildBat(pairs){
+  var lines = ['@echo off', 'chcp 65001 >nul', 'rem 由 AI打工人工具箱 生成 · 执行前请确认本文件与文件位于同一文件夹', ''];
+  var n = 0;
+  pairs.forEach(function(p){
+    if (p.old === p.new) return;
+    lines.push('ren ' + qBat(p.old) + ' ' + qBat(p.new));
+    n++;
+  });
+  lines.push('', 'echo 完成：共改名 ' + n + ' 个文件', 'pause');
+  return '\ufeff' + lines.join('\r\n') + '\r\n';
+}
+function buildSh(pairs){
+  var lines = ['#!/bin/bash', '# 由 AI打工人工具箱 生成 · 在文件所在目录运行：bash 本文件', ''];
+  pairs.forEach(function(p){
+    if (p.old === p.new) return;
+    lines.push('mv -n -- ' + qSh(p.old) + ' ' + qSh(p.new));
+  });
+  return lines.join('\n') + '\n';
+}
+/* 对照表解析：每行「原名,新名」或 Tab 分隔 */
+function parseMapping(text){
+  var map = {}, bad = [], n = 0;
+  String(text || '').split(/\r?\n/).forEach(function(line){
+    var t = line.trim();
+    if (!t) return;
+    var parts = t.indexOf('\t') >= 0 ? t.split('\t') : t.split(',');
+    if (parts.length < 2 || !parts[0].trim() || !parts[1].trim()){ bad.push(t); return; }
+    map[parts[0].trim()] = parts[1].trim();
+    n++;
+  });
+  return { map: map, bad: bad, count: n };
+}
+var PRESETS = {
+  wx: { name: '微信截图清理', rules: [
+    { type: 'replace', params: { find: '微信图片_', repl: '', all: true }, en: true },
+    { type: 'clean', params: { ops: { space: true, special: true } }, en: true },
+    { type: 'template', params: { tpl: '截图_{序号}', pad: 3, src: 'mtime' }, en: true }
+  ]},
+  photo: { name: '照片按拍摄日期', rules: [
+    { type: 'date', params: { src: 'exif', fmt: 'ymd', mode: 'prefix', sep: '-' }, en: true },
+    { type: 'number', params: { start: 1, step: 1, pad: 3, mode: 'suffix', sep: '-' }, en: true }
+  ]},
+  report: { name: '报告统一编号', rules: [
+    { type: 'insert', params: { text: 'Q1-', pos: 'start' }, en: true },
+    { type: 'number', params: { start: 1, step: 1, pad: 2, mode: 'suffix', sep: '-' }, en: true }
+  ]}
+};
+/* JPEG EXIF 拍摄时间（字节级解析，复用报销工具同款）：u8 → 'YYYY-MM-DD HH:MM' | null */
+function exifTime(u8){
+  try{
+    if(!u8 || u8.length < 12 || u8[0] !== 0xFF || u8[1] !== 0xD8) return null;
+    let o = 2;
+    while(o + 4 < u8.length){
+      if(u8[o] !== 0xFF){ o++; continue; }
+      const marker = u8[o+1];
+      if(marker === 0xFF){ o++; continue; }
+      if(marker === 0xD9 || marker === 0xDA) return null;
+      if(marker >= 0xD0 && marker <= 0xD7 || marker === 0x01){ o += 2; continue; }
+      const len = ((u8[o+2] << 8) | u8[o+3]);
+      if(marker === 0xE1 && len > 10){
+        const T = [0x45,0x78,0x69,0x66,0x00,0x00];
+        let ok = true;
+        for(let k = 0; k < 6; k++) if(u8[o+4+k] !== T[k]){ ok = false; break; }
+        if(ok){
+          const d = readExifDate(u8, o + 10, o + 2 + len);
+          if(d) return d;
+        }
+      }
+      o += 2 + len;
+    }
+  }catch(e){ /* 忽略坏数据 */ }
+  return null;
+}
+function readExifDate(u8, tiffStart, end){
+  const le = u8[tiffStart] === 0x49 && u8[tiffStart+1] === 0x49;
+  const u16 = p => le ? (u8[p] | (u8[p+1]<<8)) : ((u8[p]<<8) | u8[p+1]);
+  const u32 = p => le
+    ? ((u8[p] | (u8[p+1]<<8) | (u8[p+2]<<16) | (u8[p+3]<<24)) >>> 0)
+    : (((u8[p]<<24) | (u8[p+1]<<16) | (u8[p+2]<<8) | u8[p+3]) >>> 0);
+  if(u16(tiffStart+2) !== 0x2A && u16(tiffStart+2) !== 42) return null;
+  const ifd0 = tiffStart + u32(tiffStart+4);
+  if(ifd0 + 2 > end) return null;
+  const findTag = (ifd, tag) => {
+    const n = u16(ifd);
+    for(let k = 0; k < n; k++){
+      const e = ifd + 2 + k*12;
+      if(e + 12 > end) return null;
+      if(u16(e) === tag) return { type: u16(e+2), cnt: u32(e+4), val: e+8 };
+    }
+    return null;
+  };
+  const ascii = (en, base) => {
+    if(!en || en.type !== 2) return null;
+    const off = en.cnt <= 4 ? en.val : base + u32(en.val);
+    if(off + en.cnt > end) return null;
+    let s = '';
+    for(let k = 0; k < en.cnt && u8[off+k]; k++) s += String.fromCharCode(u8[off+k]);
+    return s;
+  };
+  const norm = s => {
+    const m = /(\d{4})[:\-.](\d{2})[:\-.](\d{2})[ T]?(\d{2})?:?(\d{2})?/.exec(s || '');
+    if(!m) return null;
+    return m[1] + '-' + m[2] + '-' + m[3] + ' ' + (m[4]||'00') + ':' + (m[5]||'00');
+  };
+  const ex = findTag(ifd0, 0x8769);
+  if(ex && ex.type === 4){
+    const ifdEx = tiffStart + u32(ex.val);
+    const dto = findTag(ifdEx, 0x9003) || findTag(ifdEx, 0x9004);
+    const t = ascii(dto, tiffStart);
+    if(t) return norm(t);
+  }
+  const dt = findTag(ifd0, 0x0132);
+  return norm(ascii(dt, tiffStart));
+}
+if (typeof module !== 'undefined' && module.exports){
+  module.exports = { INVALID_RE: INVALID_RE, RESERVED_RE: RESERVED_RE, splitName: splitName, fmtDate: fmtDate,
+    padNum: padNum, applyRuleMain: applyRuleMain, computeAll: computeAll, validatePairs: validatePairs,
+    movePlan: movePlan, buildBat: buildBat, buildSh: buildSh, parseMapping: parseMapping,
+    PRESETS: PRESETS, exifTime: exifTime };
+}
+/*CORE-END*/
+
+/* ═══════════ UI ═══════════ */
+var $ = function(id){ return document.getElementById(id); };
+var MAX_FILES = 500, MAX_NAME = 200;
+var files = [];            /* {handle?, name, size, mtime, exifDate?, exifTried} */
+var rules = [];            /* {type, params, en} */
+var mapping = null;        /* {map, count} or null */
+var undoSteps = [];        /* [{handle, old, new}] */
+var FSA = typeof window.showDirectoryPicker === 'function';
+var dirHandle = null;
+
+/* ── 环境提示 ── */
+if (!FSA){
+  $('banner').classList.add('show');
+  $('bannerIn').textContent = '当前浏览器不支持「原地改名」（推荐 Chrome / Edge 电脑版）。规则与预览完全可用，执行时请下载改名脚本，双击运行即可完成同样的改名。';
+  $('pickDir').hidden = true;
+} else {
+  $('pickDir').hidden = false;
+}
+
+/* ── 通知 ── */
+function notice(msg, cls){
+  var el = $('notice');
+  el.textContent = msg || '';
+  el.className = 'notice' + (cls ? ' ' + cls : '');
+  if (!msg) el.className = 'notice';
+}
+
+/* ── 导入 ── */
+function addFiles(list){
+  for (var i = 0; i < list.length && files.length < MAX_FILES; i++){
+    var f = list[i];
+    if (!f.name && !f.handle) continue;
+    files.push({ handle: f.handle || null, name: f.name || f.handle.name,
+      size: f.size != null ? f.size : (f.file ? f.file.size : 0),
+      mtime: f.mtime || (f.file && f.file.lastModified ? new Date(f.file.lastModified) : null),
+      exifDate: null, exifTried: false });
+  }
+  if (list.length > MAX_FILES) notice('一次最多处理 ' + MAX_FILES + ' 个文件，已截断', 'warn');
+  refresh();
+}
+function addFromInput(input){
+  var list = [];
+  for (var i = 0; i < input.files.length; i++){
+    var f = input.files[i];
+    list.push({ name: f.name, size: f.size, mtime: new Date(f.lastModified), file: f });
+  }
+  addFiles(list);
+  input.value = '';
+}
+$('fileInput').addEventListener('change', function(){ addFromInput(this); });
+$('dirInput').addEventListener('change', function(){ addFromInput(this); });
+$('pickFiles').onclick = function(){ $('fileInput').click(); };
+$('pickFolder').onclick = function(){ $('dirInput').click(); };
+$('clearAll').onclick = function(){
+  files = []; mapping = null; undoSteps = [];
+  $('csvIn').value = ''; $('csvClear').disabled = true;
+  setCsvStatus(null); $('undoBtn').hidden = true;
+  notice(''); refresh();
+};
+$('drop').onclick = function(){ FSA ? $('pickDir').click() : $('fileInput').click(); };
+$('drop').onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); $('drop').click(); } };
+$('pickDir').onclick = async function(){
+  try{
+    dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    if (await dirHandle.queryPermission({ mode: 'readwrite' }) !== 'granted')
+      await dirHandle.requestPermission({ mode: 'readwrite' });
+    var list = [];
+    for await (var entry of dirHandle.values()){
+      if (entry.kind === 'file') list.push({ handle: entry, name: entry.name });
+    }
+    if (!list.length){ notice('所选文件夹里没有文件', 'warn'); return; }
+    addFiles(list);
+  }catch(e){
+    if (e && e.name !== 'AbortError') notice('选择文件夹失败：' + (e.message || e), 'err');
+  }
+};
+/* 拖拽：Chromium 拿 File System Handle（可原地改名），否则拿 File（预览/脚本模式） */
+var dragDepth = 0;
+document.addEventListener('dragover', function(e){ e.preventDefault(); $('drop').classList.add('drag'); });
+document.addEventListener('dragleave', function(e){ if (--dragDepth <= 0){ dragDepth = 0; $('drop').classList.remove('drag'); } });
+document.addEventListener('drop', async function(e){
+  e.preventDefault(); dragDepth = 0; $('drop').classList.remove('drag');
+  var items = e.dataTransfer && e.dataTransfer.items;
+  if (!items || !items.length) return;
+  var list = [];
+  for (var i = 0; i < items.length; i++){
+    var it = items[i];
+    if (it.kind !== 'file') continue;
+    var h = null;
+    if (it.getAsFileSystemHandle){ try{ h = await it.getAsFileSystemHandle(); }catch(err){} }
+    if (h && h.kind === 'directory'){
+      for await (var entry of h.values()){ if (entry.kind === 'file') list.push({ handle: entry, name: entry.name }); }
+    } else if (h && h.kind === 'file'){
+      list.push({ handle: h, name: h.name });
+    } else {
+      var f = it.getAsFile && it.getAsFile();
+      if (f) list.push({ name: f.name, size: f.size, mtime: new Date(f.lastModified), file: f });
+    }
+  }
+  if (list.length) addFiles(list);
+});
+
+/* ── 排序 ── */
+var sortMode = 'add';
+$('sortBtn').onclick = function(){
+  sortMode = sortMode === 'add' ? 'name' : 'add';
+  this.textContent = sortMode === 'add' ? '按名称排序' : '恢复添加顺序';
+  if (sortMode === 'name') files.sort(function(a, b){ return a.name.localeCompare(b.name, 'zh'); });
+  else files.sort(function(a, b){ return (a._add || 0) - (b._add || 0); });
+  refresh();
+};
+var _addSeq = 0;
+
+/* ── EXIF 懒加载（规则里用到拍摄时间时） ── */
+function needExif(){
+  return rules.some(function(r){ return r.en !== false && (r.type === 'date' && r.params.src === 'exif' || r.type === 'template' && r.params.src === 'exif'); });
+}
+async function loadExif(){
+  if (!needExif()) return;
+  var jobs = [];
+  for (var i = 0; i < files.length; i++){
+    const f = files[i];
+    if (f.exifTried || !/\.(jpe?g|tiff?)$/i.test(f.name)) continue;
+    f.exifTried = true;
+    if (f.file){
+      jobs.push(f.file.arrayBuffer().then(function(buf){ return exifTime(new Uint8Array(buf)); })
+        .then(function(t){ f.exifDate = t; }).catch(function(){}));
+    } else if (f.handle){
+      jobs.push(f.handle.getFile().then(function(x){ return x.arrayBuffer(); })
+        .then(function(buf){ return exifTime(new Uint8Array(buf)); })
+        .then(function(t){ f.exifDate = t; }).catch(function(){}));
+    }
+  }
+  if (jobs.length){ await Promise.all(jobs); refresh(); }
+}
+
+/* ── 规则栈 UI ── */
+var RULE_LABEL = { replace: '查找替换', insert: '插入文本', number: '序号编号', date: '日期时间',
+  clean: '清理字符', case: '大小写', ext: '改扩展名', template: '整体模板' };
+function defaultParams(type){
+  switch (type){
+    case 'replace': return { find: '', repl: '', regex: false, cs: false, all: true };
+    case 'insert': return { text: '', pos: 'start', at: 0 };
+    case 'number': return { start: 1, step: 1, pad: 3, mode: 'suffix', sep: '-', text: '文件_{n}' };
+    case 'date': return { src: 'mtime', fmt: 'ymd', mode: 'prefix', sep: '-', text: '{日期}' };
+    case 'clean': return { ops: { space: true, special: true, brackets: false, custom: '' } };
+    case 'case': return { mode: 'lower' };
+    case 'ext': return { mode: 'lower', to: 'jpg' };
+    case 'template': return { tpl: '{日期}_{原文件名}_{序号}', pad: 3, src: 'mtime' };
+  }
+  return {};
+}
+$('ruleAdd').querySelectorAll('button').forEach(function(b){
+  b.onclick = function(){
+    rules.push({ type: b.dataset.t, params: defaultParams(b.dataset.t), en: true });
+    renderRules(); refresh(); loadExif();
+  };
+});
+function segHtml(id, opts, cur){
+  return '<span class="seg" data-id="' + id + '">' + opts.map(function(o){
+    return '<button type="button" data-v="' + o[0] + '"' + (String(cur) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>';
+  }).join('') + '</span>';
+}
+function renderRules(){
+  var box = $('ruleStack');
+  if (!rules.length){
+    box.innerHTML = '<div class="rule-empty">还没有规则——点上面按钮添加，或先用下方预设</div>';
+    return;
+  }
+  var html = '';
+  rules.forEach(function(r, i){
+    var p = r.params;
+    var body = '';
+    if (r.type === 'replace'){
+      body = '<label>查找 <input type="text" data-f="find" value="' + escAttr(p.find) + '">'
+        + '替换为 <input type="text" data-f="repl" value="' + escAttr(p.repl) + '"></label>'
+        + '<label><input type="checkbox" data-f="regex"' + (p.regex ? ' checked' : '') + '> 正则表达式（支持 <code>$1</code> 捕获组）</label>'
+        + '<label><input type="checkbox" data-f="cs"' + (p.cs ? ' checked' : '') + '> 区分大小写</label>'
+        + '<label><input type="checkbox" data-f="all"' + (p.all ? ' checked' : '') + '> 全部出现（否则只替换第一处）</label>';
+    } else if (r.type === 'insert'){
+      body = '<label>文本 <input type="text" data-f="text" value="' + escAttr(p.text) + '"></label>'
+        + '<label>位置 ' + segHtml('pos', [['start', '开头'], ['end', '结尾'], ['at', '指定位置']], p.pos) + '</label>'
+        + (p.pos === 'at' ? '<label>第 <input type="number" data-f="at" value="' + escAttr(p.at) + '" min="0"> 个字符后</label>' : '');
+    } else if (r.type === 'number'){
+      body = '<label>起始 <input type="number" data-f="start" value="' + escAttr(p.start) + '"> 步长 <input type="number" data-f="step" value="' + escAttr(p.step) + '"> 位数 <input type="number" data-f="pad" value="' + escAttr(p.pad) + '" min="0" max="8">（补零）</label>'
+        + '<label>方式 ' + segHtml('mode', [['prefix', '序号在前'], ['suffix', '序号在后'], ['replace', '整体替换']], p.mode) + '</label>'
+        + '<label>分隔符 <input type="text" data-f="sep" value="' + escAttr(p.sep) + '" style="width:52px"></label>'
+        + (p.mode === 'replace' ? '<label>替换文本 <input type="text" data-f="text" value="' + escAttr(p.text) + '">（<code>{n}</code>=序号）</label>' : '');
+    } else if (r.type === 'date'){
+      body = '<label>来源 ' + segHtml('src', [['mtime', '修改时间'], ['exif', '拍摄时间(EXIF)']], p.src) + '</label>'
+        + '<label>格式 <select data-f="fmt">'
+        + [['ymd', '20261223'], ['ymd-dash', '2026-12-23'], ['ymd_hm', '20261223-1532'], ['ymd-dash_hm', '2026-12-23_15-32'], ['full', '20261223_153205']]
+          .map(function(o){ return '<option value="' + o[0] + '"' + (p.fmt === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('')
+        + '</select></label>'
+        + '<label>位置 ' + segHtml('mode', [['prefix', '日期在前'], ['suffix', '日期在后'], ['replace', '整体替换']], p.mode) + '</label>'
+        + '<label>分隔符 <input type="text" data-f="sep" value="' + escAttr(p.sep) + '" style="width:52px"></label>'
+        + (p.mode === 'replace' ? '<label>替换文本 <input type="text" data-f="text" value="' + escAttr(p.text) + '">（<code>{日期}</code>=日期）</label>' : '')
+        + (p.src === 'exif' ? '<div class="hint">拍摄时间仅 JPEG/TIFF 有效，无 EXIF 时自动退回修改时间</div>' : '');
+    } else if (r.type === 'clean'){
+      body = '<label><input type="checkbox" data-f="o.space"' + (p.ops.space ? ' checked' : '') + '> 多空格折叠为一格并去首尾</label>'
+        + '<label><input type="checkbox" data-f="o.brackets"' + (p.ops.brackets ? ' checked' : '') + '> 删除括号及内容（()（）[]【】）</label>'
+        + '<label><input type="checkbox" data-f="o.special"' + (p.ops.special ? ' checked' : '') + '> 特殊字符 <code>\\ / : * ? " &lt; &gt; |</code> 替换为 <code>-</code></label>'
+        + '<label>删除文本 <input type="text" data-f="o.custom" value="' + escAttr(p.ops.custom) + '"></label>';
+    } else if (r.type === 'case'){
+      body = '<label>转换 ' + segHtml('mode', [['upper', '全大写'], ['lower', '全小写'], ['title', '首字母大写']], p.mode) + '</label>'
+        + '<div class="hint">只作用于主名，扩展名不动</div>';
+    } else if (r.type === 'ext'){
+      body = '<label>方式 ' + segHtml('mode', [['lower', '统一小写'], ['upper', '统一大写'], ['set', '改为指定']], p.mode) + '</label>'
+        + (p.mode === 'set' ? '<label>新扩展名 <input type="text" data-f="to" value="' + escAttr(p.to) + '" style="width:90px">（不带点）</label>' : '');
+    } else if (r.type === 'template'){
+      body = '<label>模板 <input type="text" class="tpl-in" data-f="tpl" value="' + escAttr(p.tpl) + '"></label>'
+        + '<label>序号位数 <input type="number" data-f="pad" value="' + escAttr(p.pad) + '" min="0" max="8"> 日期来源 ' + segHtml('src', [['mtime', '修改时间'], ['exif', '拍摄时间(EXIF)']], p.src) + '</label>'
+        + '<div class="hint">可用占位符：<code>{原文件名}</code> <code>{序号}</code> <code>{日期}</code> <code>{时间}</code> <code>{年}</code> <code>{月}</code> <code>{日}</code> <code>{时}</code> <code>{分}</code>；扩展名自动保留</div>';
+    }
+    html += '<div class="rule' + (r.en ? '' : ' off') + '" data-i="' + i + '">'
+      + '<div class="rule-hd">'
+      + '<input type="checkbox" class="en" data-i="' + i + '"' + (r.en ? ' checked' : '') + ' title="启用/停用">'
+      + '<span class="nm">' + RULE_LABEL[r.type] + '</span>'
+      + '<span class="hit" data-hit="' + i + '"></span>'
+      + '<button type="button" class="ic mv" data-mv="-1" data-i="' + i + '" title="上移" aria-label="上移">↑</button>'
+      + '<button type="button" class="ic mv" data-mv="1" data-i="' + i + '" title="下移" aria-label="下移">↓</button>'
+      + '<button type="button" class="ic del" data-del="' + i + '" title="删除" aria-label="删除规则">✕</button>'
+      + '</div><div class="rule-bd">' + body + '</div></div>';
+  });
+  box.innerHTML = html;
+  bindRuleEvents();
+}
+function escAttr(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+function bindRuleEvents(){
+  $('ruleStack').querySelectorAll('.en').forEach(function(el){
+    el.onchange = function(){ rules[+el.dataset.i].en = el.checked; el.closest('.rule').classList.toggle('off', !el.checked); refresh(); loadExif(); };
+  });
+  $('ruleStack').querySelectorAll('.ic.del').forEach(function(el){
+    el.onclick = function(){ rules.splice(+el.dataset.del, 1); renderRules(); refresh(); };
+  });
+  $('ruleStack').querySelectorAll('.ic.mv').forEach(function(el){
+    el.onclick = function(){
+      var i = +el.dataset.i, d = +el.dataset.mv, j = i + d;
+      if (j < 0 || j >= rules.length) return;
+      var t = rules[i]; rules[i] = rules[j]; rules[j] = t;
+      renderRules(); refresh();
+    };
+  });
+  $('ruleStack').querySelectorAll('.seg button').forEach(function(el){
+    el.onclick = function(){
+      var seg = el.closest('.seg'), field = seg.dataset.id;
+      var card = el.closest('.rule'), i = +card.dataset.i;
+      rules[i].params[field] = el.dataset.v;
+      renderRules(); refresh(); loadExif();
+    };
+  });
+  $('ruleStack').querySelectorAll('[data-f]').forEach(function(el){
+    var h = function(){
+      var card = el.closest('.rule'), i = +card.dataset.i, path = el.dataset.f.split('.'), p = rules[i].params;
+      if (path.length === 2) p[path[0]][path[1]] = el.type === 'checkbox' ? el.checked : el.value;
+      else p[path[0]] = el.type === 'checkbox' ? el.checked : el.value;
+      refresh();
+    };
+    el.addEventListener(el.type === 'text' || el.type === 'number' ? 'input' : 'change', h);
+    if (el.type === 'text' || el.type === 'number') el.addEventListener('change', h);
+  });
+}
+
+/* ── 预设 ── */
+function renderPresets(){
+  var row = $('presetRow');
+  row.innerHTML = '';
+  Object.keys(PRESETS).forEach(function(k){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ghost';
+    b.textContent = PRESETS[k].name;
+    b.onclick = function(){ rules = JSON.parse(JSON.stringify(PRESETS[k].rules)); renderRules(); refresh(); loadExif(); notice('已应用预设：' + PRESETS[k].name + '（可继续调整）', 'ok'); };
+    row.appendChild(b);
+  });
+  var box = $('customPresets');
+  box.innerHTML = '';
+  var saved = loadSaved();
+  saved.forEach(function(ps, i){
+    var div = document.createElement('div');
+    div.className = 'custom-preset';
+    var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = '★ ' + ps.name;
+    var use = document.createElement('button'); use.type = 'button'; use.className = 'btn ghost'; use.textContent = '应用';
+    use.onclick = function(){ rules = JSON.parse(JSON.stringify(ps.rules)); renderRules(); refresh(); loadExif(); notice('已应用自定义预设：' + ps.name, 'ok'); };
+    var del = document.createElement('button'); del.type = 'button'; del.className = 'btn ghost danger'; del.textContent = '删除';
+    del.onclick = function(){ saved.splice(i, 1); saveSaved(saved); renderPresets(); };
+    div.appendChild(nm); div.appendChild(use); div.appendChild(del);
+    box.appendChild(div);
+  });
+  $('presetSave').disabled = !rules.length;
+}
+function loadSaved(){
+  try { return JSON.parse(localStorage.getItem('rename-presets') || '[]'); } catch (e){ return []; }
+}
+function saveSaved(list){
+  try { localStorage.setItem('rename-presets', JSON.stringify(list)); } catch (e){ /* 隐私模式忽略 */ }
+}
+$('presetName').addEventListener('input', function(){ $('presetSave').disabled = !rules.length || !this.value.trim(); });
+$('presetSave').onclick = function(){
+  var nm = $('presetName').value.trim();
+  if (!nm || !rules.length) return;
+  var saved = loadSaved();
+  saved.push({ name: nm, rules: JSON.parse(JSON.stringify(rules)) });
+  saveSaved(saved);
+  $('presetName').value = '';
+  renderPresets();
+  notice('预设已保存：' + nm, 'ok');
+};
+renderPresets();
+
+/* ── 对照表 ── */
+function setCsvStatus(state){
+  var el = $('csvStatus');
+  if (!state){ el.textContent = '未启用——启用后，匹配到原名的文件按对照表命名（优先于左侧规则），未匹配的仍走规则'; el.className = 'mini-status'; return; }
+  el.textContent = '已启用：对照表 ' + state.count + ' 行，匹配当前文件 ' + state.matched + ' 个' + (state.bad ? '，无法解析 ' + state.bad + ' 行' : '');
+  el.className = 'mini-status ok';
+}
+$('csvApply').onclick = function(){
+  var r = parseMapping($('csvIn').value);
+  if (!r.count){ notice('对照表为空或没有可解析的行（每行：原名,新名）', 'warn'); return; }
+  var matched = files.filter(function(f){ return r.map[f.name]; }).length;
+  mapping = { map: r.map, count: r.count, matched: matched, bad: r.bad.length };
+  setCsvStatus(mapping);
+  $('csvClear').disabled = false;
+  notice('');
+  refresh();
+};
+$('csvClear').onclick = function(){
+  mapping = null; setCsvStatus(null); this.disabled = true; refresh();
+};
+
+/* ── 预览与统计 ── */
+var CHIP_TXT = { invalid: '非法字符', reserved: '系统保留名', dup: '重名冲突', long: '超长', empty: '空名', unchanged: '不变' };
+function refresh(){
+  $('clearAll').disabled = !files.length;
+  var cap = $('fileCap');
+  var handleN = files.filter(function(f){ return f.handle; }).length;
+  cap.textContent = files.length ? '已添加 ' + files.length + ' 个文件' + (handleN ? '（' + handleN + ' 个支持原地改名）' : '（预览模式：可导出脚本）')
+    : '未添加文件';
+  cap.className = 'filecap' + (files.length >= MAX_FILES ? ' warn' : '');
+
+  var pairs = computeAll(files, rules);
+  /* 对照表覆盖 */
+  var mapHit = 0;
+  if (mapping){
+    pairs.forEach(function(p){
+      if (mapping.map[p.old]){ p.new = mapping.map[p.old]; mapHit++; }
+    });
+  }
+  var flags = validatePairs(pairs);
+  var chgN = 0, errN = 0;
+  pairs.forEach(function(p, i){
+    var bad = flags[i].some(function(x){ return x !== 'unchanged'; });
+    if (bad) errN++;
+    if (p.new !== p.old) chgN++;
+  });
+  $('bTotal').textContent = files.length + ' 个文件';
+  $('bChg').textContent = chgN + ' 个将变更';
+  $('bErr').textContent = errN + ' 个冲突';
+  $('bErr').style.display = errN ? '' : 'none';
+
+  /* 规则卡命中数 */
+  var act = rules.map(function(r){ return Object.assign({}, r); });
+  var hitChg = [], hitAll = [];
+  rules.forEach(function(r, ri){
+    var chg = 0, hit = 0;
+    files.forEach(function(f, i){
+      var a = computeAll([f], rules.slice(0, ri).concat([Object.assign({}, r, { en: true })]).concat(rules.slice(ri + 1)));
+      var b = computeAll([f], rules.slice(0, ri).concat(rules.slice(ri + 1)));
+      if (a[0].new !== b[0].new) chg++;
+      if (r.type !== 'ext' && applyRuleMain(splitName(f.name).main, Object.assign({}, r, { en: true }), a[0].ctx) !== splitName(f.name).main) hit++;
+    });
+    hitChg[ri] = chg; hitAll[ri] = hit;
+  });
+  $('ruleStack').querySelectorAll('[data-hit]').forEach(function(el){
+    var i = +el.dataset.hit;
+    el.textContent = '影响 ' + hitChg[i] + ' 个';
+    el.className = 'hit' + (hitChg[i] ? ' chg' : '');
+  });
+
+  /* 表格 */
+  var only = $('onlyChg').checked;
+  var rows = '';
+  var shown = 0;
+  pairs.forEach(function(p, i){
+    var fl = flags[i];
+    var bad = fl.some(function(x){ return x !== 'unchanged'; });
+    var same = p.new === p.old;
+    if (only && same) return;
+    shown++;
+    var chips = fl.map(function(x){ return '<span class="chip ' + (x === 'unchanged' ? 'same' : 'err') + '">' + CHIP_TXT[x] + '</span>'; }).join('');
+    var sz = files[i].size ? '<span class="sz">' + fmtSize(files[i].size) + '</span>' : '';
+    var src = (mapping && mapping.map[p.old]) ? '<span class="chip src">对照表</span>' : '';
+    rows += '<tr class="' + (bad ? 'err' : same ? 'same' : '') + '">'
+      + '<td class="no">' + (i + 1) + '</td>'
+      + '<td class="old">' + escHtml(p.old) + sz + '</td>'
+      + '<td class="arr">→</td>'
+      + '<td class="new">' + escHtml(p.new) + chips + src + '</td></tr>';
+  });
+  $('pvBody').innerHTML = rows;
+  $('pvEmpty').style.display = files.length ? 'none' : '';
+  $('pvTable').style.display = files.length ? '' : 'none';
+  if (files.length && !shown) $('pvEmpty').style.display = '';
+  if (files.length && !shown) $('pvEmpty').textContent = '没有「将变更」的行——关闭右上角「只看将变更的」查看全部';
+
+  /* 执行按钮 */
+  var hasErr = errN > 0;
+  $('execBtn').disabled = !files.length || !chgN || hasErr || !handleN || !FSA;
+  $('batBtn').disabled = !files.length || !chgN || hasErr;
+  $('shBtn').disabled = !files.length || !chgN || hasErr;
+  $('execHint').textContent = FSA
+    ? (handleN ? '原地改名只作用于「选择文件夹/拖拽导入」的文件（' + handleN + ' 个）；点添加文件进来的只能导出脚本'
+               : '提示：用「选择文件夹」或拖拽导入，Chrome/Edge 才能原地改名；当前文件为预览模式，可导出脚本')
+    : '当前浏览器不支持原地改名——请下载脚本执行（Windows 双击 .bat；Mac/Linux 运行 .sh）';
+  return { pairs: pairs, flags: flags };
+}
+function fmtSize(n){
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+  if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+  return n + ' B';
+}
+function escHtml(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+$('onlyChg').addEventListener('change', refresh);
+
+/* ── 执行：FSA 原地改名 ── */
+async function doRename(dry){
+  var res = refresh();
+  var ok = 0, failN = 0, fails = [];
+  undoSteps = [];
+  for (var i = 0; i < res.pairs.length; i++){
+    var p = res.pairs[i];
+    if (p.old === p.new) continue;
+    var f = files[i];
+    if (dry) continue;
+    if (!f.handle){ fails.push(p.old + '（无文件句柄：该文件来自「添加文件」，请用选择文件夹或拖拽导入）'); failN++; continue; }
+    try{
+      if ('move' in f.handle){
+        var steps = movePlan(p.old, p.new);
+        var cur = p.old;
+        for (var s = 0; s < steps.length; s++){
+          await f.handle.move(steps[s]);
+          cur = steps[s];
+        }
+      } else if (dirHandle){
+        var src = await f.handle.getFile();
+        var nh = await dirHandle.getFileHandle(p.new, { create: true });
+        var w = await nh.createWritable();
+        await w.write(src); await w.close();
+        await dirHandle.removeEntry(p.old);
+      } else {
+        throw new Error('浏览器不支持 move 且无目录句柄');
+      }
+      undoSteps.push({ handle: f.handle, old: p.old, new: p.new });
+      f.name = p.new;
+      ok++;
+    } catch (e){
+      failN++;
+      fails.push(p.old + ' → ' + p.new + '：' + (e.message || e));
+    }
+    $('execOut').textContent = '执行中 ' + (i + 1) + '/' + files.length + '…';
+  }
+  if (dry) return;
+  $('execOut').className = 'exec-out ' + (failN ? 'bad' : 'ok');
+  $('execOut').textContent = failN
+    ? '完成：成功 ' + ok + '，失败 ' + failN + '\n' + fails.slice(0, 5).join('\n') + (fails.length > 5 ? '\n…' : '')
+    : '完成：已改名 ' + ok + ' 个文件' + (undoSteps.length ? '（可点「撤销本次改名」还原）' : '');
+  if (undoSteps.length) $('undoBtn').hidden = false;
+  refresh();
+}
+$('execBtn').onclick = function(){
+  notice('');
+  doRename(false);
+};
+$('undoBtn').onclick = async function(){
+  if (!undoSteps.length) return;
+  var ok = 0, failN = 0;
+  for (var i = undoSteps.length - 1; i >= 0; i--){
+    var st = undoSteps[i];
+    try{
+      if ('move' in st.handle){ await st.handle.move(st.old); }
+      else if (dirHandle){
+        var src = await st.handle.getFile();
+        var nh = await dirHandle.getFileHandle(st.old, { create: true });
+        var w = await nh.createWritable();
+        await w.write(src); await w.close();
+        await dirHandle.removeEntry(st.new);
+      }
+      st.done = true; ok++;
+    } catch (e){ failN++; }
+  }
+  undoSteps.filter(function(s){ return s.done; }).forEach(function(s){ 
+    var f = files.find(function(x){ return x.name === s.new; });
+    if (f) f.name = s.old;
+  });
+  undoSteps = [];
+  $('undoBtn').hidden = true;
+  $('execOut').className = 'exec-out ' + (failN ? 'bad' : 'ok');
+  $('execOut').textContent = '已撤销 ' + ok + ' 个' + (failN ? '，失败 ' + failN : '');
+  refresh();
+};
+
+/* ── 脚本导出 ── */
+function saveBlob(blob, name){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 3000);
+}
+function exportScript(kind){
+  var res = refresh();
+  var pairs = res.pairs.filter(function(p){ return p.old !== p.new; });
+  if (!pairs.length){ notice('没有需要变更的文件', 'warn'); return; }
+  var stamp = new Date().toISOString().slice(0, 10);
+  if (kind === 'bat') saveBlob(new Blob([buildBat(pairs)], { type: 'text/plain;charset=utf-8' }), '改名脚本_' + stamp + '.bat');
+  else saveBlob(new Blob([buildSh(pairs)], { type: 'text/x-shellscript;charset=utf-8' }), '改名脚本_' + stamp + '.sh');
+  notice('脚本已导出（' + pairs.length + ' 条改名）：请把它放进文件所在文件夹再运行', 'ok');
+}
+$('batBtn').onclick = function(){ exportScript('bat'); };
+$('shBtn').onclick = function(){ exportScript('sh'); };
+
+refresh();
+</script>
+</body>
+</html>
