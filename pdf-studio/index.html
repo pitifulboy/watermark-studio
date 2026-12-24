@@ -146,32 +146,46 @@
   .view canvas{background:#fff;box-shadow:0 3px 16px rgba(15,23,42,.2);border-radius:2px;display:block;max-width:none}
   /* 叠加层画布：透明底、无投影，只叠加内容不遮挡 PDF（不得命中上面的白底规则） */
   #view canvas#ovCanvas{background:none;box-shadow:none;border-radius:0}
-  /* ── 全屏预览（v2.16.3）：隐藏页头/工具导航/提示语等无关信息；
-       文件列表、页面缩略图、参数面板保留——全屏 = 聚焦业务处理 ── */
+  /* ── 全屏预览（v2.16.4）：隐藏页头/工具导航/提示语等无关信息；
+       参数面板默认展开、文件/页面竖栏居左——全屏 = 聚焦业务处理 ── */
   body.fs header,body.fs .rail,body.fs .stage-foot,body.fs .stage-bar{display:none}
   body.fs .layout{max-width:none;padding:0;gap:0;grid-template-columns:0 minmax(0,1fr) 0;align-items:stretch}
   body.fs .stage-wrap{position:fixed;inset:0;z-index:60;border-radius:0;border:none;
-    display:flex;flex-direction:column;background:#111827}
-  body.fs .stage{flex:1;min-height:0;height:auto;background:#111827}
+    display:grid;grid-template-columns:176px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;background:#111827}
+  body.fs .stage{grid-row:1;grid-column:2;min-height:0;height:auto;background:#111827}
+  /* 左侧竖栏：文件列表 + 页面缩略图（v2.16.4，从底部移到左侧让画布更大） */
+  body.fs .strip{grid-row:1/3;grid-column:1;display:flex;flex-direction:column;overflow:hidden;
+    background:#0b1220;border-top:none;border-right:1px solid rgba(255,255,255,.08);padding:10px 9px;gap:10px}
+  body.fs .strip-row{flex-direction:column;align-items:stretch;gap:6px;min-height:0;flex:1;overflow:hidden}
+  body.fs .file-strip{flex-direction:column;overflow-y:auto;overflow-x:hidden;min-height:0}
+  body.fs .page-list{flex-direction:column;overflow-y:auto;overflow-x:hidden;min-height:0;align-items:stretch}
+  body.fs .file-chip{background:#1b2537;border-color:rgba(255,255,255,.14);color:#e2e8f0}
+  body.fs .file-chip .fc{color:#8fa3bd}
+  body.fs .file-chip .fx{color:#f87171}
+  body.fs .file-chip .fr{border-color:rgba(255,255,255,.2);color:#9fb0c8}
+  body.fs .pg-card{background:#1b2537;border-color:rgba(255,255,255,.14)}
+  body.fs .pg-card:hover{border-color:#64748b}
+  body.fs .pg-card.on{border-color:#60a5fa;background:rgba(37,99,235,.22);box-shadow:0 0 0 2px rgba(37,99,235,.28)}
+  body.fs .pg-info .n{color:#e2e8f0}
+  body.fs .pg-info .s{color:#8fa3bd}
+  body.fs .page-empty{color:#64748b}
+  body.fs .strip-label{color:#8fa3bd}
+  body.fs .strip .cnt{color:#dbe6f3}
   body.fs .panel{position:fixed;top:12px;right:12px;bottom:12px;width:352px;max-width:calc(100vw - 24px);
     z-index:70;display:none;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.45)}
   body.fs .panel.open{display:block}
   #fsBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:75;display:none;
     align-items:center;gap:5px;background:rgba(15,23,42,.9);border-radius:11px;padding:7px 9px;
     box-shadow:0 10px 28px rgba(0,0,0,.4);max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
-  body.fs #fsBar{order:1;display:flex;position:static;transform:none;max-width:none;border-radius:0;
+  body.fs #fsBar{grid-row:2;grid-column:2;display:flex;position:static;transform:none;max-width:none;border-radius:0;
     background:#0b1220;border-top:1px solid rgba(255,255,255,.08);padding:7px 10px;box-shadow:none}
-  body.fs .strip{order:2;display:flex;flex-direction:column;background:#0b1220;
-    border-top:1px solid rgba(255,255,255,.08);padding:7px 12px 8px}
-  body.fs .strip-label{color:#8fa3bd}
-  body.fs .strip .cnt{color:#dbe6f3}
   #fsBar .mini-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#e2e8f0;flex-shrink:0}
   #fsBar .mini-btn:hover:not(:disabled){border-color:#fff;color:#fff}
   #fsBar .mini-btn:disabled{opacity:.4;cursor:not-allowed}
   .fs-sep{width:1px;height:18px;background:rgba(255,255,255,.22);margin:0 2px;flex-shrink:0}
   #fsPageInd{font-family:var(--mono);font-size:12px;color:#f1f5f9;min-width:58px;text-align:center;flex-shrink:0}
   #fsZoom{font-family:var(--mono);font-size:12px;color:#94a3b8;min-width:44px;text-align:center;flex-shrink:0}
-  #fsToggle{position:fixed;top:12px;left:12px;z-index:75;display:none}
+  #fsToggle{position:fixed;top:12px;left:188px;z-index:75;display:none}
   body.fs #fsToggle{display:inline-flex}
   body.fs #fsToggle[hidden]{display:none}
   .empty-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
@@ -302,6 +316,10 @@
     .stage{height:420px}
     .stage-wrap{order:2}
     .notice{padding:0 12px}
+    /* 全屏：小屏时左侧竖栏收窄、缩略图缩小 */
+    body.fs .stage-wrap{grid-template-columns:124px minmax(0,1fr)}
+    body.fs .pg-thumb{width:32px;height:44px}
+    #fsToggle{left:136px}
   }
   /* 使用引导（docs/26 §10）：顶栏按钮 + 挖洞遮罩 + 气泡，默认不打开 */
   #guideBtn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;
