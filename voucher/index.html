@@ -60,8 +60,10 @@
 
   main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;
     display:grid;grid-template-columns:225px minmax(0,1fr) 300px;gap:16px;align-items:start}
-  @media(max-width:1080px){main{grid-template-columns:1fr}
+  @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr)}
+    main>*{min-width:0}                        /* 窄屏防 grid 轨道被 zoom 预览撑爆（360px 实测轨道 367px） */
     .bar{position:static}}                     /* 手机单列：功能条不浮动，避免吃掉纵向空间 */
+  @media(max-width:480px){.pv{zoom:.36}}       /* ≤480px：794px A4 页 ×.36≈286px，320px 视口也放得下 */
   /* 手机页头防错位：tagline 弹性填充与引导按钮同行，按钮不再独占一行被推到最右留大空档 */
   @media(max-width:640px){
     header{padding:10px 14px;gap:8px}
@@ -111,7 +113,7 @@
   .chk input{width:15px;height:15px;accent-color:var(--primary)}
 
   /* 预览 */
-  .pv{zoom:.62}
+  .pv{zoom:.62;overflow-x:clip}   /* clip：阻断 zoom 容器内 absolute 提示的横向溢出传播（360px 实测 sw=364） */
   @media(max-width:1500px){.pv{zoom:.52}}
   @media(max-width:1080px){.pv{zoom:.42}}
   .page{width:595.28pt;height:841.89pt;background:#fff;border:1px solid #94a3b8;

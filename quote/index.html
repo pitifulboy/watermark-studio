@@ -120,6 +120,8 @@
   .pv{zoom:.37}
   @media(max-width:1080px){.pv{zoom:.6}}
   @media(max-width:640px){.pv{zoom:.37}}
+  @media(max-width:480px){.pv{zoom:.30}      /* ≤480px：794px A4 页 ×.30≈238px，320px 视口（可用 292px）也放得下 */
+    .items{display:block;overflow-x:auto}}   /* 明细表 min-content（nowrap 表头）在 320px 下超容器 ~2px → 表内滚动而非撑破页面 */
   .page{width:595.28pt;height:841.89pt;background:#fff;border:1px solid var(--line);
     margin:0 auto 14px;position:relative;color:#1e293b;
     font-family:"Microsoft YaHei","PingFang SC",sans-serif;

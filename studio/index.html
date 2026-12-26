@@ -220,7 +220,9 @@
   #panelBtn,.drawer-close{display:none}
   .drawer-mask{display:none}
   @media(max-width:960px){
-    .layout{grid-template-columns:1fr;padding:12px 14px 22px}
+    .layout{grid-template-columns:minmax(0,1fr);padding:12px 14px 22px}
+    .layout>*{min-width:0}                     /* 窄屏防轨道 min-content 撑爆（320px 实测 sw=360） */
+    .stage-bar{flex-wrap:wrap}                 /* 画布工具条按钮窄屏换行，防 min-content 345px 撑破视口 */
     .rail,.stage-wrap{position:static;max-height:none;overflow:visible}
     .rail{display:flex;gap:8px;overflow-x:auto;padding:10px}
     .rail .rail-title{display:none}
