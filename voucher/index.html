@@ -868,10 +868,18 @@ function buildDocx(model, JSZipCtor){
   const tw0 = (model.paper && model.paper.tw) || [11906, 16838];  /* 纸张（twips） */
   const tw = model.landscape && tw0[0] < tw0[1] ? [tw0[1], tw0[0]] : tw0;
   const perPage = Math.max(1, model.perPage || 2);               /* 每页块数：A4=2，A5=1 */
-  const ROW_H = Math.floor((tw[1] - MARGIN*2) / perPage);
+  /* v2.17.0 分页几何重做：旧版两行 7852×2 = 15704 恰好占满可用高度，表格后的
+     分页段落（默认行高 ~300 twips）被挤到下一页 + 裁切内边距 tcMar 在 Word/WPS
+     中可能计在行高之外 → 第二块溢出，整页只剩 1 张发票。
+     现在：①行高预留段落高度与容差 ②裁切区改为独立细行（不再用 tcMar）
+           ③分页段落显式压到 140 twips（7pt）。页内总高恒 < 可用高度。 */
+  const PARAGRAPH_H = 140;                 /* 表格后分页段落（line exact 140 = 7pt） */
+  const SAFE = 40;                         /* 渲染器容差 */
+  const CUT_ROW = 560;                     /* 裁切条行高 28pt ≈ 10mm，上下两条虚线夹白区 */
+  const AVAIL = tw[1] - MARGIN*2;          /* 页面可用高度（twips） */
+  const ROW_H = Math.floor((AVAIL - PARAGRAPH_H - SAFE - (perPage === 2 ? CUT_ROW : 0)) / perPage);
   const CONTENT_W_PT = (tw[0] - MARGIN*2) / 20;       /* 内容宽 pt */
   const CONTENT_H_PT = ROW_H / 20;
-  const CUT_CELL = 280;                    /* A4 上下块各 14pt，中间形成 28pt≈10mm 裁切区 */
   const esc = s => String(s == null ? '' : s)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   let rid = 0, did = 0;
@@ -917,9 +925,9 @@ function buildDocx(model, JSZipCtor){
     for(let r = n; r > 0; r -= 3) rows.push(Math.min(3, r));
     return rows;
   }
-  function blockContent(bl, cutPad){
+  function blockContent(bl){
     let h = '';
-    const contentH = CONTENT_H_PT - 24 - (cutPad || 0);
+    const contentH = CONTENT_H_PT - 24;
     if(bl.kind === 'inv' || bl.kind === 'page'){
       const boxH = bl.kind === 'page' ? CONTENT_H_PT * perPage - 24 : contentH;
       h += imgXml(bl.cells[0].i, CONTENT_W_PT, boxH);
@@ -958,6 +966,10 @@ function buildDocx(model, JSZipCtor){
     return h;
   }
   let body = '';
+  /* 微型段落：表格后必须有分隔段落，压到 140 twips（7pt）防止挤占页面高度 */
+  const miniPara = brk => '<w:p><w:pPr>' + (brk ? '<w:page-break-before/>' : '')
+    + '<w:spacing w:before="0" w:after="0" w:line="' + PARAGRAPH_H + '" w:lineRule="exact"/></w:pPr>'
+    + '<w:r><w:rPr><w:sz w:val="2"/></w:rPr></w:r></w:p>';
   /* 封面 */
   if(model.cover){
     const c = model.cover;
@@ -988,30 +1000,29 @@ function buildDocx(model, JSZipCtor){
       body += '</w:tbl>';
     }
     body += '<w:p><w:pPr><w:spacing w:before="800"/></w:pPr><w:r><w:rPr><w:sz w:val="21"/></w:rPr><w:t xml:space="preserve">报销人签字：＿＿＿＿＿＿    负责人审批：＿＿＿＿＿＿    财务审核：＿＿＿＿＿＿</w:t></w:r></w:p>';
-    body += '<w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
+    body += miniPara(true);
   }
-  /* 附件页：每页一个表格（2 行），insideH 虚线 = 裁切线；两侧单元格留白形成裁切区 */
+  /* 附件页：每页一个表格（块行 + 裁切条行），insideH 虚线 = 裁切线（块|条、条|块各一条） */
+  const cutRow = '<w:tr><w:trPr><w:trHeight w:val="' + CUT_ROW + '" w:hRule="exact"/></w:trPr>'
+    + '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/></w:tcPr>'
+    + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr></w:r></w:p></w:tc></w:tr>';
   model.pages.forEach(pg => {
     const hasCut = perPage === 2 && pg.blocks.length === 2;
     body += '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'
       + '<w:top w:val="none" w:sz="0" w:space="0"/><w:left w:val="none" w:sz="0" w:space="0"/><w:bottom w:val="none" w:sz="0" w:space="0"/><w:right w:val="none" w:sz="0" w:space="0"/>'
-      + (pg.blocks.length === 2 ? '<w:insideH w:val="dashed" w:sz="6" w:space="0" w:color="9db2cc"/>' : '<w:insideH w:val="none" w:sz="0" w:space="0"/>')
+      + (hasCut ? '<w:insideH w:val="dashed" w:sz="6" w:space="0" w:color="9db2cc"/>' : '<w:insideH w:val="none" w:sz="0" w:space="0"/>')
       + '<w:insideV w:val="none" w:sz="0" w:space="0"/></w:tblBorders></w:tblPr>';
     (pg.blocks.length ? pg.blocks : [{ kind:'empty' }]).forEach((bl, slot) => {
-      const cutTop = hasCut && slot === 1 ? CUT_CELL : 0;
-      const cutBottom = hasCut && slot === 0 ? CUT_CELL : 0;
-      const tcMar = hasCut ? '<w:tcMar><w:top w:w="' + cutTop + '" w:type="dxa"/><w:bottom w:w="' + cutBottom + '" w:type="dxa"/></w:tcMar>' : '';
       body += '<w:tr><w:trPr><w:trHeight w:val="' + (bl.kind === 'page' ? ROW_H * perPage : ROW_H) + '" w:hRule="exact"/></w:trPr>'
-        + '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/>' + tcMar + '<w:vAlign w:val="center"/></w:tcPr>'
-        + (bl.kind === 'empty' ? '' : blockContent(bl, (cutTop + cutBottom) / 20))
+        + '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>'
+        + (bl.kind === 'empty' ? '' : blockContent(bl))
         + '</w:tc></w:tr>';
+      if (hasCut && slot === 0) body += cutRow;   /* 块 1 之后插入裁切条：虚线|白区|虚线 */
     });
-    body += '</w:tbl><w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
+    body += '</w:tbl>' + miniPara(true);
   });
-  /* 末页分页符会多出一页空白：最后一个 pageBreakBefore 段落替换为普通段落 */
-  body = body.replace(/<w:p><w:pPr><w:page-break-before\/><\/w:pPr><\/w:tbl>$/, '</w:tbl>');
-  /* 上面 replace 模式不匹配实际结尾，改用安全处理：移除 body 末尾最后一个分页段落 */
-  const tail = '<w:p><w:pPr><w:page-break-before/></w:pPr></w:p>';
+  /* 末页分页段落会多出一页空白：移除 body 末尾最后一个分页段落（OOXML 允许表格 + sectPr 结尾） */
+  const tail = miniPara(true);
   if(body.endsWith(tail)) body = body.slice(0, body.length - tail.length);
   const sectPr = '<w:sectPr><w:pgSz w:w="' + tw[0] + '" w:h="' + tw[1] + '"' + (model.landscape ? ' w:orient="landscape"' : '') + '/>'
     + '<w:pgMar w:top="' + MARGIN + '" w:right="' + MARGIN + '" w:bottom="' + MARGIN + '" w:left="' + MARGIN + '" w:header="0" w:footer="0" w:gutter="0"/>'
