@@ -60,7 +60,8 @@
 
   main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;
     display:grid;grid-template-columns:225px minmax(0,1fr) 300px;gap:16px;align-items:start}
-  @media(max-width:1080px){main{grid-template-columns:1fr}}
+  @media(max-width:1080px){main{grid-template-columns:1fr}
+    .bar{position:static}}                     /* 手机单列：功能条不浮动，避免吃掉纵向空间 */
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
   /* v2.17.1：预览页滚动较长，左右功能面板 sticky 跟随（docs/26 长画布规范） */
   main>aside.panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
@@ -73,7 +74,9 @@
   .drop b{font-size:14px}
   .drop .mini{font-size:11.5px;color:#94a3b8}
 
-  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;position:sticky;top:62px;z-index:8;
+    background:var(--card);padding:10px;border-radius:10px;border:1px solid var(--line);
+    box-shadow:0 2px 8px rgba(15,23,42,.06)}
   .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 16px;
     font-size:13px;font-weight:600;cursor:pointer;color:var(--ink);transition:all .15s}
   .btn:hover{border-color:var(--primary);color:var(--primary)}
@@ -133,7 +136,7 @@
     #pages{display:block !important}
     .page{border:none;margin:0;page-break-after:always;box-shadow:none}
     .page:last-child{page-break-after:auto}
-    .pv-fit{display:none !important}
+    .pv-fit,.pv-del{display:none !important}
     .cutzone{background:#fff !important}
     @page{size:A4;margin:0}
   }
@@ -199,6 +202,11 @@
     color:#1d4ed8;font-size:9.5pt;font-weight:700;line-height:1;padding:3pt 6pt;border-radius:3pt;
     cursor:pointer;white-space:nowrap;box-shadow:0 1pt 4pt rgba(15,23,42,.3)}
   .pv-fit:hover{background:#2563eb;border-color:#2563eb;color:#fff}
+  /* 画布删除角标：普通预览也能直接删（此前只有全屏图片墙和放大灯箱有删除），打印时隐藏 */
+  .pv-del{position:absolute;z-index:3;width:16pt;height:16pt;line-height:1;padding:0;
+    border:1pt solid #dc2626;background:#fff;color:#b91c1c;font-size:11pt;font-weight:700;
+    border-radius:3pt;cursor:pointer;box-shadow:0 1pt 4pt rgba(15,23,42,.3)}
+  .pv-del:hover{background:#dc2626;border-color:#dc2626;color:#fff}
   /* 灯箱内嵌金额输入条：放大即自动聚焦，Enter 保存并跳下一张（批量录入） */
   .lb-amt{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.1);
     border-radius:10px;padding:8px 12px;max-width:88vw}
@@ -245,7 +253,7 @@
   /* 全屏整理：图片墙网格——凭证卡片化，拖拽排序直观；退出恢复 A4 排版 */
   #pvPanel:fullscreen{background:#0f172a;overflow:auto;padding:14px}
   #pvPanel:fullscreen #pages{display:none}
-  #pvPanel:fullscreen .bar{position:sticky;top:0;z-index:5;background:#0f172a;padding:8px;border-radius:8px}
+  #pvPanel:fullscreen .bar{position:sticky;top:0;z-index:5;background:#0f172a;padding:8px;border-radius:8px;border:none;box-shadow:none}
   #pvPanel:fullscreen .bar .hint{color:#94a3b8}
   #pvPanel:fullscreen #pvTitle{color:#cbd5e1;border-color:#334155}
   #pvPanel:fullscreen #pvTitle span{color:#94a3b8}
@@ -374,7 +382,7 @@
     <h2 id="pvTitle" style="font-size:13.5px;font-weight:700;letter-spacing:.05em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)">A4 实时预览 <span style="font-weight:400;font-size:11px;color:var(--muted)">与打印输出一致</span></h2>
     <div class="pv" id="pages"></div>
     <div id="fsList" hidden></div>
-    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：文件、凭证包 zip 可直接拖到画布导入；微信/截图工具截完直接 Ctrl+V；画布里点图放大即录金额（Enter 连续录）、拖图调序；「⛶ 全屏整理」把凭证排成图片墙，拖卡片排序、点卡片录金额、点角标切占位档位（A4 / A5 / ＜A5）、点 × 删除更直观，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
+    <div class="hint" id="barHint" style="display:block;margin-top:12px;font-size:12px;color:var(--muted);line-height:1.7">提示：文件、凭证包 zip 可直接拖到画布导入；微信/截图工具截完直接 Ctrl+V；画布里点图放大即录金额（Enter 连续录）、拖图调序、点图左上 × 直接删除；「⛶ 全屏整理」把凭证排成图片墙，拖卡片排序、点卡片录金额、点角标切占位档位（A4 / A5 / ＜A5）、点 × 删除更直观，退出后回到排版；存 PDF 在打印对话框选「另存为 PDF」、边距「无」</div>
 
     <!-- 浮层放在 pvPanel 内：全屏时浏览器只渲染本面板子树，灯箱/金额弹窗/toast 必须在其中才可见；fixed 定位在非全屏下表现不变 -->
     <div class="toast" id="toast" role="status"></div>
@@ -1326,7 +1334,7 @@ function renderQueue(){
   const amtN = IMGS.filter(x => Number(x.amt) > 0).length;
   $('qStat').textContent = IMGS.length + ' 个凭证：A4 ' + f.page + ' · A5 ' + f.a5 + ' · ＜A5 ' + f.share
     + ' · 已录金额 ' + amtN + ' 笔'
-    + ' · 画布：点图放大录金额（放大后可切占位档位/旋转/删除），拖图调序';
+    + ' · 画布：点图放大录金额（放大后可切占位档位/旋转/删除），拖图调序，图左上 × 直接删除';
 }
 function rotateImg(i){
   const im = IMGS[i]; if(!im) return;
@@ -1441,7 +1449,7 @@ function makePvDrag(container, itemSel, noDragSel){
   container.addEventListener('lostpointercapture', () => { if(st && st.engaged){ st = null; pvDragClear(); } });
   container.addEventListener('dragstart', e => e.preventDefault());   /* 禁原生拖拽，防止抢占 pointer 事件流 */
 }
-makePvDrag(pagesEl, 'img[data-pi]', '.pv-fit');
+makePvDrag(pagesEl, 'img[data-pi]', '.pv-fit,.pv-del');
 
 /* ── 全屏整理：图片墙网格——凭证卡片化（图为主体 + 编号/金额/类型角标），
       拖卡片调序（左半=插前/右半=插后），点卡片放大录金额（灯箱内嵌金额条），点角标切占位档位、点 × 删除 ── */
@@ -1605,7 +1613,8 @@ function renderPreview(){
     pg.blocks.forEach(bl => {
       bl.cells.forEach(c => {
         const im = IMGS[c.i];
-        h += '<img src="' + im.url + '" data-pi="' + c.i + '" draggable="true" title="点击放大查看（可切占位档位/旋转/删除） · 拖到其他图上可调序 · 右上角标快捷切占位档位" style="position:absolute;left:'+c.x+'pt;top:'+c.y+'pt;width:'+c.w+'pt;height:'+c.h+'pt;object-fit:contain">';
+        h += '<img src="' + im.url + '" data-pi="' + c.i + '" draggable="true" title="点击放大查看（可切占位档位/旋转/删除） · 拖到其他图上可调序 · 右上角标快捷切占位档位，左上 × 直接删除" style="position:absolute;left:'+c.x+'pt;top:'+c.y+'pt;width:'+c.w+'pt;height:'+c.h+'pt;object-fit:contain">';
+        h += '<button class="pv-del" data-pi="' + c.i + '" type="button" title="删除这张凭证" aria-label="删除这张凭证" style="left:'+c.x+'pt;top:'+c.y+'pt">×</button>';
         h += '<button class="pv-fit" data-pi="' + c.i + '" type="button" title="占位档位，点击切换（A4 → A5 → ＜A5）" aria-label="切换占位档位" style="left:'+(c.x + c.w)+'pt;top:'+c.y+'pt;transform:translateX(-100%)">' + FIT_SHORT[fitOf(im)] + '</button>';
         if(c.label) h += '<div style="position:absolute;left:'+c.x+'pt;top:'+(bl.labelY||0)+'pt;width:'+c.w+'pt;text-align:center;font-size:7.5pt;color:#475569;overflow:hidden;white-space:nowrap">' + escHtml(c.label) + '</div>';
       });
@@ -1723,6 +1732,8 @@ $('lbAmtInput').addEventListener('keydown', e => {
 $('pages').addEventListener('click', e => {
   if(pvSupClick) return;                      /* 真实拖拽结束后的 click，吞掉 */
   if(e.target.closest('.empty-tip')){ $('fileInput').click(); return; }
+  const delBtn = e.target.closest('.pv-del');
+  if(delBtn){ delImg(+delBtn.dataset.pi); return; }
   const fitBtn = e.target.closest('.pv-fit');
   if(fitBtn){ cycleFit(+fitBtn.dataset.pi); return; }
   const pi = e.target.dataset && e.target.dataset.pi;
