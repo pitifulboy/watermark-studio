@@ -50,6 +50,8 @@
   main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;display:grid;
     grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
   @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr);padding:14px}}
+  /* 手机页头防错位：缩小内边距保证一行放下，避免引导按钮换行独占一行被推到最右留大空档 */
+  @media(max-width:640px){header{padding:10px 14px;gap:8px}header h1{font-size:15.5px}}
   /* v2.17.1：长预览滚动时左右面板 sticky 跟随（docs/26 长画布规范） */
   .side-nav,.side-right{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
 

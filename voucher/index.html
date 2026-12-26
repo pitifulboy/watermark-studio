@@ -62,6 +62,13 @@
     display:grid;grid-template-columns:225px minmax(0,1fr) 300px;gap:16px;align-items:start}
   @media(max-width:1080px){main{grid-template-columns:1fr}
     .bar{position:static}}                     /* 手机单列：功能条不浮动，避免吃掉纵向空间 */
+  /* 手机页头防错位：tagline 弹性填充与引导按钮同行，按钮不再独占一行被推到最右留大空档 */
+  @media(max-width:640px){
+    header{padding:10px 14px;gap:8px}
+    header h1{font-size:15.5px}
+    header .tagline{flex:1;min-width:200px;font-size:12px}
+    main{padding:12px 14px 32px}
+  }
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
   /* v2.17.1：预览页滚动较长，左右功能面板 sticky 跟随（docs/26 长画布规范） */
   main>aside.panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
