@@ -76,6 +76,8 @@
   main{max-width:1360px;margin:0 auto;padding:20px 24px 36px;display:grid;
     grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
   @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
+  /* v2.17.1：长预览滚动时左右面板 sticky 跟随（docs/26 长画布规范） */
+  .side-l,.side-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}

@@ -61,6 +61,8 @@
 
   /* 左栏：模式 */
   .rail{padding:10px}
+  /* v2.17.1：长画布滚动时左侧模板栏 sticky 跟随（docs/26 长画布规范）；≤960px 由下方媒体查询改为横向吸顶条 */
+  .rail{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
   .rail-title{font-size:12px;color:var(--muted);padding:4px 8px 10px;letter-spacing:.8px}
   .tool-item{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 12px;
     border:1px solid transparent;border-left:3px solid transparent;border-radius:8px;background:none;
@@ -192,7 +194,7 @@
     header .tagline{display:none}
     header .privacy{margin-left:0;flex-basis:100%}
     .layout{grid-template-columns:1fr;padding:10px 10px 22px;gap:10px}
-    .rail{display:flex;gap:8px;overflow-x:auto;padding:8px;position:sticky;top:52px;z-index:15}
+    .rail{display:flex;gap:8px;overflow-x:auto;padding:8px;position:sticky;top:52px;z-index:15;max-height:none}
     .rail-title,.rail-note{display:none}
     .tool-item{flex:0 0 auto;min-height:40px;padding:8px 12px;border-left:none;border-bottom:3px solid transparent;white-space:nowrap}
     .tool-item.on{border-left:none;border-bottom-color:var(--primary)}

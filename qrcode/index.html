@@ -57,13 +57,22 @@
 
   main{max-width:1440px;margin:0 auto;padding:18px 24px 40px;display:grid;
     grid-template-columns:225px minmax(0,1fr) 300px;gap:16px;align-items:start}
-  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}
-    .side-top,.side-sub,.col-mid,.col-right{grid-column:auto;grid-row:auto}}
+  /* v2.17.1 手机端修复：网格子项 min-width:auto 会被预览画布固有宽撑爆轨道 → 允许收缩
+     （#genPanel 等为 display:contents，真实网格项是其子元素） */
+  main>*{min-width:0}
+  .side-top,.side-sub,.col-mid,.col-right{min-width:0}
   #genPanel,#scanPanel,#genGrid{display:contents}
+  /* 基础定位规则必须写在媒体查询之前：同优先级下后者胜，否则手机端 3 列永不折叠 */
   .side-top{grid-column:1;grid-row:1;min-width:0}
   .side-sub{grid-column:1;grid-row:2;min-width:0}
   .col-mid{grid-column:2;grid-row:1;min-width:0}
   .col-right{grid-column:3;grid-row:1;min-width:0}
+  @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}
+    .side-top,.side-sub,.col-mid,.col-right{grid-column:auto;grid-row:auto}}
+  /* range 滑杆 flex 项 min-width:auto 不可收缩，会把 .val 挤出视口 */
+  .row input[type=range]{min-width:0}
+  /* v2.17.1：长预览滚动时左右功能卡 sticky 跟随（docs/26 长画布规范） */
+  .side-top,.col-right{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:0 1px 3px rgba(15,23,42,.06);padding:20px}
   .op-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}

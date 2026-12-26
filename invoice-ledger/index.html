@@ -78,6 +78,8 @@
 
   /* 三栏通用：panel 卡片 + 左/右栏竖排操作清单（对齐全站 op-list 模式） */
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  /* v2.17.1：长预览滚动时左右面板 sticky 跟随（docs/26 长画布规范） */
+  main>.side-l,main>.side-r{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
   .op-list{display:flex;flex-direction:column;gap:8px}
   .op-list .btn{width:100%;display:flex;align-items:center;justify-content:center}
   .op-lb{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:14px 0 8px}

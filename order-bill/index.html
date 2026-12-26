@@ -79,6 +79,8 @@
   /* 三栏统一布局（docs/26 §11）：左功能 / 中画布 / 右参数 */
   main{max-width:1360px;margin:0 auto;padding:18px 24px 40px;display:grid;
     grid-template-columns:210px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  /* v2.17.1 手机端修复：网格子项 min-width:auto 会被预览画布固有宽撑爆轨道 → 允许收缩 */
+  main>*{min-width:0}
   @media(max-width:1080px){main{grid-template-columns:1fr;padding:14px}}
 
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
